@@ -305,6 +305,25 @@ export function ReservaPublica() {
           ? 'Pide traslados con el convenio de tu empresa. Te confirmamos por correo.'
           : 'Pide tu traslado sin crear una cuenta. Te confirmamos por correo.'}
       </p>
+      <p className={e.enlacesInlineMovil}>
+        {empresa.modulo_cuentas ? (
+          <>
+            <span>
+              ¿Prefieres usar tu cuenta?{' '}
+              <Link to={`/solicitar/${slug}/ingresar`} className={e.enlace}>
+                Ingresar
+              </Link>
+            </span>
+            <Link to={`/solicitar/${slug}/registro-empresa`} className={e.enlace}>
+              Registra tu convenio
+            </Link>
+          </>
+        ) : (
+          <Link to={`/solicitar/${slug}/convenio`} className={e.enlace}>
+            ¿Eres empresa? Solicita un convenio
+          </Link>
+        )}
+      </p>
       {conClave && (
         <Segmentado<Modo>
           etiqueta="¿Quién pide?"

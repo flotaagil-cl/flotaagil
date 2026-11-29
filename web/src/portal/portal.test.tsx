@@ -131,9 +131,13 @@ describe('HU-49 · estados del sistema', () => {
 });
 
 describe('HU-40 · cuenta obligatoria', () => {
-  it('con el módulo, la dirección del portal ofrece ingresar (y reservar sin cuenta, HU-60)', async () => {
+  it('con el módulo, la dirección del portal ofrece ingresar, reservar sin cuenta, crear cuenta y registrar convenio (HU-60, CC-20)', async () => {
     montarPortal(PORTAL);
     expect(await screen.findByRole('link', { name: 'Ingresar' })).toHaveAttribute('href', '/solicitar/transportes-andes/ingresar');
+    expect(screen.getByRole('link', { name: 'Reservar sin cuenta' })).toHaveAttribute('href', '/solicitar/transportes-andes/reservar');
+    expect(screen.getByRole('link', { name: 'Crear cuenta personal' })).toHaveAttribute('href', '/solicitar/transportes-andes/cuenta');
+    expect(screen.getByRole('link', { name: 'Registra tu convenio' })).toHaveAttribute('href', '/solicitar/transportes-andes/registro-empresa');
+    expect(screen.getByText('Reserva tu traslado en menos de un minuto')).toBeInTheDocument();
   });
 });
 
