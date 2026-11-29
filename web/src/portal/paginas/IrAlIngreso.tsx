@@ -2,12 +2,14 @@ import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { claseBoton } from '../../diseno/clases';
 import e from '../../diseno/diseno.module.css';
+import { PantallaAcceso, Separador } from '../../diseno/PantallaAcceso';
 import { useContextoPortal } from '../contexto';
+import portal from '../portal.module.css';
 import { ReservaPublica } from './ReservaPublica';
 
 /**
  * La dirección que la empresa comparte (/solicitar/:slug). Sin el módulo de cuentas (DC-51) es la reserva pública
- * (HU-51). Con el módulo ofrece las dos opciones (HU-60): ingresar con la cuenta o reservar sin cuenta.
+ * (HU-51). Con el módulo ofrece ingresar o reservar sin cuenta (HU-60) con la presentación visual de PantallaAcceso.
  */
 export function IrAlIngreso() {
   const { empresa, slug } = useContextoPortal();
@@ -16,21 +18,43 @@ export function IrAlIngreso() {
     if (empresa.modulo_cuentas) document.title = `Pide tu traslado · ${empresa.razon_social}`;
   }, [empresa.modulo_cuentas, empresa.razon_social]);
 
-  if (!empresa.modulo_cuentas) return <ReservaPublica />;
+  if (!empresa.modulo_cuentas) {
+    return (
+      <div className={portal.contenido}>
+        <ReservaPublica />
+      </div>
+    );
+  }
+
   return (
-    <section className={e.paginaAngosta} aria-labelledby="titulo-opciones">
-      <h1 id="titulo-opciones" className={e.tituloPagina}>
-        Pide tu traslado
-      </h1>
-      <p className={e.subtituloPagina}>Con tu cuenta ves tus viajes y pides más rápido. También puedes reservar sin cuenta y confirmar por correo.</p>
+    <PantallaAcceso
+      titulo="Pide tu traslado"
+      subtitulo="Con tu cuenta ves tus viajes y pides más rápido. También puedes reservar sin cuenta y confirmar por correo."
+      movil="centrado"
+    >
       <div className={e.formulario}>
-        <Link to={`/solicitar/${slug}/ingresar`} className={claseBoton('principal')}>
+        <Link to={`/solicitar/${slug}/ingresar`} className={claseBoton('principal', true)}>
           Ingresar
         </Link>
-        <Link to={`/solicitar/${slug}/reservar`} className={claseBoton('secundario')}>
+        <Link to={`/solicitar/${slug}/reservar`} className={claseBoton('secundario', true)}>
           Reservar sin cuenta
         </Link>
+        <Separador>¿Nuevo por aquí?</Separador>
+        <div className={e.enlacesPie}>
+          <p className={e.nota}>
+            ¿Quieres guardar tus viajes?{' '}
+            <Link to={`/solicitar/${slug}/cuenta`} className={e.enlace}>
+              Crear cuenta personal
+            </Link>
+          </p>
+          <p className={e.nota}>
+            ¿Viajas por tu empresa?{' '}
+            <Link to={`/solicitar/${slug}/registro-empresa`} className={e.enlace}>
+              Registra tu convenio
+            </Link>
+          </p>
+        </div>
       </div>
-    </section>
+    </PantallaAcceso>
   );
 }

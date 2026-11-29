@@ -268,7 +268,11 @@ export function crearRutas(pantallas: RouteObject[] = pantallasDelPanel): RouteO
       ...comunes,
       children: [
         // HU-40 (CC-18): sin pedido como invitado; la dirección del portal lleva al ingreso de la empresa.
-        { index: true, lazy: async () => ({ Component: (await import('../portal/paginas/IrAlIngreso')).IrAlIngreso }) },
+        {
+          index: true,
+          lazy: async () => ({ Component: (await import('../portal/paginas/IrAlIngreso')).IrAlIngreso }),
+          handle: { completa: true },
+        },
         {
           path: 'privacidad',
           lazy: async () => ({ Component: (await import('../portal/paginas/Privacidad')).Privacidad }),

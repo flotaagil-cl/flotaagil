@@ -369,6 +369,22 @@
 .panelPestana {
   padding-top: 24px;
 }
+@media (max-width: 599px) {
+  .pestanas {
+    gap: 6px;
+    overflow-x: visible;
+  }
+  .pestana {
+    flex: 1 1 0;
+    min-width: 0;
+    margin-right: 0;
+    padding: 8px 4px;
+    font-size: 14px;
+    line-height: 1.25;
+    text-align: center;
+    white-space: normal;
+  }
+}
 
 /* ---------- Diálogo ---------- */
 .fondoDialogo {
@@ -1028,6 +1044,20 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
+}
+.enlacesInlineMovil {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 16px;
+  margin: 0;
+  color: var(--texto-suave);
+  font-size: var(--texto-etiqueta);
+}
+@media (max-width: 899px) {
+  .enlacesInlineMovil {
+    display: flex;
+  }
 }
 .fila {
   display: grid;
