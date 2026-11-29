@@ -224,6 +224,7 @@ describe('HU-37 · marco y pantalla con mapa', () => {
     expect(screen.getByRole('main').parentElement).toHaveAttribute('data-paleta', 'violeta');
 
     const cuenta = screen.getByRole('button', { name: /Camila Muñoz/ });
+    expect(cuenta).toHaveAccessibleName('Camila Muñoz: menú de la cuenta');
     expect(cuenta).toHaveAttribute('aria-expanded', 'false');
     await usuario.click(cuenta);
     const menu = screen.getByRole('dialog', { name: 'Tu cuenta' });

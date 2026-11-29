@@ -116,10 +116,14 @@ export function ReservaPublica() {
     document.title = `Pedir un traslado · ${empresa.razon_social}`;
   }, [empresa.razon_social]);
 
-  const salirDelPase = (aviso?: string) => {
+  const salirDelPase = (aviso?: string, comoNatural = false) => {
     borrarPase(slug);
     setPase(null);
     setAvisoPase(aviso);
+    if (comoNatural) {
+      setModo('natural');
+      setEtapa((actual) => (actual.fase === 'contacto' ? { fase: 'formulario', valores: actual.valores } : actual));
+    }
   };
 
   const enviar = useMutation({
@@ -216,7 +220,7 @@ export function ReservaPublica() {
         <h1 id="titulo-contacto" className={e.tituloPagina}>
           {empresaConPase ? 'Quién viaja' : 'Tus datos'}
         </h1>
-        {empresaConPase && <TarjetaPase pase={pase} alSalir={() => salirDelPase()} />}
+        {empresaConPase && <TarjetaPase pase={pase} alSalir={() => salirDelPase(undefined, true)} />}
         <section className={e.resumen} aria-label="Tu viaje">
           <h2 className={e.resumenTitulo}>{actual.titulo}</h2>
           <dl className={e.resumenFilas}>
@@ -249,7 +253,15 @@ export function ReservaPublica() {
               onChange={(ev) => cambiar('correo', ev.target.value)}
             />
           )}
-          <Campo etiqueta="Teléfono de contacto" type="tel" autoComplete="tel" value={contacto.telefono} error={errores.telefono} onChange={(ev) => cambiar('telefono', ev.target.value)} />
+          <Campo
+            etiqueta="Teléfono de contacto"
+            type="tel"
+            autoComplete="tel"
+            placeholder="+56 9 1234 5678"
+            value={contacto.telefono}
+            error={errores.telefono}
+            onChange={(ev) => cambiar('telefono', ev.target.value)}
+          />
           {empresaConPase && (
             <PersonasConvenio
               slug={slug}
@@ -297,33 +309,37 @@ export function ReservaPublica() {
 
   return (
     <section className={e.paginaAngosta} aria-labelledby="titulo-pedir">
-      <h1 id="titulo-pedir" className={e.tituloPagina}>
-        ¿A dónde te llevamos?
-      </h1>
-      <p className={e.subtituloPagina}>
-        {modo === 'empresa'
-          ? 'Pide traslados con el convenio de tu empresa. Te confirmamos por correo.'
-          : 'Pide tu traslado sin crear una cuenta. Te confirmamos por correo.'}
-      </p>
-      <p className={e.enlacesInlineMovil}>
-        {empresa.modulo_cuentas ? (
-          <>
-            <span>
-              ¿Prefieres usar tu cuenta?{' '}
-              <Link to={`/solicitar/${slug}/ingresar`} className={e.enlace}>
-                Ingresar
+      <div className={e.encabezadoPagina}>
+        <h1 id="titulo-pedir" className={e.tituloPagina}>
+          ¿A dónde te llevamos?
+        </h1>
+        <p className={e.subtituloPagina}>
+          {modo === 'empresa'
+            ? 'Pide traslados con el convenio de tu empresa. Te confirmamos por correo.'
+            : 'Pide tu traslado sin crear una cuenta. Te confirmamos por correo.'}
+        </p>
+        {(empresa.modulo_cuentas || !empresaConPase) && (
+          <p className={e.enlacesInlineMovil}>
+            {empresa.modulo_cuentas ? (
+              <>
+                <span>
+                  ¿Prefieres usar tu cuenta?{' '}
+                  <Link to={`/solicitar/${slug}/ingresar`} className={e.enlace}>
+                    Ingresar
+                  </Link>
+                </span>
+                <Link to={`/solicitar/${slug}/registro-empresa`} className={e.enlace}>
+                  Registra tu convenio
+                </Link>
+              </>
+            ) : (
+              <Link to={`/solicitar/${slug}/convenio`} className={e.enlace}>
+                ¿Eres empresa? Solicita un convenio
               </Link>
-            </span>
-            <Link to={`/solicitar/${slug}/registro-empresa`} className={e.enlace}>
-              Registra tu convenio
-            </Link>
-          </>
-        ) : (
-          <Link to={`/solicitar/${slug}/convenio`} className={e.enlace}>
-            ¿Eres empresa? Solicita un convenio
-          </Link>
+            )}
+          </p>
         )}
-      </p>
+      </div>
       {conClave && (
         <Segmentado<Modo>
           etiqueta="¿Quién pide?"
@@ -347,7 +363,7 @@ export function ReservaPublica() {
         />
       ) : (
         <>
-          {empresaConPase && <TarjetaPase pase={pase} alSalir={() => salirDelPase()} />}
+          {empresaConPase && <TarjetaPase pase={pase} alSalir={() => salirDelPase(undefined, true)} />}
           <Pestanas etiqueta="Tipo de viaje" pestanas={TIPOS} activa={tipo} onCambiar={(id) => setTipo(id as TipoPedido)}>
         <FormularioPedido
           key={`${tipo}-${etapa.valores ? 'borrador' : 'nuevo'}`}

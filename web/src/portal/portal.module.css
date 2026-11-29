@@ -355,7 +355,8 @@
 
 /* --- Privacidad --- */
 
-.franja {
+.franja,
+.textoLegal .franja {
   margin: 0 0 var(--espacio-3);
   padding: var(--espacio-2) var(--espacio-3);
   background: var(--info-fondo);

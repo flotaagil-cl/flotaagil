@@ -91,8 +91,10 @@ export function MarcoPortal({ marca, logo, inicio = '/', enlaces = [], enlacesCu
         {usuario && (
           <button type="button" className={e.botonCuenta} aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(true)}>
             <Avatar texto={iniciales(usuario.nombre)} />
-            <span className={e.nombreUsuario}>{usuario.nombre}</span>
-            <span className="solo-lector">: menú de la cuenta</span>
+            <span className={e.nombreUsuario} aria-hidden="true">
+              {usuario.nombre}
+            </span>
+            <span className="solo-lector">{usuario.nombre}: menú de la cuenta</span>
           </button>
         )}
       </header>

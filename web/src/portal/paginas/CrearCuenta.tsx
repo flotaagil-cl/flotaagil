@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ErrorApi } from '../../api/resultado';
 import { Boton } from '../../diseno/Boton';
 import { Campo, Casilla } from '../../diseno/Campo';
 import e from '../../diseno/diseno.module.css';
+import { enfocarPrimerError } from '../../diseno/enfocarError';
 import { PantallaAcceso } from '../../diseno/PantallaAcceso';
 import { Destacado } from '../../diseno/Tarjeta';
 import { useTitulo } from '../../diseno/titulo';
@@ -51,6 +52,7 @@ export function CrearCuenta() {
   const [trampa, setTrampa] = useState('');
   const [errores, setErrores] = useState<Errores>({});
   const [enviado, setEnviado] = useState<string | null>(null);
+  const formularioRef = useRef<HTMLFormElement>(null);
   const ingresar = `/solicitar/${slug}/ingresar`;
 
   const cambiar = (campo: keyof Campos) => (evento: { target: { value: string } }) => setDatos({ ...datos, [campo]: evento.target.value });
@@ -59,7 +61,10 @@ export function CrearCuenta() {
     evento.preventDefault();
     const encontrados = validar(datos, privacidad);
     setErrores(encontrados);
-    if (Object.keys(encontrados).length) return;
+    if (Object.keys(encontrados).length) {
+      enfocarPrimerError(formularioRef.current);
+      return;
+    }
     const telefono = normalizarWhatsapp(datos.telefono);
     try {
       await crear.mutateAsync({
@@ -81,6 +86,7 @@ export function CrearCuenta() {
         }
         if (cuerpo.acepta_privacidad?.[0]) delServidor.privacidad = cuerpo.acepta_privacidad[0];
         setErrores(Object.keys(delServidor).length ? delServidor : { general: 'Revisa los datos.' });
+        if (Object.keys(delServidor).length) enfocarPrimerError(formularioRef.current);
       } else if (error instanceof ErrorApi && error.estado === 429) {
         setErrores({ general: 'Demasiados intentos. Espera unos minutos e intenta de nuevo.' });
       } else {
@@ -104,7 +110,7 @@ export function CrearCuenta() {
       movil="hero"
       volver={{ a: ingresar, texto: 'Volver a ingresar' }}
     >
-      <form className={`${e.formulario} ${e.formularioCompacto}`} onSubmit={(evento) => void enviar(evento)} noValidate aria-label="Crea tu cuenta">
+      <form ref={formularioRef} className={`${e.formulario} ${e.formularioCompacto}`} onSubmit={(evento) => void enviar(evento)} noValidate aria-label="Crea tu cuenta">
         {errores.general && (
           <p className={e.alerta} role="alert">
             {errores.general}
@@ -145,7 +151,11 @@ export function CrearCuenta() {
           error={errores.password}
         />
         <Casilla checked={privacidad} onChange={(evento) => setPrivacidad(evento.target.checked)} error={errores.privacidad}>
-          Acepto el <Link to={`/solicitar/${slug}/privacidad`}>aviso de privacidad</Link> de {empresa.razon_social}.
+          Acepto el{' '}
+          <Link to={`/solicitar/${slug}/privacidad`} target="_blank" rel="noopener noreferrer">
+            aviso de privacidad
+          </Link>{' '}
+          de {empresa.razon_social}.
         </Casilla>
         <Casilla checked={avisosCorreo} onChange={(evento) => setAvisosCorreo(evento.target.checked)}>
           Quiero recibir por correo los avisos de mis viajes (conductor asignado, llegada y cancelación). Opcional.

@@ -63,6 +63,10 @@ describe('HU-38 · ingreso del portal (/solicitar/:slug/ingresar)', () => {
     expect(screen.getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute('href', '/solicitar/transportes-andes/cuenta');
     expect(screen.getByRole('banner')).toContainElement(screen.getAllByRole('link', { name: '¿Eres empresa? Registra tu convenio' })[0]);
     expect(screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' })).toHaveAttribute('href', '/recuperar?empresa=transportes-andes');
+    expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Aviso de privacidad' })).toHaveAttribute(
+      'href',
+      '/solicitar/transportes-andes/privacidad',
+    );
     expect(document.title).toBe('Ingresar · Transportes Andes Demo SpA');
   });
 
@@ -141,6 +145,7 @@ describe('HU-38 · crear cuenta', () => {
     expect(screen.getByLabelText('Contraseña')).toHaveAccessibleDescription('Mínimo 10 caracteres.');
     expect(screen.getByLabelText('Teléfono')).toHaveAccessibleDescription(/Revisa el número/);
     expect(screen.getByRole('checkbox', { name: /Acepto el aviso de privacidad/ })).toHaveAccessibleDescription('Para crear la cuenta debes aceptar el aviso de privacidad.');
+    await waitFor(() => expect(screen.getByLabelText('Nombre')).toHaveFocus());
     expect(recibidos).toEqual([]);
   });
 
@@ -169,6 +174,7 @@ describe('HU-38 · crear cuenta', () => {
     await screen.findByLabelText('Nombre');
     expect(screen.getByRole('banner', { hidden: true })).toHaveAttribute('data-movil', 'oculta');
     expect(document.querySelector('a[aria-label="Volver a ingresar"]')).toHaveAttribute('href', '/solicitar/transportes-andes/ingresar');
+    expect(screen.getByRole('link', { name: 'aviso de privacidad' })).toHaveAttribute('target', '_blank');
     expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Aviso de privacidad' })).toBeInTheDocument();
   });
 

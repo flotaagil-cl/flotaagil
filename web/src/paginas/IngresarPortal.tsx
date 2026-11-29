@@ -61,6 +61,12 @@ export function IngresarPortal() {
       inicio={`/solicitar/${slug}/ingresar`}
       barraMovil="flotante"
       accion={registro}
+      pie={
+        <>
+          {empresa.data && <Link to={`/solicitar/${slug}/privacidad`}>Aviso de privacidad</Link>}
+          <span>Operado con FlotaÁgil</span>
+        </>
+      }
     >
       <PantallaAcceso
         titulo="Ingresar"

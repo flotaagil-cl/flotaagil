@@ -65,11 +65,18 @@ describe('carga del portal', () => {
     expect(await screen.findByRole('link', { name: 'Ingresar' })).toBeInTheDocument();
   });
 
-  it('página de privacidad con la franja de texto provisional', async () => {
+  it('página de privacidad con la franja de texto provisional, sin WhatsApp y volver según el módulo', async () => {
     montarPortal(`${PORTAL}/privacidad`);
     expect(await screen.findByRole('heading', { name: 'Aviso de privacidad' })).toBeInTheDocument();
     expect(screen.getByText('Texto provisional, pendiente de aprobación.')).toBeInTheDocument();
+    expect(screen.queryByText(/WhatsApp/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Volver al ingreso' })).toHaveAttribute('href', '/solicitar/transportes-andes/ingresar');
+
+    cleanup();
+    const servidor = new ServidorPortalFalso();
+    servidor.empresas[EMPRESA_PORTAL.slug] = { ...EMPRESA_PORTAL, modulo_cuentas: false };
+    montarPortal(`${PORTAL}/privacidad`, servidor);
+    expect(await screen.findByRole('link', { name: 'Volver al portal' })).toHaveAttribute('href', '/solicitar/transportes-andes');
   });
 });
 
