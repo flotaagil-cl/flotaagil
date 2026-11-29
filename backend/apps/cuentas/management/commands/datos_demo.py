@@ -112,6 +112,7 @@ class Command(BaseCommand):
                 viajes_creados += asegurar_vuelos_demo_vigentes(empresa)
                 # También en una base cargada antes de HU-34, que ya tiene viajes y no pasa por cargar().
                 demo_reservas.asegurar_convenio(empresa, numero, password)
+                demo_reservas.asegurar_pasajero(empresa, numero, password)
                 demo_chat.cargar(empresa, conductores)
                 demo_chat.historial_whatsapp(empresa)
                 demo_apariencia.cargar(empresa)  # CC-27: paleta y logo sintético en Transportes Andes
@@ -127,3 +128,5 @@ class Command(BaseCommand):
                 self.stdout.write(f"    {rol:<14} {email_demo(datos['slug'], alias)}")
             acceso = "cuenta" if datos["modulo_cuentas"] else "clave del convenio = DATOS_DEMO_PASSWORD"
             self.stdout.write(f"    {'CONVENIO':<14} convenio@{datos['slug']}.example ({acceso})")
+            if datos["modulo_cuentas"]:
+                self.stdout.write(f"    {Rol.PASAJERO:<14} pasajero@{datos['slug']}.example")

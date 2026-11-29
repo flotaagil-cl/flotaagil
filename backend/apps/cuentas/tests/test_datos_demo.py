@@ -24,9 +24,30 @@ class TestDatosDemo:
         call_command("datos_demo", password="clave-demo-123")
         nombres = list(Usuario.objects.order_by("email").values_list("nombre", flat=True))
         call_command("datos_demo", password="clave-demo-123")
-        # HU-34: cuenta de convenio solo en la empresa con módulo de cuentas; la otra usa la clave (CC-23).
-        assert Usuario.objects.count() == 13
+        # HU-34 / HU-35: convenio y pasajero demo solo en la empresa con módulo de cuentas (DC-51).
+        assert Usuario.objects.count() == 14
         assert list(Usuario.objects.order_by("email").values_list("nombre", flat=True)) == nombres
+
+    def test_crea_pasajero_demo_solo_con_modulo_y_sin_duplicar(self, settings):
+        from apps.reservas.cuentas_pasajero import debe_aceptar_privacidad, reservas_de
+        from apps.reservas.models import CuentaPasajero
+
+        settings.DEBUG = True
+        call_command("datos_demo", password="clave-demo-123")
+        pasajero_andes = Usuario.objects.get(email="pasajero@transportes-andes.example")
+        assert pasajero_andes.rol == Rol.PASAJERO
+        assert pasajero_andes.activo is True
+        assert pasajero_andes.check_password("clave-demo-123")
+        assert not debe_aceptar_privacidad(pasajero_andes)
+        cuenta = CuentaPasajero.objects.get(usuario=pasajero_andes)
+        assert cuenta.confirmada_en is not None
+        assert reservas_de(cuenta).count() == 2
+        assert not Usuario.objects.filter(email="pasajero@taxi-pacifico.example").exists()
+
+        # Idempotente: repetir con otra clave no toca el pasajero ni duplica sus viajes.
+        call_command("datos_demo", password="otra-clave-456")
+        assert pasajero_andes.check_password("clave-demo-123")
+        assert reservas_de(cuenta).count() == 2
 
     def test_base_anterior_a_hu34_recibe_la_cuenta_del_convenio(self, settings):
         """Una base con viajes y el convenio demo sin cuenta: se le asigna una, sin duplicar el convenio."""
