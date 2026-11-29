@@ -227,3 +227,25 @@ describe('DC-44 · cuenta antigua: acepta el aviso al ingresar', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/solicitar/transportes-andes/ingresar'));
   });
 });
+
+describe('CC-20 · mostrar/ocultar contraseña y navegación móvil', () => {
+  it('en /login permite alternar la visibilidad de la contraseña', async () => {
+    montarLogin('/login');
+    const campo = await screen.findByLabelText('Contraseña');
+    expect(campo).toHaveAttribute('type', 'password');
+    const boton = screen.getByRole('button', { name: 'Mostrar contraseña' });
+    expect(boton).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(boton);
+    expect(campo).toHaveAttribute('type', 'text');
+    expect(screen.getByRole('button', { name: 'Ocultar contraseña' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('en Crear cuenta enlaza a registrar convenio y al hero con beneficios', async () => {
+    montarLogin('/solicitar/transportes-andes/cuenta');
+    expect(await screen.findByRole('link', { name: '¿Eres empresa? Registra tu convenio' })).toHaveAttribute(
+      'href',
+      '/solicitar/transportes-andes/registro-empresa',
+    );
+    expect(screen.getByText('Reserva tu traslado en menos de un minuto')).toBeInTheDocument();
+  });
+});

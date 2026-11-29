@@ -1,9 +1,9 @@
-import { useId, type ComponentProps, type ReactNode } from 'react';
-import e from './diseno.module.css';
-import { Icono } from './Icono';
-import type { NombreIcono } from './iconos';
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
+import e from "./diseno.module.css";
+import { Icono } from "./Icono";
+import type { NombreIcono } from "./iconos";
 
-interface PropsCampo extends ComponentProps<'input'> {
+interface PropsCampo extends ComponentProps<"input"> {
   etiqueta: string;
   /** Mensaje de error: queda fuera de la etiqueta y se asocia con aria-describedby. */
   error?: string;
@@ -14,16 +14,42 @@ interface PropsCampo extends ComponentProps<'input'> {
 }
 
 /** Campo de texto con su etiqueta. Acepta `ref` (React 19), así sirve con react-hook-form. */
-export function Campo({ etiqueta, error, ayuda, icono, prefijo, id, className, 'aria-describedby': describeExtra, ...resto }: PropsCampo) {
+export function Campo({
+  etiqueta,
+  error,
+  ayuda,
+  icono,
+  prefijo,
+  id,
+  className,
+  type,
+  "aria-describedby": describeExtra,
+  ...resto
+}: PropsCampo) {
   const generado = useId();
   const idCampo = id ?? generado;
-  const describe = [ayuda ? `${idCampo}-ayuda` : null, error ? `${idCampo}-error` : null, describeExtra].filter(Boolean).join(' ');
+  const esPassword = type === "password";
+  const [visible, setVisible] = useState(false);
+  const describe = [
+    ayuda ? `${idCampo}-ayuda` : null,
+    error ? `${idCampo}-error` : null,
+    describeExtra,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const claseControl = [
+    e.control,
+    icono && e.conIcono,
+    esPassword && e.conAccion,
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <div className={[e.campo, className].filter(Boolean).join(' ')}>
+    <div className={[e.campo, className].filter(Boolean).join(" ")}>
       <label htmlFor={idCampo} className={e.etiqueta}>
         {etiqueta}
       </label>
-      <div className={icono ? `${e.control} ${e.conIcono}` : e.control}>
+      <div className={claseControl}>
         {icono && <Icono nombre={icono} />}
         {prefijo && (
           <span className={e.prefijo} aria-hidden="true">
@@ -32,11 +58,23 @@ export function Campo({ etiqueta, error, ayuda, icono, prefijo, id, className, '
         )}
         <input
           id={idCampo}
+          type={esPassword && visible ? "text" : type}
           className={e.entrada}
           aria-invalid={error ? true : undefined}
           aria-describedby={describe || undefined}
           {...resto}
         />
+        {esPassword && (
+          <button
+            type="button"
+            className={e.alternarClave}
+            aria-label={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
+            aria-pressed={visible}
+            onClick={() => setVisible((actual) => !actual)}
+          >
+            <Icono nombre={visible ? "ojoCerrado" : "ojo"} tamano={18} />
+          </button>
+        )}
       </div>
       {ayuda && (
         <p id={`${idCampo}-ayuda`} className={e.ayuda}>
@@ -58,7 +96,7 @@ interface PropsDatoFijo {
   icono?: NombreIcono;
 }
 
-interface PropsCasilla extends Omit<ComponentProps<'input'>, 'type'> {
+interface PropsCasilla extends Omit<ComponentProps<"input">, "type"> {
   children: ReactNode;
   error?: string;
 }
@@ -89,7 +127,7 @@ export function Casilla({ children, error, id, ...resto }: PropsCasilla) {
 }
 
 /** Dato que no se puede cambiar (por ejemplo, el aeropuerto de origen): se ve como un campo bloqueado. */
-export function DatoFijo({ etiqueta, valor, icono = 'avion' }: PropsDatoFijo) {
+export function DatoFijo({ etiqueta, valor, icono = "avion" }: PropsDatoFijo) {
   return (
     <div className={e.datoFijo}>
       <Icono nombre={icono} />
