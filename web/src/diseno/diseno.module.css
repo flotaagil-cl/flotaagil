@@ -676,11 +676,14 @@
   }
   .barra[data-movil='flotante'] .marca,
   .barra[data-movil='flotante'] .botonCuenta {
-    max-width: calc(100vw - 96px);
+    max-width: calc(100vw - 32px);
     padding: 4px 12px 4px 4px;
     border-radius: 999px;
     background: var(--superficie);
     box-shadow: 0 2px 8px var(--sombra);
+  }
+  .barra[data-movil='flotante']:has(.botonCuenta) .marca {
+    max-width: calc(100vw - 96px);
   }
   .barra[data-movil='flotante'] .botonCuenta {
     padding: 2px;
@@ -1045,14 +1048,39 @@
   align-items: center;
   gap: 4px;
 }
+.enlacesPie .enlace,
+.enlacesPie .botonEnlace {
+  min-height: 0;
+  padding: 4px 8px;
+}
+.encabezadoPagina {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.encabezadoPagina .subtituloPagina {
+  margin: 0;
+}
+@media (min-width: 900px) {
+  .encabezadoPagina {
+    margin-bottom: 4px;
+  }
+}
 .enlacesInlineMovil {
   display: none;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 16px;
-  margin: 0;
+  align-items: baseline;
+  gap: 6px 16px;
+  margin: 4px 0 0;
   color: var(--texto-suave);
   font-size: var(--texto-etiqueta);
+  line-height: 1.45;
+}
+.enlacesInlineMovil .enlace {
+  display: inline;
+  min-height: 0;
+  padding: 2px 0;
+  vertical-align: baseline;
 }
 @media (max-width: 899px) {
   .enlacesInlineMovil {

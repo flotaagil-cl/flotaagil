@@ -3,6 +3,7 @@ los estados. Los cambios de estado pasan por la máquina de estados, así el his
 
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.utils import timezone
 
@@ -11,9 +12,21 @@ from apps.comun.validadores import digito_verificador
 from apps.convenios.models import Convenio, EstadoConvenio
 from apps.convenios.servicios import normalizar_clave
 from apps.cuentas.models import Rol, Usuario
+from apps.flota.models import Conductor
 
 from . import estados, servicios
-from .models import Actor, Canal, EstadoViaje, MetodoPago, OrigenCancelacion, PagoViaje, Sentido, Viaje
+from .models import (
+    Actor,
+    Canal,
+    CuentaPasajero,
+    EstadoViaje,
+    MetodoPago,
+    OrigenCancelacion,
+    PagoViaje,
+    Pasajero,
+    Sentido,
+    Viaje,
+)
 
 E = EstadoViaje
 
@@ -154,6 +167,108 @@ def _asegurar_convenio_con_clave(empresa, numero_empresa: int, password: str, em
         convenio.clave_generada_en = timezone.now()
         convenio.save(update_fields=["clave_hash", "clave_version", "clave_generada_en"])
     return convenio
+
+
+def asegurar_pasajero(empresa, numero_empresa: int, password: str) -> CuentaPasajero | None:
+    """HU-35 / CC-18: cuenta demo activa de pasajero en empresas con `modulo_cuentas`.
+
+    Idempotente: si `pasajero@<slug>.example` ya tiene cuenta y viajes propios, no los duplica.
+    """
+    if not empresa.modulo_cuentas:
+        return None
+    email = f"pasajero@{empresa.slug}.example"
+    nombre = f"Camila Pasajera Demo {numero_empresa + 1}"
+    usuario = Usuario.objects.filter(email=email).first()
+    if usuario is None:
+        usuario = Usuario(empresa=empresa, email=email, nombre=nombre, rol=Rol.PASAJERO, activo=True)
+        usuario.set_password(password)
+        usuario.save()
+    ahora = timezone.now().replace(second=0, microsecond=0)
+    cuenta = CuentaPasajero.objects.filter(usuario=usuario).select_related("pasajero").first()
+    if cuenta is None:
+        telefono = f"+5690003{numero_empresa}001"
+        pasajero, _ = Pasajero.objects.get_or_create(
+            empresa=empresa,
+            telefono=telefono,
+            defaults={"nombre": usuario.nombre, "verificado_en": ahora, "privacidad_aceptada_en": ahora},
+        )
+        cuenta = CuentaPasajero.objects.create(
+            usuario=usuario,
+            empresa=empresa,
+            nombre=usuario.nombre,
+            telefono=telefono,
+            pasajero=pasajero,
+            confirmada_en=ahora,
+            privacidad_aceptada_en=ahora,
+            privacidad_version=settings.AVISO_PRIVACIDAD_VERSION,
+            acepta_avisos_correo=True,
+        )
+    if Viaje.objects.filter(empresa=empresa, pasajero=cuenta.pasajero).exists():
+        return cuenta
+
+    datos_pasajero = {"nombre": cuenta.nombre, "telefono": cuenta.telefono}
+    servicios.crear_viaje(
+        empresa=empresa,
+        datos={
+            "pasajero": datos_pasajero,
+            "convenio": None,
+            "sentido": Sentido.DESDE_AEROPUERTO,
+            "origen_dir": AEROPUERTO,
+            "destino_dir": DIRECCIONES[0],
+            "recogida_en": ahora + timedelta(hours=5),
+            "tarifa": 18500,
+            "vuelo": {"numero": "LA450", "hora_programada": ahora + timedelta(hours=4, minutes=40)},
+        },
+        canal=Canal.WEB,
+        estado_inicial=E.SOLICITADO,
+        actor=Actor.PASAJERO,
+        usuario=usuario,
+        validar_futuro=False,
+    )
+    conductor = Conductor.objects.filter(usuario__empresa=empresa).order_by("id").first()
+    if conductor is not None:
+        despachador = empresa.usuarios.get(rol=Rol.DESPACHADOR)
+        recogida_pasada = ahora - timedelta(days=2)
+        finalizado = servicios.crear_viaje(
+            empresa=empresa,
+            datos={
+                "pasajero": datos_pasajero,
+                "convenio": None,
+                "sentido": Sentido.HACIA_AEROPUERTO,
+                "origen_dir": DIRECCIONES[1],
+                "destino_dir": AEROPUERTO,
+                "recogida_en": recogida_pasada,
+                "tarifa": 25000,
+                "vuelo": None,
+            },
+            canal=Canal.WEB,
+            estado_inicial=E.SOLICITADO,
+            actor=Actor.PASAJERO,
+            usuario=usuario,
+            validar_futuro=False,
+        )
+        vehiculo = conductor.vehiculo_activo or conductor.asociaciones.first().vehiculo
+        turno = conductor.turnos.filter(hora_inicio__lte=recogida_pasada).order_by("-hora_inicio").first()
+        for estado, actor in CAMINO:
+            actor_usuario = (
+                despachador
+                if actor == Actor.DESPACHADOR
+                else conductor.usuario
+                if actor == Actor.CONDUCTOR
+                else None
+            )
+            extra = {"conductor": conductor, "vehiculo": vehiculo} if estado == E.ASIGNADO else {}
+            if estado == E.ACEPTADO:
+                extra["turno"] = turno
+            estados.transicionar(finalizado, estado, actor=actor, usuario=actor_usuario, **extra)
+            if estado == E.FINALIZADO:
+                PagoViaje.objects.create(
+                    viaje=finalizado,
+                    metodo=MetodoPago.TARJETA,
+                    monto=25000,
+                    registrado_en=recogida_pasada + timedelta(minutes=45),
+                )
+    return cuenta
 
 
 def cargar(empresa, numero_empresa: int, conductores, faker, password: str) -> int:

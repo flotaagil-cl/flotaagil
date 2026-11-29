@@ -94,8 +94,19 @@ describe('CC-23 · correo y clave', () => {
     const guardado = Object.values({ ...sessionStorage }).join(' ');
     expect(guardado).toContain('pase-firmado-de-prueba');
     expect(guardado).not.toContain(CLAVE);
-    // Con pase, los pasajeros salen de quién viaja: no hay contador de pasajeros en el viaje.
+    // Con pase, los pasajeros salen de quién viaja: no hay contador de pasajeros en el viaje ni aviso de solicitar convenio en el formulario.
     expect(screen.queryByRole('group', { name: 'Pasajeros' })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('main')).queryByRole('link', { name: '¿Eres empresa? Solicita un convenio' })).not.toBeInTheDocument();
+  });
+
+  it('al pulsar Salir desde Quién viaja vuelve al formulario conservando lo escrito', async () => {
+    montar();
+    await entrarConClave();
+    await llenarViaje();
+    await userEvent.click(screen.getByRole('button', { name: 'Salir' }));
+    expect(await screen.findByLabelText('Origen')).toHaveValue('Av. Providencia 1208');
+    expect(screen.getByLabelText('Destino')).toHaveValue('Plaza de Armas');
+    expect(sessionStorage.length).toBe(0);
   });
 
   it('con una clave mala muestra el error genérico', async () => {

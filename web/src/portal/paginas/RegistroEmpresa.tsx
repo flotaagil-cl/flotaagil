@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ErrorApi } from '../../api/resultado';
 import { Boton } from '../../diseno/Boton';
 import { Campo } from '../../diseno/Campo';
 import { claseBoton } from '../../diseno/clases';
 import e from '../../diseno/diseno.module.css';
+import { enfocarPrimerError } from '../../diseno/enfocarError';
 import { PantallaAcceso } from '../../diseno/PantallaAcceso';
 import { Destacado } from '../../diseno/Tarjeta';
 import { useTitulo } from '../../diseno/titulo';
@@ -59,6 +60,7 @@ export function RegistroEmpresa() {
   const [trampa, setTrampa] = useState('');
   const [errores, setErrores] = useState<Errores>({});
   const [listo, setListo] = useState(false);
+  const formularioRef = useRef<HTMLFormElement>(null);
   const ingresar = `/solicitar/${slug}/ingresar`;
   const cuenta = `/solicitar/${slug}/cuenta`;
 
@@ -69,7 +71,10 @@ export function RegistroEmpresa() {
     evento.preventDefault();
     const encontrados = validar(datos);
     setErrores(encontrados);
-    if (Object.keys(encontrados).length) return;
+    if (Object.keys(encontrados).length) {
+      enfocarPrimerError(formularioRef.current);
+      return;
+    }
     try {
       await registrar.mutateAsync({
         ...datos,
@@ -85,6 +90,7 @@ export function RegistroEmpresa() {
           if (cuerpo[campo]?.[0]) delServidor[campo] = cuerpo[campo]![0];
         }
         setErrores(Object.keys(delServidor).length ? delServidor : { general: 'Revisa los datos.' });
+        if (Object.keys(delServidor).length) enfocarPrimerError(formularioRef.current);
       } else if (error instanceof ErrorApi && error.estado === 429) {
         setErrores({ general: 'Demasiados intentos. Espera unos minutos e intenta de nuevo.' });
       } else {
@@ -123,7 +129,7 @@ export function RegistroEmpresa() {
       movil="hero"
       volver={{ a: ingresar, texto: 'Volver a ingresar' }}
     >
-      <form className={`${e.formulario} ${e.formularioCompacto}`} onSubmit={(evento) => void enviar(evento)} noValidate aria-label="Registrar mi empresa">
+      <form ref={formularioRef} className={`${e.formulario} ${e.formularioCompacto}`} onSubmit={(evento) => void enviar(evento)} noValidate aria-label="Registrar mi empresa">
         {errores.general && (
           <p className={e.alerta} role="alert">
             {errores.general}

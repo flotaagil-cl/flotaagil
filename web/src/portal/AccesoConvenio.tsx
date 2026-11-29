@@ -86,13 +86,16 @@ export function AccesoConvenio({ alEntrar, alPedirComoNatural, aviso }: PropsAcc
           </Boton>
         </form>
       </Tarjeta>
-      <p className={e.nota}>
-        <Link to={`/solicitar/${slug}/convenio`}>Mi empresa no tiene convenio</Link>
-        {' · '}
+      <div className={e.enlacesPie}>
+        <p className={e.nota}>
+          <Link to={`/solicitar/${slug}/convenio`} className={e.enlace}>
+            Mi empresa no tiene convenio
+          </Link>
+        </p>
         <button type="button" className={e.botonEnlace} onClick={alPedirComoNatural}>
           Pedir como pasajero natural
         </button>
-      </p>
+      </div>
     </>
   );
 }

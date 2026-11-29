@@ -22,19 +22,19 @@ export function TextoPrivacidad({ razonSocial }: { razonSocial: string }) {
         <strong>{razonSocial}</strong> trata los datos que ingresas en este formulario para gestionar tu viaje.
       </p>
       <h3>Qué datos usamos</h3>
-      <p>Tu nombre, tu número de WhatsApp, las direcciones de origen y destino, la fecha y hora de recogida y, si corresponde, tu vuelo.</p>
+      <p>Tu nombre, correo electrónico, teléfono de contacto, las direcciones de origen y destino, la fecha y hora de recogida y, si corresponde, tu vuelo.</p>
       <h3>Para qué</h3>
       <p>
-        Para confirmar tu solicitud, asignarte un conductor y avisarte por WhatsApp del estado de tu viaje (por ejemplo,
-        cuando el conductor va en camino o llegó). No usamos tus datos para publicidad.
+        Para confirmar tu solicitud, asignarte un conductor y enviarte por correo (o notificaciones en el navegador, si
+        las activas) los avisos del estado de tu viaje. No usamos tus datos para publicidad.
       </p>
       <h3>Con quién los compartimos</h3>
       <p>
-        Con el conductor asignado (nombre, teléfono y direcciones) y con el proveedor que envía los mensajes de WhatsApp,
-        solo para enviarlos.
+        Con el conductor asignado (nombre, teléfono y direcciones) y con el proveedor de correo que envía los avisos de
+        tu viaje, solo para enviarlos.
       </p>
       <h3>Cuánto tiempo</h3>
-      <p>Los datos del viaje se guardan 24 meses y los mensajes de WhatsApp, 12 meses. Después se eliminan.</p>
+      <p>Los datos del viaje se guardan 24 meses y el registro de avisos, 12 meses. Después se eliminan.</p>
       <h3>Tus derechos</h3>
       <p>
         Puedes pedir acceso, rectificación o eliminación de tus datos a {razonSocial}, según la normativa chilena de

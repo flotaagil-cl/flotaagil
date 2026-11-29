@@ -72,7 +72,22 @@ function MarcoConvenio({ children }: { children: ReactNode }) {
   const { usuario } = estado;
   const salir = () => void sesion.logout().then(() => navegar(`/solicitar/${usuario.empresa.slug}/ingresar`, { replace: true }));
   return (
-    <MarcoPortal marca={usuario.empresa.razon_social} apariencia={usuario.empresa.apariencia} inicio="/mi-convenio" enlaces={ENLACES_CONVENIO} usuario={usuario} onCerrarSesion={salir}>
+    <MarcoPortal
+      marca={usuario.empresa.razon_social}
+      apariencia={usuario.empresa.apariencia}
+      inicio="/mi-convenio"
+      enlaces={ENLACES_CONVENIO}
+      usuario={usuario}
+      onCerrarSesion={salir}
+      pie={
+        <>
+          <Link to={`/solicitar/${usuario.empresa.slug}/privacidad`} target="_blank" rel="noopener noreferrer">
+            Aviso de privacidad
+          </Link>
+          <span>Operado con FlotaÁgil</span>
+        </>
+      }
+    >
       <div className={e.paginaAngosta}>{children}</div>
     </MarcoPortal>
   );
@@ -308,7 +323,11 @@ function PedirTraslado({ convenio }: { convenio: MiConvenioDatos }) {
           sinPasajeros
           conMapa
           textoBoton="Siguiente: quién viaja"
-          nota={<>Sigue los pedidos en «Viajes del convenio».</>}
+          nota={
+            <>
+              Sigue los pedidos en <Link to="/mi-convenio/viajes">Viajes del convenio</Link>.
+            </>
+          }
           alRevisar={(valores, cuerpo) => {
             setErrores({});
             setEtapa({ fase: 'quien', tipo, valores, cuerpo });
