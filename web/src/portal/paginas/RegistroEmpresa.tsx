@@ -1,11 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ErrorApi } from '../../api/resultado';
+import { Boton } from '../../diseno/Boton';
+import { Campo } from '../../diseno/Campo';
+import { claseBoton } from '../../diseno/clases';
+import e from '../../diseno/diseno.module.css';
+import { PantallaAcceso } from '../../diseno/PantallaAcceso';
+import { Destacado } from '../../diseno/Tarjeta';
 import { useTitulo } from '../../diseno/titulo';
-import { Campo } from '../../formularios/Campo';
 import { useRegistrarEmpresa, type RegistroEmpresa as Datos } from '../api';
 import { useContextoPortal } from '../contexto';
-import estilos from '../portal.module.css';
 
 type Campos = Omit<Datos, 'sitio_web'>;
 type Errores = Partial<Record<keyof Campos | 'general', string>>;
@@ -44,8 +48,8 @@ function validar(datos: Campos): Errores {
 }
 
 /**
- * HU-34: la empresa cliente se registra y queda en revisión hasta que la empresa de taxis la apruebe. Página
- * pública del portal: sin sesión, con el mismo campo trampa que el formulario de viajes.
+ * HU-34 / HU-58 (CC-20): la empresa cliente se registra con PantallaAcceso y queda en revisión hasta que
+ * la aprueben. Página pública sin sesión, con el campo trampa y mismos endpoints/reglas de HU-34.
  */
 export function RegistroEmpresa() {
   const { api, empresa, slug } = useContextoPortal();
@@ -55,6 +59,11 @@ export function RegistroEmpresa() {
   const [trampa, setTrampa] = useState('');
   const [errores, setErrores] = useState<Errores>({});
   const [listo, setListo] = useState(false);
+  const ingresar = `/solicitar/${slug}/ingresar`;
+  const cuenta = `/solicitar/${slug}/cuenta`;
+
+  const cambiar = (campo: keyof Campos) => (evento: { target: { value: string } }) =>
+    setDatos((anterior) => ({ ...anterior, [campo]: evento.target.value }));
 
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
@@ -86,51 +95,140 @@ export function RegistroEmpresa() {
 
   if (listo) {
     return (
-      <section className={estilos.tarjeta} aria-labelledby="titulo-registro">
-        <h1 id="titulo-registro">Registro recibido</h1>
-        <p>
-          {empresa.razon_social} revisará los datos de {datos.cliente_nombre}. Te avisaremos a {datos.email} cuando se
-          apruebe. Mientras tanto puedes iniciar sesión para ver el estado.
+      <PantallaAcceso
+        titulo="Registro recibido"
+        subtitulo={`${empresa.razon_social} revisará los datos de ${datos.cliente_nombre}.`}
+        movil="hero"
+        volver={{ a: ingresar, texto: 'Volver a ingresar' }}
+      >
+        <Destacado icono="check">
+          Te avisaremos a <strong>{datos.email}</strong> cuando se apruebe. Mientras tanto puedes iniciar sesión para ver el estado de tu solicitud.
+        </Destacado>
+        <Link to={`/login?volver=${encodeURIComponent('/mi-convenio')}`} className={claseBoton('principal', true)}>
+          Iniciar sesión
+        </Link>
+        <p className={e.nota}>
+          <Link to={ingresar} className={e.enlace}>
+            Volver al portal
+          </Link>
         </p>
-        <Link to={`/login?volver=${encodeURIComponent('/mi-convenio')}`}>Iniciar sesión</Link>
-      </section>
+      </PantallaAcceso>
     );
   }
 
   return (
-    <form className={estilos.tarjeta} onSubmit={(e) => void enviar(e)} noValidate aria-labelledby="titulo-registro">
-      <h1 id="titulo-registro">Registrar mi empresa</h1>
-      <p>
-        Para pedir viajes a nombre de tu empresa con {empresa.razon_social}. El registro queda en revisión hasta que lo
-        aprueben.
-      </p>
-      {errores.general && (
-        <p className={estilos.errorCampo} role="alert">
-          {errores.general}
-        </p>
-      )}
-      {(Object.keys(ETIQUETAS) as (keyof Campos)[]).map((campo) => (
-        <Campo key={campo} etiqueta={ETIQUETAS[campo]} error={errores[campo]}>
-          {(control) => (
-            <input
-              {...control}
-              type={campo === 'password' ? 'password' : campo === 'email' ? 'email' : campo === 'encargado_telefono' ? 'tel' : 'text'}
-              autoComplete={campo === 'password' ? 'new-password' : campo === 'email' ? 'email' : 'off'}
-              value={datos[campo]}
-              onChange={(e) => setDatos({ ...datos, [campo]: e.target.value })}
+    <PantallaAcceso
+      titulo="Registrar mi empresa"
+      subtitulo={`Para pedir viajes a nombre de tu empresa con ${empresa.razon_social}. El registro queda en revisión hasta que lo aprueben.`}
+      movil="hero"
+      volver={{ a: ingresar, texto: 'Volver a ingresar' }}
+    >
+      <form className={`${e.formulario} ${e.formularioCompacto}`} onSubmit={(evento) => void enviar(evento)} noValidate aria-label="Registrar mi empresa">
+        {errores.general && (
+          <p className={e.alerta} role="alert">
+            {errores.general}
+          </p>
+        )}
+
+        <div className={e.grupoCampos}>
+          <p className={e.tituloGrupoFormulario}>Datos de la empresa</p>
+          <div className={e.filaResponsiva}>
+            <Campo
+              etiqueta="Razón social"
+              autoComplete="organization"
+              placeholder="Constructora SpA"
+              value={datos.cliente_nombre}
+              onChange={cambiar('cliente_nombre')}
+              error={errores.cliente_nombre}
             />
-          )}
-        </Campo>
-      ))}
-      <div className={estilos.trampa} aria-hidden="true">
-        <label>
-          Sitio web
-          <input type="text" tabIndex={-1} autoComplete="off" value={trampa} onChange={(e) => setTrampa(e.target.value)} />
-        </label>
-      </div>
-      <button type="submit" className={estilos.botonPrincipal} disabled={registrar.isPending}>
-        {registrar.isPending ? 'Enviando…' : 'Registrar empresa'}
-      </button>
-    </form>
+            <Campo
+              etiqueta="RUT de la empresa"
+              placeholder="76.123.456-7"
+              value={datos.cliente_rut}
+              onChange={cambiar('cliente_rut')}
+              error={errores.cliente_rut}
+            />
+          </div>
+          <Campo
+            etiqueta="Dirección"
+            autoComplete="street-address"
+            placeholder="Av. Apoquindo 3000, Las Condes"
+            value={datos.direccion}
+            onChange={cambiar('direccion')}
+            error={errores.direccion}
+          />
+        </div>
+
+        <div className={e.grupoCampos}>
+          <p className={e.tituloGrupoFormulario}>Encargado y acceso</p>
+          <div className={e.filaResponsiva}>
+            <Campo
+              etiqueta="Nombre del encargado"
+              autoComplete="name"
+              placeholder="Nombre y apellido"
+              value={datos.encargado_nombre}
+              onChange={cambiar('encargado_nombre')}
+              error={errores.encargado_nombre}
+            />
+            <Campo
+              etiqueta="Teléfono del encargado"
+              type="tel"
+              autoComplete="tel"
+              placeholder="+56 9 1234 5678"
+              ayuda="Formato internacional con +."
+              value={datos.encargado_telefono}
+              onChange={cambiar('encargado_telefono')}
+              error={errores.encargado_telefono}
+            />
+          </div>
+          <Campo
+            etiqueta="Correo del encargado"
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            placeholder="encargado@empresa.cl"
+            value={datos.email}
+            onChange={cambiar('email')}
+            error={errores.email}
+          />
+          <Campo
+            etiqueta="Contraseña"
+            type="password"
+            autoComplete="new-password"
+            placeholder="Mínimo 10 caracteres"
+            ayuda="Al menos 10 caracteres para acceder al portal de convenios."
+            value={datos.password}
+            onChange={cambiar('password')}
+            error={errores.password}
+          />
+        </div>
+
+        <div className="solo-lector" aria-hidden="true">
+          <label>
+            Sitio web
+            <input type="text" name="sitio_web" tabIndex={-1} autoComplete="off" value={trampa} onChange={(evento) => setTrampa(evento.target.value)} />
+          </label>
+        </div>
+
+        <Boton type="submit" ancho cargando={registrar.isPending}>
+          {registrar.isPending ? 'Enviando…' : 'Registrar empresa'}
+        </Boton>
+
+        <div className={e.enlacesPie}>
+          <p className={e.nota}>
+            ¿Ya registraste tu empresa?{' '}
+            <Link to={ingresar} className={e.enlace}>
+              Ingresar
+            </Link>
+          </p>
+          <p className={e.nota}>
+            ¿Viajas por tu cuenta?{' '}
+            <Link to={cuenta} className={e.enlace}>
+              Crear cuenta personal
+            </Link>
+          </p>
+        </div>
+      </form>
+    </PantallaAcceso>
   );
 }

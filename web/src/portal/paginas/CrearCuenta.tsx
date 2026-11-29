@@ -104,15 +104,15 @@ export function CrearCuenta() {
       movil="hero"
       volver={{ a: ingresar, texto: 'Volver a ingresar' }}
     >
-      <form className={e.formulario} onSubmit={(evento) => void enviar(evento)} noValidate aria-label="Crea tu cuenta">
+      <form className={`${e.formulario} ${e.formularioCompacto}`} onSubmit={(evento) => void enviar(evento)} noValidate aria-label="Crea tu cuenta">
         {errores.general && (
           <p className={e.alerta} role="alert">
             {errores.general}
           </p>
         )}
         <div className={e.fila}>
-          <Campo etiqueta="Nombre" autoComplete="given-name" value={datos.nombre} onChange={cambiar('nombre')} error={errores.nombre} />
-          <Campo etiqueta="Apellido" autoComplete="family-name" value={datos.apellido} onChange={cambiar('apellido')} error={errores.apellido} />
+          <Campo etiqueta="Nombre" autoComplete="given-name" placeholder="Tu nombre" value={datos.nombre} onChange={cambiar('nombre')} error={errores.nombre} />
+          <Campo etiqueta="Apellido" autoComplete="family-name" placeholder="Tu apellido" value={datos.apellido} onChange={cambiar('apellido')} error={errores.apellido} />
         </div>
         <Campo
           etiqueta="Correo"
@@ -130,7 +130,7 @@ export function CrearCuenta() {
           autoComplete="tel-national"
           prefijo="+56"
           placeholder="9 1234 5678"
-          ayuda="Para que la central y el conductor te contacten. Número de Chile; si es de otro país, escríbelo con + y su código."
+          ayuda="Para avisos de viaje. Chile: 9 dígitos; otro país: + y código."
           value={datos.telefono}
           onChange={cambiar('telefono')}
           error={errores.telefono}
@@ -154,18 +154,23 @@ export function CrearCuenta() {
         <div className="solo-lector" aria-hidden="true">
           <label>
             Sitio web
-            <input type="text" tabIndex={-1} autoComplete="off" value={trampa} onChange={(evento) => setTrampa(evento.target.value)} />
+            <input type="text" name="sitio_web" tabIndex={-1} autoComplete="off" value={trampa} onChange={(evento) => setTrampa(evento.target.value)} />
           </label>
         </div>
         <Boton type="submit" ancho cargando={crear.isPending}>
           {crear.isPending ? 'Enviando…' : 'Crear cuenta'}
         </Boton>
-        <p className={e.nota}>
-          ¿Ya tienes cuenta?{' '}
-          <Link to={ingresar} className={e.enlace}>
-            Ingresar
+        <div className={e.enlacesPie}>
+          <p className={e.nota}>
+            ¿Ya tienes cuenta?{' '}
+            <Link to={ingresar} className={e.enlace}>
+              Ingresar
+            </Link>
+          </p>
+          <Link to={`/solicitar/${slug}/registro-empresa`} className={`${e.enlace} ${e.soloMovil}`}>
+            ¿Eres empresa? Registra tu convenio
           </Link>
-        </p>
+        </div>
       </form>
     </PantallaAcceso>
   );

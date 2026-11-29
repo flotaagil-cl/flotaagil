@@ -230,6 +230,13 @@ describe('registro de empresa en el portal', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Registrar empresa' }));
     await waitFor(() => expect(screen.getByText('No se pudo registrar con ese correo.')).toBeInTheDocument());
   });
+
+  it('ofrece volver a ingresar o crear cuenta personal (CC-20)', async () => {
+    montarRegistro();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Registrar mi empresa' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ingresar' })).toHaveAttribute('href', '/solicitar/transportes-andes/ingresar');
+    expect(screen.getByRole('link', { name: 'Crear cuenta personal' })).toHaveAttribute('href', '/solicitar/transportes-andes/cuenta');
+  });
 });
 
 describe('HU-71 · mapa en «Mi convenio»', () => {

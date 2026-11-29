@@ -89,6 +89,34 @@
 .conIcono .entrada {
   padding-left: 44px;
 }
+.conAccion .entrada {
+  padding-right: 46px;
+}
+.alternarClave {
+  position: absolute;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--texto-suave);
+  cursor: pointer;
+}
+.alternarClave:hover {
+  background: var(--suave);
+  color: var(--texto);
+}
+.entrada:-webkit-autofill,
+.entrada:-webkit-autofill:hover,
+.entrada:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--texto);
+  box-shadow: 0 0 0 100px var(--superficie) inset;
+  transition: background-color 5000s ease-in-out 0s;
+}
 .entrada::placeholder {
   color: var(--texto-suave);
 }
@@ -425,11 +453,22 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
   min-height: var(--toque);
   color: var(--texto);
   font-size: 18px;
   font-weight: 700;
   text-decoration: none;
+}
+.marcaNombre {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.marcaNombreSeparado {
+  padding-left: 12px;
+  border-left: 1px solid var(--borde);
 }
 .logo {
   display: grid;
@@ -621,7 +660,8 @@
   }
   .barra[data-movil='flotante'] .marca,
   .barra[data-movil='flotante'] .botonCuenta {
-    padding: 4px 14px 4px 4px;
+    max-width: calc(100vw - 96px);
+    padding: 4px 12px 4px 4px;
     border-radius: 999px;
     background: var(--superficie);
     box-shadow: 0 2px 8px var(--sombra);
@@ -698,11 +738,28 @@
   flex-direction: column;
   gap: 16px;
   grid-area: formulario;
+  align-self: center;
   justify-content: center;
   width: 100%;
-  max-width: 440px;
+  max-width: 496px;
   margin: 0 auto;
-  padding: 32px 0;
+  padding: 32px 36px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-hero);
+  background: var(--superficie);
+  box-shadow: 0 12px 32px var(--sombra);
+}
+.etiquetaPanelMovil {
+  display: none;
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-tiffany-50);
+  color: var(--color-primario-900);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 .accesoCabecera {
   display: flex;
@@ -726,12 +783,20 @@
 .accesoHero {
   position: relative;
   grid-area: hero;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
   min-height: max(620px, calc(100dvh - 72px - 64px));
-  padding: 56px 48px;
+  padding: 48px;
   overflow: hidden;
   border-radius: var(--radio-hero);
   background: var(--grad-hero);
   color: var(--sobre-oscuro);
+}
+.heroSuperior {
+  position: relative;
+  z-index: 1;
 }
 .circuloGrande,
 .circuloChico {
@@ -805,6 +870,7 @@
 .pie {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
   gap: 8px 24px;
   padding: 16px;
@@ -831,6 +897,9 @@
   .accesoFormulario {
     max-width: none;
     padding: 20px 20px 32px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
   .accion {
     display: none;
@@ -934,10 +1003,46 @@
   flex-direction: column;
   gap: 16px;
 }
+.formularioCompacto {
+  gap: 12px;
+}
+.grupoCampos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.grupoCampos + .grupoCampos {
+  padding-top: 12px;
+  border-top: 1px solid var(--borde);
+}
+.tituloGrupoFormulario {
+  margin: 0;
+  color: var(--color-primario-900);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.enlacesPie {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
 .fila {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
+}
+.filaResponsiva {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 519px) {
+  .filaResponsiva {
+    grid-template-columns: 1fr;
+  }
 }
 .prefijo {
   display: grid;
@@ -983,10 +1088,9 @@
 
 /* Tarjeta ilustrativa del vuelo en el panel de ingreso. */
 .heroVuelo {
-  position: absolute;
-  right: 148px;
-  bottom: 48px;
-  left: 48px;
+  position: relative;
+  z-index: 1;
+  width: min(440px, 100%);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1050,12 +1154,11 @@
   background: var(--velo);
 }
 .miniVista {
-  position: absolute;
-  bottom: 48px;
-  left: 48px;
+  position: relative;
+  z-index: 1;
   display: grid;
   gap: 10px;
-  width: min(490px, calc(100% - 96px));
+  width: min(490px, 100%);
   padding: 14px;
   border: 1px solid var(--velo);
   border-radius: var(--radio-tarjeta);
@@ -1130,20 +1233,27 @@
   font-size: 14px;
 }
 
-/* El panel se usa en computadores: bajo 1024 px se oculta el degradé y el formulario queda centrado. */
+/* El panel se usa en computadores: bajo 1024 px se oculta el degradé y el formulario queda centrado en tarjeta. */
 @media (max-width: 1023px) {
   .acceso[data-movil='centrado'] {
     display: flex;
     justify-content: center;
-    padding: 32px 16px;
+    align-items: center;
+    padding: 24px 16px;
   }
   .acceso[data-movil='centrado'] .accesoHero {
     display: none;
   }
   .acceso[data-movil='centrado'] .accesoFormulario {
-    max-width: 440px;
-    padding: 0;
-    background: none;
+    max-width: 460px;
+    padding: 28px 24px;
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-tarjeta);
+    background: var(--superficie);
+    box-shadow: 0 8px 24px var(--sombra);
+  }
+  .acceso[data-movil='centrado'] .etiquetaPanelMovil {
+    display: inline-flex;
   }
 }
 

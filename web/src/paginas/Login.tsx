@@ -23,18 +23,20 @@ const PUNTOS: [NombreIcono, string][] = [
 function HeroPanel() {
   return (
     <>
-      <p className={e.heroAntetitulo}>Panel de operación</p>
-      <p className={e.heroTitulo}>La operación de tu flota, en un solo lugar.</p>
-      <ul className={e.heroPuntos}>
-        {PUNTOS.map(([icono, texto]) => (
-          <li key={texto}>
-            <span className={e.heroPuntoIcono}>
-              <Icono nombre={icono} tamano={16} />
-            </span>
-            {texto}
-          </li>
-        ))}
-      </ul>
+      <div className={e.heroSuperior}>
+        <p className={e.heroAntetitulo}>Panel de operación</p>
+        <p className={e.heroTitulo}>La operación de tu flota, en un solo lugar.</p>
+        <ul className={e.heroPuntos}>
+          {PUNTOS.map(([icono, texto]) => (
+            <li key={texto}>
+              <span className={e.heroPuntoIcono}>
+                <Icono nombre={icono} tamano={16} />
+              </span>
+              {texto}
+            </li>
+          ))}
+        </ul>
+      </div>
       <div className={e.miniVista} aria-hidden="true">
         <div className={e.miniTarjetas}>
           {[
@@ -94,6 +96,7 @@ export function Login() {
     >
       <PantallaAcceso
         titulo="Ingresar al panel"
+        antetituloMovil="Panel de operación"
         subtitulo="Para administradores y despachadores de empresas de transporte."
         movil="centrado"
         hero={<HeroPanel />}

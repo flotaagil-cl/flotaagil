@@ -64,7 +64,9 @@ export function MarcoPortal({ marca, logo, inicio = '/', enlaces = [], enlacesCu
               </span>
             }
           />
-          <span className={e.marcaNombre}>{nombre}</span>
+          <span className={!logo && apariencia?.logo ? `${e.marcaNombre} ${e.marcaNombreSeparado}` : e.marcaNombre}>
+            {nombre}
+          </span>
         </Link>
         {enlaces.length > 0 && (
           <nav aria-label="Principal" className={e.nav}>

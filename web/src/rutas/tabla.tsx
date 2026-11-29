@@ -313,7 +313,7 @@ export function crearRutas(pantallas: RouteObject[] = pantallasDelPanel): RouteO
         {
           path: 'registro-empresa',
           lazy: async () => ({ Component: (await import('../portal/paginas/RegistroEmpresa')).RegistroEmpresa }),
-          handle: { titulo: 'Registrar convenio', requiereModulo: true }, // DC-51: solo con el módulo de cuentas
+          handle: { titulo: 'Registrar convenio', barraMovil: 'oculta', completa: true, requiereModulo: true }, // DC-51: solo con el módulo de cuentas
         },
         {
           path: 'cuenta',
