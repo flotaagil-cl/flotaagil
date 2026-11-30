@@ -525,7 +525,7 @@ export function Listado() {
                           </Celda>
                           <Celda titulo="Estado" clase={s.colEstado}>
                             <EstadoEtiqueta estado={estado} sinConfirmar={viaje.sin_confirmar} />
-                            {viaje.alerta_vuelo && <span className={estilos.alerta}>{ALERTAS_VUELO[viaje.alerta_vuelo]}</span>}
+                            {viaje.alerta_vuelo && <span className={`${estilos.alerta} ${s.alertaEstado}`}>{ALERTAS_VUELO[viaje.alerta_vuelo]}</span>}
                           </Celda>
                           <Celda titulo="Conductor / Vehículo">
                             {viaje.conductor || viaje.vehiculo ? (

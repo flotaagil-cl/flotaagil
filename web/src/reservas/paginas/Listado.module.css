@@ -350,7 +350,19 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  /* Los encabezados largos («Conductor / Vehículo») se parten: así no ensanchan la tabla. */
+  white-space: normal;
+}
+
+.tablaReservas th.colId,
+.tablaReservas th.colAccion {
   white-space: nowrap;
+}
+
+/* Alerta de vuelo bajo el estado: la celda no parte líneas, pero este texto sí (si no, ensancharía la tabla). */
+.alertaEstado {
+  max-width: 11rem;
+  white-space: normal;
 }
 
 .tablaReservas tbody tr {
@@ -579,6 +591,29 @@
 }
 
 /* --- Responsive --- */
+
+/* Vista de tabla: si aun así no cabe y hay que desplazarla, la columna Acción queda siempre a la vista. */
+@media (min-width: 45rem) {
+  .tablaReservas th.colAccion,
+  .tablaReservas td.colAccion {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    box-shadow: -8px 0 8px -8px var(--sombra);
+  }
+
+  .tablaReservas td.colAccion {
+    background: var(--superficie);
+  }
+
+  .tablaReservas th.colAccion {
+    background: var(--fondo);
+  }
+
+  .tablaReservas tbody tr:hover td.colAccion {
+    background: var(--color-tiffany-50, var(--fondo));
+  }
+}
 
 @media (max-width: 68rem) {
   .fila2 {
