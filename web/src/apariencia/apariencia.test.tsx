@@ -108,21 +108,38 @@ describe('paleta', () => {
     await waitFor(() => expect(marco()).toHaveAttribute('data-paleta', 'indigo'));
   });
 
-  it('«Restablecer a Tiffany» guarda la predeterminada', async () => {
+  it('«Restablecer a Tiffany» pide confirmación y guarda la predeterminada', async () => {
     const contexto = montarPanel('/apariencia', { email: 'admin@andes.example' });
     const apariencia = new ServidorAparienciaFalso(contexto.servidor);
     apariencia.datos = { paleta: 'grafito', logo: null, nombre_marca: '', iniciales: '' };
     await userEvent.click(await screen.findByRole('button', { name: 'Restablecer a Tiffany' }));
+    const dialogo = screen.getByRole('alertdialog');
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+    expect(apariencia.llamadas).toEqual([]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Restablecer a Tiffany' }));
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Restablecer' }));
     await waitFor(() => expect(apariencia.llamadas).toEqual(['PATCH /api/apariencia/ tiffany']));
     expect(await screen.findByRole('radio', { name: /Tiffany/ })).toBeChecked();
   });
 
-  it('la vista previa muestra los estados con ícono y texto', async () => {
+  it('la vista previa muestra los estados con ícono y texto y navega entre las 4 pestañas', async () => {
     montar();
     const vista = await screen.findByTestId('vista-previa');
     for (const texto of ['Solicitado', 'En camino', 'Cancelado']) {
       expect(within(vista).getByText(texto).querySelector('svg')).not.toBeNull();
     }
+    const listaTabs = within(vista).getByRole('tablist', { name: 'Canales de vista previa' });
+    const tabPortal = within(listaTabs).getByRole('tab', { name: 'Portal' });
+    expect(tabPortal).toHaveAttribute('aria-selected', 'true');
+    tabPortal.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(within(listaTabs).getByRole('tab', { name: 'Panel' })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{End}');
+    expect(within(listaTabs).getByRole('tab', { name: 'Correo' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(vista).getByText('Operado con FlotaÁgil')).toBeInTheDocument();
+    await userEvent.keyboard('{Home}');
+    expect(tabPortal).toHaveAttribute('aria-selected', 'true');
   });
 });
 
@@ -139,9 +156,31 @@ describe('logo', () => {
     await waitFor(() => expect(within(cabecera).getByRole('img', { name: 'Logo de Transportes Andes Demo SpA' })).toHaveAttribute('src', LOGO.panel));
 
     await userEvent.click(screen.getByRole('button', { name: 'Quitar el logo' }));
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancelar' }));
+    expect(apariencia.llamadas).toEqual(['POST /api/apariencia/logo/']);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Quitar el logo' }));
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Quitar logo' }));
     expect(await screen.findByText(/Se quitó el logo/)).toBeInTheDocument();
     await waitFor(() => expect(within(cabecera).queryByRole('img')).not.toBeInTheDocument());
     expect(within(cabecera).getByText('FlotaÁgil')).toBeInTheDocument();
+  });
+
+  it('permite quitar la selección del archivo en borrador y descartar cambios', async () => {
+    const { apariencia } = montar();
+    await userEvent.upload(await screen.findByLabelText('Subir un logo'), imagen());
+    expect(screen.getByText('logo.png')).toBeInTheDocument();
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Quitar selección' }));
+    expect(screen.queryByText('logo.png')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Cobalto' }));
+    await userEvent.type(screen.getByLabelText('Nombre de marca'), 'Mi Flota');
+    await userEvent.click(screen.getByRole('button', { name: 'Descartar cambios' }));
+    expect(screen.getByRole('radio', { name: /Tiffany/ })).toBeChecked();
+    expect(screen.getByLabelText('Nombre de marca')).toHaveValue('');
+    expect(screen.getByText('Paleta activa: Tiffany')).toBeInTheDocument();
+    expect(apariencia.llamadas).toEqual([]);
   });
 
   it('avisa antes de subir un tipo no admitido y no lo envía', async () => {
@@ -183,11 +222,16 @@ describe('nombre de marca e iniciales (CC-21, CP-75)', () => {
     await userEvent.type(nombre, '  Andes   Traslados ');
     await userEvent.type(screen.getByLabelText('Iniciales'), 'at');
     const vista = screen.getByTestId('vista-previa');
-    expect(within(vista).getAllByText('Andes Traslados')).toHaveLength(3);
-    expect(within(vista).getAllByText('AT')).toHaveLength(3);
+    for (const canal of ['Portal', 'Panel', 'App', 'Correo']) {
+      await userEvent.click(within(vista).getByRole('tab', { name: canal }));
+      expect(within(vista).getByText('Andes Traslados')).toBeInTheDocument();
+      expect(within(vista).getByText('AT')).toBeInTheDocument();
+    }
     await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
     await screen.findByText('Cambios guardados.');
     expect(apariencia.llamadas).toEqual(['PATCH /api/apariencia/ Andes Traslados | AT']);
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar aviso' }));
+    expect(screen.queryByText('Cambios guardados.')).not.toBeInTheDocument();
 
     const cabecera = document.querySelector('header')!;
     await waitFor(() => expect(within(cabecera).getByText('Andes Traslados')).toBeInTheDocument());
@@ -224,6 +268,7 @@ describe('nombre de marca e iniciales (CC-21, CP-75)', () => {
     apariencia.datos = { paleta: 'grafito', logo: null, nombre_marca: '', iniciales: '' };
     await userEvent.type(await screen.findByLabelText('Nombre de marca'), 'Andes');
     await userEvent.click(screen.getByRole('button', { name: 'Restablecer a Tiffany' }));
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Restablecer' }));
     await screen.findByText('Cambios guardados.');
     expect(apariencia.llamadas).toEqual(['PATCH /api/apariencia/ tiffany']);
     expect(screen.getByLabelText('Nombre de marca')).toHaveValue('Andes');
