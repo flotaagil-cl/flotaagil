@@ -494,3 +494,44 @@ describe('HU-55 · contacto con el pasajero (CC-22)', () => {
     expect(screen.queryByRole('link', { name: 'Llamar' })).not.toBeInTheDocument();
   });
 });
+
+describe('UX/UI Detalle (CC-20)', () => {
+  it('muestra miga, jerarquía de acciones en Solicitado y pasajero sin punto medio colgado', async () => {
+    await abrirDetalle(
+      viajeDePrueba({
+        id: 70,
+        estado: 'SOLICITADO',
+        pasajero: { id: 1, nombre: 'Sebastián Morales', telefono: '+56900090004' },
+        pasajero_correo: 'sebastian@ejemplo.example',
+      }),
+    );
+    expect(screen.getByText('Reservas › Detalle')).toBeInTheDocument();
+    const editar = screen.getByRole('link', { name: 'Editar' });
+    const asignar = screen.getByRole('button', { name: 'Asignar conductor…' });
+    expect(editar.className).not.toBe(asignar.className);
+    const resumen = screen.getByRole('region', { name: 'Resumen operativo' });
+    expect(resumen).toHaveTextContent('Sebastián Morales');
+    expect(within(resumen).queryByText(/Sebastián Morales\s*·/)).not.toBeInTheDocument();
+    expect(screen.getByText('sebastian@ejemplo.example')).toBeInTheDocument();
+  });
+
+  it('cuando no hay botones de acción marca la barra como solo nota y muestra tramo aéreo con origen ICAO', async () => {
+    const vuelo = {
+      numero: 'LA450',
+      fecha: '2026-07-15',
+      hora_programada: '2026-07-15T13:30:00Z',
+      hora_estimada: null,
+      estado_vuelo: 'PROGRAMADO' as const,
+      ultima_consulta_en: null,
+      origen_icao: 'SCPE',
+      origen_ciudad: 'San Pedro de Atacama',
+      ...CALCULADOS,
+    };
+    await abrirDetalle(viajeDePrueba({ id: 71, estado: 'ASIGNADO', sentido: 'DESDE_AEROPUERTO', vuelo }));
+    const nota = screen.getByText('No se puede editar ni cancelar mientras se espera la respuesta del conductor.');
+    expect(nota.closest('[data-solo-nota]')).toHaveAttribute('data-solo-nota', 'true');
+    const tarjeta = screen.getByRole('region', { name: /Vuelo LA450/ });
+    expect(tarjeta).toHaveTextContent('SCPE');
+    expect(tarjeta).toHaveTextContent('SCL');
+  });
+});

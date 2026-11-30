@@ -137,7 +137,69 @@ tbody > tr[data-con-vuelo='true'][data-con-vuelo] > td {
 
 /* Tarjeta del detalle de reserva */
 .tarjetaVuelo {
+  margin-bottom: 0;
   border-radius: var(--radio-tarjeta, 16px);
+  box-shadow: 0 1px 3px var(--sombra);
+}
+
+.rutaAerea {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--espacio-3);
+  margin-bottom: var(--espacio-3);
+  padding: 10px 14px;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  background: var(--fondo);
+}
+
+.extremoAereo {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.extremoAereo strong {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--color-primario-900, var(--texto));
+}
+
+.extremoAereo span {
+  font-size: 0.78rem;
+  color: var(--texto-suave);
+}
+
+.extremoDestino {
+  text-align: right;
+}
+
+.tramoAereo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-primario-700, var(--acento));
+}
+
+.lineaPunteada {
+  flex: 1;
+  border-top: 1px dashed var(--borde-campo, var(--borde));
+}
+
+.iconoAvionRuta {
+  flex: none;
+}
+
+@media (max-width: 44.99rem) {
+  .horas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hora:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 .encabezadoTarjeta {

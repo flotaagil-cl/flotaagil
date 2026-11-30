@@ -1,12 +1,19 @@
-/* Tarjetas operativas del detalle de reserva (sistema visual Tiffany degradé). */
+/* Tarjetas operativas del detalle de reserva (sistema visual Tiffany degradé; 0 colores literales). */
 
 .cabecera {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--espacio-3);
   margin-bottom: var(--espacio-4);
+}
+
+.tituloBloque {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 
 .tituloGrupo {
@@ -28,13 +35,36 @@
   color: var(--texto);
 }
 
+.miga {
+  margin: 0;
+  color: var(--texto-suave);
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.distribucion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-3);
+  min-width: 0;
+}
+
+.columnaPrincipal,
+.columnaLateral {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-3);
+  min-width: 0;
+}
+
 .tarjeta {
-  margin-bottom: var(--espacio-3);
+  margin: 0;
   padding: var(--espacio-4);
   background: var(--superficie);
   border: 1px solid var(--borde);
   border-radius: var(--radio-tarjeta, var(--radio));
   box-shadow: 0 1px 3px var(--sombra);
+  min-width: 0;
 }
 
 .tarjeta h2 {
@@ -44,19 +74,73 @@
   color: var(--texto);
 }
 
+/* --- Barra de acciones y estado --- */
+
 .barraAcciones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+  margin-bottom: var(--espacio-3);
+}
+
+.barraAcciones[data-solo-nota='true'] {
+  padding: var(--espacio-3) var(--espacio-4);
+  background: var(--fondo);
+}
+
+.filaBotones {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--espacio-3);
+  gap: var(--espacio-2) var(--espacio-3);
+}
+
+.accionesPrincipales {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2);
+}
+
+.grupoAsignar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--espacio-2);
+}
+
+.ayudaAsignar {
+  color: var(--texto-suave);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.accionesPeligro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2);
+  margin-left: auto;
 }
 
 .notaEstado {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   margin: 0;
   color: var(--texto-suave);
   font-size: 0.875rem;
+  line-height: 1.45;
 }
+
+.notaEstado :global(svg) {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-primario-700, var(--acento));
+}
+
+/* --- Resumen operativo --- */
 
 .resumenGrid {
   display: grid;
@@ -70,6 +154,7 @@
   border: 1px solid var(--borde);
   border-radius: 12px;
   background: var(--fondo);
+  min-width: 0;
 }
 
 .resumenItem[data-destacado='true'] {
@@ -94,6 +179,20 @@
   overflow-wrap: anywhere;
 }
 
+.personaBloque {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.correoSecundario {
+  color: var(--texto-suave);
+  font-size: 0.85rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
 .conductorTexto {
   display: inline-block;
 }
@@ -103,24 +202,15 @@
   font-weight: 700;
 }
 
+/* --- Historial cronológico --- */
+
 .historial {
-  position: relative;
   margin: 0;
-  padding: 0 0 0 18px;
+  padding: 0 0 0 20px;
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-}
-
-.historial::before {
-  content: '';
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  left: 5px;
-  width: 2px;
-  background: var(--borde);
+  gap: 16px;
 }
 
 .historial li {
@@ -133,11 +223,68 @@
 .historial li::before {
   content: '';
   position: absolute;
-  top: 6px;
-  left: -17px;
+  top: 5px;
+  left: -19px;
   width: 10px;
   height: 10px;
   border-radius: 999px;
   background: var(--color-primario-700, var(--acento));
   border: 2px solid var(--superficie);
+  box-shadow: 0 0 0 1px var(--color-primario-700, var(--acento));
+  z-index: 1;
+}
+
+.historial li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 17px;
+  bottom: -18px;
+  left: -13px;
+  width: 2px;
+  background: var(--borde-campo, var(--borde));
+}
+
+/* --- Responsivo --- */
+
+@media (min-width: 72rem) {
+  .distribucion {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(20rem, 1fr);
+    gap: var(--espacio-4);
+    align-items: start;
+  }
+}
+
+@media (max-width: 44.99rem) {
+  .filaBotones,
+  .accionesPrincipales,
+  .accionesPeligro,
+  .grupoAsignar {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .filaBotones {
+    flex-direction: column;
+  }
+
+  .accionesPeligro {
+    margin-left: 0;
+  }
+
+  .grupoAsignar {
+    flex-direction: column;
+  }
+
+  .accionesPrincipales > a,
+  .accionesPeligro > button,
+  .grupoAsignar > button {
+    width: 100%;
+  }
+
+  .tarjeta a[href^='tel:'],
+  .tarjeta a[href^='https://wa.me/'] {
+    min-height: var(--toque);
+    padding: 6px 14px;
+  }
 }
