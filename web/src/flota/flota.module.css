@@ -752,25 +752,66 @@ a.patente:hover {
 
 .dialogoHeader {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--espacio-2);
   color: var(--color-primario-900, var(--texto));
 }
 
+.dialogoHeader h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.iconoPassword {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--grad-destacado, var(--acento-suave));
+  color: var(--color-primario-900, var(--texto));
+}
+
 .cajaPassword {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
   margin: 0;
   padding: var(--espacio-3);
-  border: 1px dashed var(--borde-campo, var(--borde));
-  border-radius: var(--radio);
-  background: var(--fondo);
-  color: var(--texto);
+  border: 1px solid var(--color-tiffany, var(--borde));
+  border-radius: var(--radio-tarjeta, var(--radio));
+  background: var(--color-tiffany-50, var(--acento-suave));
+}
+
+.textoPassword {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--color-primario-900, var(--texto));
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
-  font-size: 1.35rem;
-  font-weight: 700;
+  font-size: 1.25rem;
+  font-weight: 800;
   letter-spacing: 0.06em;
-  text-align: center;
   user-select: all;
   overflow-wrap: anywhere;
+}
+
+.botonCopiarPassword {
+  min-height: 36px;
+  padding: 0 var(--espacio-3);
+  font-size: 0.85rem;
+  flex: none;
+}
+
+.pieDialogoPassword {
+  display: flex;
+}
+
+.botonAnchoDialogo {
+  width: 100%;
 }
 
 /* --- Responsive móvil --- */

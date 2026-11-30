@@ -237,12 +237,14 @@ export function DialogoPassword({
   vence,
   correo,
   quien = 'al conductor',
+  propia = false,
   alCerrar,
 }: {
   password: string;
   vence: string;
   correo: string;
   quien?: string;
+  propia?: boolean;
   alCerrar: () => void;
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
@@ -280,24 +282,39 @@ export function DialogoPassword({
     >
       <div className={estilos.formularioDialogo}>
         <div className={s.dialogoHeader}>
-          <Icono nombre="llave" tamano={20} />
+          <span className={s.iconoPassword} aria-hidden="true">
+            <Icono nombre="llave" tamano={22} />
+          </span>
           <h2 id="titulo-password">Contraseña temporal</h2>
         </div>
         <p className={s.subtitulo}>
-          Entrégasela {quien} para su primer ingreso con <strong>{correo}</strong>. No se volverá a mostrar: si se
-          pierde, genera otra.
+          {propia ? (
+            <>
+              Guarda esta contraseña temporal para tu próximo ingreso con <strong>{correo}</strong>. Deberás cambiarla al
+              entrar.
+            </>
+          ) : (
+            <>
+              Entrégasela {quien} para su primer ingreso con <strong>{correo}</strong>. Deberá cambiarla al entrar.
+            </>
+          )}
         </p>
-        <p className={s.cajaPassword} aria-label="Contraseña temporal">
-          {password}
-        </p>
-        <p className={s.secundario}>Vence el {formatearFechaHora(vence)} si no se usa. Al ingresar, deberá cambiarla.</p>
-        {copiada === true && <Aviso>Copiada.</Aviso>}
-        {copiada === false && <Aviso tipo="error">No se pudo copiar: selecciónala y cópiala a mano.</Aviso>}
-        <div className={estilos.acciones}>
-          <button type="button" className={estilos.boton} onClick={() => void copiar()}>
+        <div className={s.cajaPassword}>
+          <span className={s.textoPassword} aria-label="Contraseña temporal">
+            {password}
+          </span>
+          <button type="button" className={`${estilos.botonSecundario} ${s.botonCopiarPassword}`} onClick={() => void copiar()}>
             Copiar
           </button>
-          <button type="button" className={estilos.botonSecundario} onClick={alCerrar}>
+        </div>
+        <p className={s.secundario}>
+          No se volverá a mostrar: si se pierde, {propia ? 'deberás generar' : 'genera'} otra. Vence el{' '}
+          {formatearFechaHora(vence)} si no se usa.
+        </p>
+        {copiada === true && <Aviso>Copiada.</Aviso>}
+        {copiada === false && <Aviso tipo="error">No se pudo copiar: selecciónala y cópiala a mano.</Aviso>}
+        <div className={s.pieDialogoPassword}>
+          <button type="button" className={`${estilos.boton} ${s.botonAnchoDialogo}`} onClick={alCerrar}>
             Listo
           </button>
         </div>
