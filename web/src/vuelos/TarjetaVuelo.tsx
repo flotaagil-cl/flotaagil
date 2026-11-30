@@ -45,6 +45,23 @@ export function TarjetaVuelo({ viaje }: { viaje: ViajeDetalle }) {
             Vuelo {vuelo.numero} <EstadoVuelo estado={estadoDeVuelo(vuelo, ahora)} />
           </h2>
         </div>
+        {vuelo.origen_icao && (
+          <div className={c.rutaAerea} aria-hidden="true">
+            <div className={c.extremoAereo}>
+              <strong>{vuelo.origen_icao}</strong>
+              {vuelo.origen_ciudad && <span>{vuelo.origen_ciudad}</span>}
+            </div>
+            <div className={c.tramoAereo}>
+              <span className={c.lineaPunteada} />
+              <Icono nombre="avion" tamano={15} className={c.iconoAvionRuta} />
+              <span className={c.lineaPunteada} />
+            </div>
+            <div className={`${c.extremoAereo} ${c.extremoDestino}`}>
+              <strong>SCL</strong>
+              <span>Santiago</span>
+            </div>
+          </div>
+        )}
         <div className={c.horas}>
           <p className={c.hora}>
             <span>Llegada programada</span>
