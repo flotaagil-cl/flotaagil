@@ -103,6 +103,28 @@ export function MiTurno({ cargar, volver }: Props) {
                 )}
               </div>
 
+              {resumen.viajes.length > 0 && (
+                <div className="tarjeta totales-turno">
+                  <h2>Totales por método de pago</h2>
+                  <dl className="lista-datos">
+                    {resumen.totales.map((total) => (
+                      <div key={total.metodo} className="fila-total">
+                        <dt>
+                          {nombreDelMetodo(total.metodo)} ({total.viajes})
+                        </dt>
+                        <dd>{pesos(total.monto)}</dd>
+                      </div>
+                    ))}
+                    <div className="fila-total">
+                      <dt>Total</dt>
+                      <dd>
+                        <strong>{pesos(resumen.total)}</strong>
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              )}
+
               {resumen.inicio && resumen.viajes.length === 0 && (
                 <div className="tarjeta estado-vacio">
                   <span className="estado-vacio-icono" aria-hidden="true">
@@ -134,28 +156,6 @@ export function MiTurno({ cargar, volver }: Props) {
                   </dl>
                 </div>
               ))}
-
-              {resumen.viajes.length > 0 && (
-                <div className="tarjeta totales-turno">
-                  <h2>Totales por método de pago</h2>
-                  <dl className="lista-datos">
-                    {resumen.totales.map((total) => (
-                      <div key={total.metodo} className="fila-total">
-                        <dt>
-                          {nombreDelMetodo(total.metodo)} ({total.viajes})
-                        </dt>
-                        <dd>{pesos(total.monto)}</dd>
-                      </div>
-                    ))}
-                    <div className="fila-total">
-                      <dt>Total</dt>
-                      <dd>
-                        <strong>{pesos(resumen.total)}</strong>
-                      </dd>
-                    </div>
-                  </dl>
-                </div>
-              )}
             </>
           )}
         </div>

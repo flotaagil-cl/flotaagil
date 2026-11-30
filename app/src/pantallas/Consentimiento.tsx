@@ -24,7 +24,7 @@ const PUNTOS = [
  * Consentimiento informado del tratamiento de la ubicación (RN-18). Se acepta una vez y queda registrado en el
  * backend (CONDUCTOR.consentimiento_gps_en); sin él, la ubicación no se registra.
  */
-export function Consentimiento({ alAceptar }: { alAceptar: () => Promise<void> }) {
+export function Consentimiento({ alAceptar, cerrarSesion }: { alAceptar: () => Promise<void>; cerrarSesion?: () => void }) {
   const [enviando, setEnviando] = useState(false);
   const [falla, setFalla] = useState(false);
 
@@ -76,6 +76,11 @@ export function Consentimiento({ alAceptar }: { alAceptar: () => Promise<void> }
         <button className="principal pie-boton-principal" type="button" onClick={() => void aceptar()} disabled={enviando}>
           {enviando ? 'Guardando…' : 'Acepto'}
         </button>
+        {cerrarSesion && (
+          <button className="pie-boton-secundario" type="button" onClick={cerrarSesion} disabled={enviando}>
+            Cerrar sesión
+          </button>
+        )}
       </footer>
     </main>
   );

@@ -4,7 +4,7 @@
  */
 
 import { App as AppNativa } from '@capacitor/app';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { manejarAtras } from './atras';
 import type { MensajeChat } from './chat/canal';
 import { Icono } from './componentes/Icono';
@@ -171,11 +171,18 @@ export default function App() {
     if (wsAsignacionId !== null) void cargarPerfil();
   }, [wsAsignacionId, cargarPerfil]);
 
-  // HU-16: EN_ZONA automático o cancelación desde el panel. Al reconectarse también, por si se perdió el aviso.
+  // HU-16: EN_ZONA automático o cancelación desde el panel. Al reconectarse tras una caída también relee.
+  const conectadoAntes = useRef(false);
   useEffect(() => canal.alCambiarViaje(() => void cargarPerfil()), [cargarPerfil]);
   useEffect(() => {
-    if (enVivo.conectado) void cargarPerfil();
-  }, [enVivo.conectado, cargarPerfil]);
+    if (!activa) {
+      conectadoAntes.current = false;
+      return;
+    }
+    if (!enVivo.conectado) return;
+    if (conectadoAntes.current) void cargarPerfil();
+    conectadoAntes.current = true;
+  }, [activa, enVivo.conectado, cargarPerfil]);
 
   const modo = activa ? modoDeRastreo(perfil) : null;
   useEffect(() => {
@@ -309,7 +316,12 @@ export default function App() {
     );
   }
   if (!perfil.consentimiento_gps_en) {
-    return <Consentimiento alAceptar={async () => setPerfil(await api.pedir<Perfil>('POST', '/api/app/consentimiento/'))} />;
+    return (
+      <Consentimiento
+        alAceptar={async () => setPerfil(await api.pedir<Perfil>('POST', '/api/app/consentimiento/'))}
+        cerrarSesion={() => void cerrarSesion()}
+      />
+    );
   }
   if (enMiTurno) return <MiTurno cargar={cargarMiTurno} volver={() => setEnMiTurno(false)} />;
   if (enPassword) return <CambiarMiPassword sesion={sesion} volver={() => setEnPassword(false)} />;

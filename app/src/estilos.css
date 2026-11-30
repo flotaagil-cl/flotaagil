@@ -218,8 +218,10 @@ summary {
   gap: 0.5rem;
 }
 
-.navegar button.principal {
-  margin-top: 0.5rem;
+.navegar button.principal,
+button.principal.boton-navegar {
+  margin-top: 0;
+  min-height: 48px;
 }
 
 /* Tarjeta prioritaria de viaje asignado o en curso (HU-14/15/16/17). */
@@ -353,11 +355,11 @@ button.principal.rechazar {
 }
 
 .insignia {
-  padding: 0.1rem 0.5rem;
+  padding: 0.15rem 0.55rem;
   border-radius: 999px;
-  background: var(--insignia-info-fondo);
-  color: var(--insignia-info-texto);
-  font-size: 0.8rem;
+  background: var(--color-primario-700);
+  color: var(--sobre-oscuro);
+  font-size: 0.78rem;
   font-weight: 700;
 }
 
@@ -779,13 +781,10 @@ button.principal.rechazar {
 
 .barra-titulos h1 {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.05rem;
   font-weight: 800;
   letter-spacing: -0.3px;
   line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .barra-subtitulo {
@@ -831,6 +830,10 @@ button.principal.rechazar {
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
+}
+
+.app-cuerpo-con-barra {
+  padding-bottom: 5.5rem;
 }
 
 .app-cuerpo .tarjeta,
@@ -1114,7 +1117,7 @@ button.principal.rechazar {
   gap: 0.6rem;
 }
 
-.pie-boton-principal {
+button.principal.pie-boton-principal {
   margin-top: 0;
   display: inline-flex;
   align-items: center;
@@ -1136,6 +1139,68 @@ button.principal.rechazar {
   color: var(--color-primario-900);
   font-weight: 700;
   cursor: pointer;
+}
+
+@media (min-width: 600px) {
+  .login-pantalla {
+    background: var(--fondo);
+  }
+
+  .login-panel {
+    flex: 0 0 auto;
+    width: calc(100% - 2rem);
+    max-width: 28rem;
+    margin: -2rem auto 2rem;
+    border-radius: var(--radio-hero);
+    box-shadow: 0 12px 32px var(--sombra);
+  }
+}
+
+.modal-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--texto) 48%, transparent);
+}
+
+.modal-tarjeta {
+  width: min(100%, 24rem);
+  padding: 1.25rem;
+  border-radius: var(--radio-tarjeta);
+  border: 1px solid var(--borde);
+  background: var(--superficie);
+  box-shadow: 0 12px 32px var(--sombra);
+}
+
+.modal-tarjeta h2 {
+  margin: 0 0 0.45rem;
+  font-size: 1.15rem;
+  color: var(--texto);
+}
+
+.modal-tarjeta p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.modal-acciones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin-top: 1.1rem;
+}
+
+.modal-acciones button {
+  cursor: pointer;
+}
+
+.modal-peligro {
+  border-color: var(--error-borde);
+  background: var(--error-fondo);
+  color: var(--error-texto);
 }
 
 .pie-boton-secundario:active {
@@ -1388,13 +1453,14 @@ button.principal.rechazar {
   margin-top: 0.35rem;
 }
 
-.chat-enviar {
+button.principal.chat-enviar {
   width: auto;
   min-height: var(--toque);
   margin-top: 0;
-  padding: 0.45rem 1rem;
+  padding: 0.45rem 1.15rem;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
   font-size: 0.92rem;
   cursor: pointer;

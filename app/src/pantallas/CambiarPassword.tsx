@@ -1,4 +1,4 @@
-import { cloneElement, useState, type FormEvent, type ReactElement } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Icono } from '../componentes/Icono';
 import { useAtras } from '../atras';
 import { ErrorApi, SinRed, type SesionApp } from '../sesion/sesion';
@@ -85,6 +85,7 @@ function FormularioPassword({
   async function cambiar(evento: FormEvent) {
     evento.preventDefault();
     const locales: Record<string, string> = {};
+    if (!actual) locales.password_actual = 'Ingresa tu contraseña actual.';
     if (nueva.length < MINIMO) locales.password_nueva = `Usa al menos ${MINIMO} caracteres.`;
     else if (nueva === actual) locales.password_nueva = distinta;
     if (repetida !== nueva) locales.repetida = 'No coincide con la nueva contraseña.';
@@ -115,20 +116,28 @@ function FormularioPassword({
         </p>
       )}
       <form onSubmit={cambiar} noValidate>
-        <Campo id="password_actual" etiqueta={etiquetaActual} error={errores.password_actual}>
-          <input type="password" autoComplete="current-password" value={actual} onChange={(e) => setActual(e.target.value)} />
-        </Campo>
-        <Campo
+        <input
+          id="username-cambio"
+          name="username"
+          type="text"
+          autoComplete="username"
+          className="solo-lector"
+          tabIndex={-1}
+          aria-hidden="true"
+          readOnly
+          value=""
+        />
+        <CampoClave id="password_actual" etiqueta={etiquetaActual} autoComplete="current-password" value={actual} error={errores.password_actual} onChange={setActual} />
+        <CampoClave
           id="password_nueva"
           etiqueta="Nueva contraseña"
+          autoComplete="new-password"
+          value={nueva}
           error={errores.password_nueva}
           ayuda={`Al menos ${MINIMO} caracteres; evita solo números o palabras comunes.`}
-        >
-          <input type="password" autoComplete="new-password" value={nueva} onChange={(e) => setNueva(e.target.value)} />
-        </Campo>
-        <Campo id="repetida" etiqueta="Repite la nueva contraseña" error={errores.repetida}>
-          <input type="password" autoComplete="new-password" value={repetida} onChange={(e) => setRepetida(e.target.value)} />
-        </Campo>
+          onChange={setNueva}
+        />
+        <CampoClave id="repetida" etiqueta="Repite la nueva contraseña" autoComplete="new-password" value={repetida} error={errores.repetida} onChange={setRepetida} />
         <button className="principal" type="submit" disabled={enviando}>
           {enviando ? 'Guardando…' : textoBoton}
         </button>
@@ -137,13 +146,50 @@ function FormularioPassword({
   );
 }
 
-/** Etiqueta y control; la ayuda y el error van fuera de la etiqueta, enlazados con aria-describedby. */
-function Campo({ id, etiqueta, error, ayuda, children }: { id: string; etiqueta: string; error?: string; ayuda?: string; children: ReactElement<Record<string, unknown>> }) {
+/** Campo de contraseña con botón accesible mostrar/ocultar, ayuda y error enlazados. */
+function CampoClave({
+  id,
+  etiqueta,
+  autoComplete,
+  value,
+  error,
+  ayuda,
+  onChange,
+}: {
+  id: string;
+  etiqueta: string;
+  autoComplete: string;
+  value: string;
+  error?: string;
+  ayuda?: string;
+  onChange: (valor: string) => void;
+}) {
+  const [visible, setVisible] = useState(false);
   const descripcion = error ? `${id}-error` : ayuda ? `${id}-ayuda` : undefined;
   return (
     <div className="campo">
       <label htmlFor={id}>{etiqueta}</label>
-      {cloneElement(children, { id, 'aria-invalid': error ? true : undefined, 'aria-describedby': descripcion })}
+      <div className={error ? 'campo-entrada campo-entrada-error' : 'campo-entrada'}>
+        <Icono nombre="candado" tamano={18} className="campo-entrada-icono" />
+        <input
+          id={id}
+          type={visible ? 'text' : 'password'}
+          autoComplete={autoComplete}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={descripcion}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <button
+          type="button"
+          className="campo-entrada-accion"
+          aria-label={visible ? `Ocultar ${etiqueta.toLowerCase()}` : `Mostrar ${etiqueta.toLowerCase()}`}
+          aria-pressed={visible}
+          onClick={() => setVisible((v) => !v)}
+        >
+          <Icono nombre={visible ? 'ojoCerrado' : 'ojo'} tamano={20} />
+        </button>
+      </div>
       {error ? (
         <span id={`${id}-error`} className="campo-error">
           {error}

@@ -11,7 +11,7 @@ export function VueloDelViaje({ vuelo, enAeropuerto }: { vuelo?: VueloApp | null
       <>
         <dt>Vuelo</dt>
         <dd>
-          {titulo}{' '}
+          {titulo.replace(/^Vuelo\s+/, '')}{' '}
           <span className={`estado-vuelo ${tono}`}>
             <Icono nombre={ICONO_TONO[tono]} tamano={13} />
             {estado}
