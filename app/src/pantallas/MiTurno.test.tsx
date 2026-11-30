@@ -95,4 +95,11 @@ describe('Mi turno (HU-18)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
     expect(volver).toHaveBeenCalledOnce();
   });
+
+  it('muestra Totales por método de pago antes de la lista de viajes', async () => {
+    render(<MiTurno cargar={async () => resumen()} volver={() => {}} />);
+    const totales = await screen.findByRole('heading', { name: 'Totales por método de pago' });
+    const viaje = screen.getByRole('heading', { name: '04-11 12:30' });
+    expect(totales.compareDocumentPosition(viaje) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

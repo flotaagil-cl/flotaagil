@@ -76,8 +76,11 @@ export function Inicio({
 
   useEffect(() => {
     if (!confirmarSalida) return;
-    const espera = setTimeout(() => setConfirmarSalida(false), 5000);
-    return () => clearTimeout(espera);
+    const alTecla = (evento: KeyboardEvent) => {
+      if (evento.key === 'Escape') setConfirmarSalida(false);
+    };
+    window.addEventListener('keydown', alTecla);
+    return () => window.removeEventListener('keydown', alTecla);
   }, [confirmarSalida]);
 
   async function cambiar(estado: 'DISPONIBLE' | 'NO_DISPONIBLE') {
@@ -104,7 +107,7 @@ export function Inicio({
           </span>
         </header>
 
-        <div className="app-cuerpo">
+        <div className="app-cuerpo app-cuerpo-con-barra">
           {asignacion && (
             <ViajeAsignado
               asignacion={asignacion}
@@ -359,18 +362,48 @@ export function Inicio({
               </span>
               <span className="nav-texto">Contraseña</span>
             </button>
-            <button
-              type="button"
-              className={confirmarSalida ? 'nav-item nav-peligro' : 'nav-item'}
-              onClick={() => (confirmarSalida ? cerrarSesion() : setConfirmarSalida(true))}
-            >
+            <button type="button" className="nav-item" onClick={() => setConfirmarSalida(true)}>
               <span className="nav-icono">
                 <Icono nombre="salir" tamano={22} />
               </span>
-              <span className="nav-texto">{confirmarSalida ? (enTurno ? 'Confirmar: se detiene el GPS' : 'Confirmar cierre') : 'Cerrar sesión'}</span>
+              <span className="nav-texto">Cerrar sesión</span>
             </button>
           </div>
         </nav>
+
+        {confirmarSalida && (
+          <div className="modal-fondo" role="presentation" onClick={() => setConfirmarSalida(false)}>
+            <div
+              className="modal-tarjeta"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="titulo-cerrar-sesion"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h2 id="titulo-cerrar-sesion">¿Cerrar sesión?</h2>
+              <p className="secundario">
+                {enTurno
+                  ? 'Al salir pasarás a No disponible y se detendrá el registro de ubicación.'
+                  : 'Tendrás que ingresar de nuevo para recibir viajes.'}
+              </p>
+              <div className="modal-acciones">
+                <button type="button" onClick={() => setConfirmarSalida(false)}>
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  className="modal-peligro"
+                  onClick={() => {
+                    setConfirmarSalida(false);
+                    cerrarSesion();
+                  }}
+                >
+                  Cerrar sesión
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
     </DeslizarParaActualizar>
   );

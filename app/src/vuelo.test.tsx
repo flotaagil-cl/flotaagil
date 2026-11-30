@@ -59,4 +59,15 @@ describe('VueloDelViaje', () => {
     );
     expect(container.querySelector('dt')).toBeNull();
   });
+
+  it('omite el prefijo Vuelo duplicado junto a la etiqueta dt', () => {
+    const { container } = render(
+      <dl>
+        <VueloDelViaje vuelo={vuelo({ hora_estimada: en(60) })} />
+      </dl>,
+    );
+    expect(container.querySelector('dt')?.textContent).toBe('Vuelo');
+    expect(container.querySelector('dd')?.textContent).toContain('LA845 · aterriza 15:00');
+    expect(container.querySelector('dd')?.textContent).not.toContain('Vuelo LA845');
+  });
 });

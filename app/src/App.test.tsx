@@ -5,7 +5,8 @@
  * y el canal reales; solo son falsos la red y los plugins nativos.
  */
 
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { Consentimiento } from './pantallas/Consentimiento';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ViajeActivo } from './navegacion';
 import type { SocketMinimo } from './conductor/canal';
@@ -508,5 +509,46 @@ describe('la pantalla se corrige sola cuando una respuesta no llega (HU-16)', ()
 
     expect(screen.getByRole('heading', { name: 'Nuevo viaje asignado' })).toBeTruthy();
     expect(screen.getByText('Pedro Díaz')).toBeTruthy();
+  });
+
+  it('Cerrar sesión pide confirmación en diálogo antes de salir', async () => {
+    await abrirApp();
+    await pulsar('Cerrar sesión');
+    const dialogo = screen.getByRole('dialog');
+    expect(within(dialogo).getByRole('heading', { name: '¿Cerrar sesión?' })).toBeTruthy();
+
+    await pulsar('Cancelar');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Hola, Carla Conductora' })).toBeTruthy();
+
+    await pulsar('Cerrar sesión');
+    const dialogoFinal = screen.getByRole('dialog');
+    await act(async () => {
+      fireEvent.click(within(dialogoFinal).getByRole('button', { name: 'Cerrar sesión' }));
+    });
+    await avanzar(50);
+    expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeTruthy();
+  });
+
+  it('Cambiar contraseña valida contraseña actual vacía y alterna visibilidad', async () => {
+    await abrirApp();
+    await pulsar('Contraseña');
+    await pulsar('Cambiar contraseña');
+    expect(screen.getByText('Ingresa tu contraseña actual.')).toBeTruthy();
+
+    const campoActual = screen.getByLabelText('Contraseña actual') as HTMLInputElement;
+    expect(campoActual.type).toBe('password');
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar contraseña actual' }));
+    expect(campoActual.type).toBe('text');
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar contraseña actual' }));
+    expect(campoActual.type).toBe('password');
+  });
+
+  it('Consentimiento permite cerrar sesión sin aceptar', async () => {
+    const cerrarSesion = vi.fn();
+    render(<Consentimiento alAceptar={async () => {}} cerrarSesion={cerrarSesion} />);
+    const boton = screen.getByRole('button', { name: 'Cerrar sesión' });
+    fireEvent.click(boton);
+    expect(cerrarSesion).toHaveBeenCalledOnce();
   });
 });

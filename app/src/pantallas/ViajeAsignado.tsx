@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { segundosRestantes, type Asignacion } from '../conductor/canal';
-import { horaDeChile } from '../hora';
+import { fechaYHora } from '../hora';
 import { VueloDelViaje } from './VueloDelViaje';
 
 const pesos = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
@@ -49,7 +49,7 @@ export function ViajeAsignado({ asignacion, acciones }: { asignacion: Asignacion
       <div className="asignado-datos-caja">
         <dl id="datos-asignado" className="lista-datos">
           <dt>Recogida</dt>
-          <dd>{horaDeChile(asignacion.recogida_en)}</dd>
+          <dd>{fechaYHora(asignacion.recogida_en)}</dd>
           <dt>Origen</dt>
           <dd>{asignacion.origen.direccion}</dd>
           <dt>Destino</dt>
