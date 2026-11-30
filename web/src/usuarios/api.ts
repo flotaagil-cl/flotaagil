@@ -11,9 +11,13 @@ export type RolPanel = 'ADMINISTRADOR' | 'DESPACHADOR';
 
 const CLAVE = ['usuarios-panel'] as const;
 
-export function useUsuarios() {
+export function useUsuarios(pagina = 1) {
   const api = useApi();
-  return useQuery({ queryKey: CLAVE, queryFn: () => resultado(api.GET('/api/usuarios/')) });
+  return useQuery({
+    queryKey: [...CLAVE, pagina],
+    queryFn: () =>
+      resultado(pagina > 1 ? api.GET('/api/usuarios/', { params: { query: { page: pagina } } }) : api.GET('/api/usuarios/')),
+  });
 }
 
 function useRefrescar() {
