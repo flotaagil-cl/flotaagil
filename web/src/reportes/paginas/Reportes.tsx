@@ -92,7 +92,7 @@ function metricasDe(
 function renderValor(columna: Columna, valor: unknown, esTotal: boolean, tipo: TipoReporte): ReactNode {
   if (esTotal) {
     const texto = formatear(valor, columna.tipo);
-    if (tipo === 'historial' && columna.clave === 'id') return `Total: ${texto}`;
+    if (tipo === 'historial' && columna.clave === 'id') return <span className={propios.sinCorte}>Total: {texto}</span>;
     if (columna.tipo === 'texto') return <span className={propios.textoTotal}>{texto}</span>;
     return <span className={propios.sinCorte}>{texto}</span>;
   }
@@ -188,9 +188,9 @@ export function Reportes() {
         </button>
         <div className={propios.camposFiltro} data-abierto={filtrosAbiertos}>
           <div className={propios.filaPrincipal}>
-            <label className={propios.campoFiltro}>
+            <label className={propios.campoFiltro} htmlFor="reporte-tipo">
               <span>Reporte</span>
-              <select className={propios.control} value={tipo} onChange={(evento) => filtros.cambiar({ tipo: evento.target.value })}>
+              <select id="reporte-tipo" name="tipo" className={propios.control} value={tipo} onChange={(evento) => filtros.cambiar({ tipo: evento.target.value })}>
                 {TIPOS.map((t) => (
                   <option key={t.valor} value={t.valor}>
                     {t.texto}
@@ -198,19 +198,19 @@ export function Reportes() {
                 ))}
               </select>
             </label>
-            <label className={propios.campoFiltro}>
+            <label className={propios.campoFiltro} htmlFor="reporte-desde">
               <span>Desde</span>
-              <input className={propios.control} type="date" value={consulta.desde} onChange={(evento) => filtros.cambiar({ desde: evento.target.value })} />
+              <input id="reporte-desde" name="desde" className={propios.control} type="date" value={consulta.desde} onChange={(evento) => filtros.cambiar({ desde: evento.target.value })} />
             </label>
-            <label className={propios.campoFiltro}>
+            <label className={propios.campoFiltro} htmlFor="reporte-hasta">
               <span>Hasta</span>
-              <input className={propios.control} type="date" value={consulta.hasta} onChange={(evento) => filtros.cambiar({ hasta: evento.target.value })} />
+              <input id="reporte-hasta" name="hasta" className={propios.control} type="date" value={consulta.hasta} onChange={(evento) => filtros.cambiar({ hasta: evento.target.value })} />
             </label>
           </div>
           <div className={propios.filaSecundaria}>
-            <label className={propios.campoFiltro}>
+            <label className={propios.campoFiltro} htmlFor="reporte-conductor">
               <span>Conductor</span>
-              <select className={propios.control} value={valores.conductor} onChange={(evento) => filtros.cambiar({ conductor: evento.target.value })}>
+              <select id="reporte-conductor" name="conductor" className={propios.control} value={valores.conductor} onChange={(evento) => filtros.cambiar({ conductor: evento.target.value })}>
                 <option value="">Todos</option>
                 {opciones.data?.conductores.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -219,9 +219,9 @@ export function Reportes() {
                 ))}
               </select>
             </label>
-            <label className={propios.campoFiltro}>
+            <label className={propios.campoFiltro} htmlFor="reporte-convenio">
               <span>Convenio</span>
-              <select className={propios.control} value={valores.convenio} onChange={(evento) => filtros.cambiar({ convenio: evento.target.value })}>
+              <select id="reporte-convenio" name="convenio" className={propios.control} value={valores.convenio} onChange={(evento) => filtros.cambiar({ convenio: evento.target.value })}>
                 <option value="">Todos</option>
                 {opciones.data?.convenios.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -234,7 +234,8 @@ export function Reportes() {
           <div className={propios.barraAtajos}>
             <span className={propios.etiquetaAtajos}>Rango rápido:</span>
             {atajos.map((atajo) => {
-              const activo = consulta.desde === atajo.desde && consulta.hasta === atajo.hasta;
+              const coincide = consulta.desde === atajo.desde && consulta.hasta === atajo.hasta;
+              const activo = coincide && !(atajo.etiqueta === 'Este mes' && inicioMes === hoyTexto);
               return (
                 <button
                   key={atajo.etiqueta}

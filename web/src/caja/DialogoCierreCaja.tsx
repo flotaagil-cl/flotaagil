@@ -89,7 +89,21 @@ export function DialogoCierreCaja({ turno, alCerrar, alTerminar }: Props) {
         {falla && <Aviso tipo="error">{falla}</Aviso>}
         <div className={caja.filaRendicion}>
           <Campo etiqueta="Efectivo rendido (CLP)" error={errores.rendido}>
-            {(control) => <input {...control} inputMode="numeric" value={rendido} onChange={(e) => setRendido(e.target.value)} />}
+            {(control) => (
+              <input
+                {...control}
+                name="monto_rendido"
+                inputMode="numeric"
+                value={rendido}
+                onChange={(e) => {
+                  const siguiente = e.target.value;
+                  setRendido(siguiente);
+                  if (errores.rendido || errores.observacion) {
+                    setErrores((prev) => ({ ...prev, rendido: undefined, observacion: undefined }));
+                  }
+                }}
+              />
+            )}
           </Campo>
           {turno.efectivo_registrado > 0 && (
             <button
@@ -124,7 +138,17 @@ export function DialogoCierreCaja({ turno, alCerrar, alTerminar }: Props) {
         )}
         <Campo etiqueta="Observación" error={errores.observacion}>
           {(control) => (
-            <textarea {...control} rows={3} maxLength={MAXIMO} value={observacion} onChange={(e) => setObservacion(e.target.value)} />
+            <textarea
+              {...control}
+              name="observacion"
+              rows={3}
+              maxLength={MAXIMO}
+              value={observacion}
+              onChange={(e) => {
+                setObservacion(e.target.value);
+                if (errores.observacion) setErrores((prev) => ({ ...prev, observacion: undefined }));
+              }}
+            />
           )}
         </Campo>
         {requiereObservacion && (
