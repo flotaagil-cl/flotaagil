@@ -14,7 +14,7 @@ from apps.cuentas.credenciales import estado_de_acceso
 from apps.cuentas.models import Usuario
 from apps.reservas.serializers import ConductorResumenSerializer
 
-from .models import Conductor, Vehiculo
+from .models import CategoriaVehiculo, Conductor, Vehiculo
 
 PATENTE_REGISTRADA = "Esta patente ya está registrada."
 RUT_REGISTRADO = "Este RUT ya está registrado."
@@ -31,12 +31,53 @@ class PatenteField(serializers.CharField):
         return normalizar_patente(super().to_internal_value(data))
 
 
+class CategoriaDeLaEmpresa(serializers.PrimaryKeyRelatedField):
+    """CC-28 (DC-90): solo las categorías de la empresa del usuario."""
+
+    def get_queryset(self):
+        request = self.context.get("request")
+        if request is None or not request.user.is_authenticated:
+            return CategoriaVehiculo.objects.none()
+        return CategoriaVehiculo.objects.filter(empresa_id=request.user.empresa_id)
+
+
+class CategoriaVehiculoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CategoriaVehiculo
+        fields = ["id", "nombre", "activa"]
+
+    def validate_nombre(self, nombre):
+        nombre = " ".join(nombre.split())
+        otras = CategoriaVehiculo.objects.filter(
+            empresa_id=self.context["request"].user.empresa_id, nombre__iexact=nombre
+        )
+        if self.instance is not None:
+            otras = otras.exclude(pk=self.instance.pk)
+        if otras.exists():
+            raise serializers.ValidationError("Ya existe una categoría con ese nombre.")
+        return nombre
+
+
 class VehiculoSerializer(serializers.ModelSerializer):
     conductores = serializers.SerializerMethodField()
+    categoria_nombre = serializers.CharField(
+        source="categoria.nombre", default=None, allow_null=True, read_only=True
+    )
 
     class Meta:
         model = Vehiculo
-        fields = ["id", "patente", "marca_modelo", "color", "anio", "capacidad", "activo", "conductores"]
+        fields = [
+            "id",
+            "patente",
+            "marca_modelo",
+            "color",
+            "anio",
+            "capacidad",
+            "categoria",
+            "categoria_nombre",
+            "activo",
+            "conductores",
+        ]
 
     @staticmethod
     @extend_schema_field(ConductorResumenSerializer(many=True))
@@ -46,6 +87,7 @@ class VehiculoSerializer(serializers.ModelSerializer):
 
 
 class VehiculoCrearSerializer(serializers.ModelSerializer):
+    categoria = CategoriaDeLaEmpresa(allow_null=True, required=False)
     patente = PatenteField(
         max_length=12,
         help_text="Se normaliza: sin guiones, puntos ni espacios y en mayúsculas.",
@@ -54,7 +96,7 @@ class VehiculoCrearSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Vehiculo
-        fields = ["patente", "marca_modelo", "color", "anio", "capacidad"]
+        fields = ["patente", "marca_modelo", "color", "anio", "capacidad", "categoria"]
 
     def validate_patente(self, valor):
         # El campo declarado reemplaza al del modelo: el formato se valida después de normalizar.
@@ -68,9 +110,11 @@ class VehiculoCrearSerializer(serializers.ModelSerializer):
 class VehiculoEditarSerializer(serializers.ModelSerializer):
     """La patente no se edita: otra patente es otro vehículo."""
 
+    categoria = CategoriaDeLaEmpresa(allow_null=True, required=False)
+
     class Meta:
         model = Vehiculo
-        fields = ["marca_modelo", "color", "anio", "capacidad", "activo"]
+        fields = ["marca_modelo", "color", "anio", "capacidad", "categoria", "activo"]
 
     def validate_marca_modelo(self, valor):
         return " ".join(valor.split())

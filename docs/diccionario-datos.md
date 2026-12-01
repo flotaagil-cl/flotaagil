@@ -302,6 +302,150 @@ Agregada por DC-36 (HU-35).
 | confirmada_en | TIMESTAMPTZ | Sí |  | Confirmación por WhatsApp | UTC | NULL |  |
 | creada_en | TIMESTAMPTZ | No |  | Fecha de registro | UTC | now() |  |
 
+## CATEGORIA_VEHICULO
+
+Agregada por DC-90 (CC-28, HU-81). VEHICULO agrega `categoria_id` (BIGINT, nulo, → CATEGORIA_VEHICULO.id).
+
+| Columna | Tipo | Nulo | Clave | Descripción | Dominio / restricción | Defecto | Clasificación |
+|---|---|---|---|---|---|---|---|
+| id | BIGINT | No | PK | Identificador | Autoincremental | — |  |
+| empresa_id | BIGINT | No | FK | Empresa | → EMPRESA.id | — |  |
+| nombre | VARCHAR(40) | No |  | Sedán, van, ejecutivo… | No vacío; único por empresa | — |  |
+| activa | BOOLEAN | No |  | Se ofrece al elegir | — | true |  |
+
+## VERSION_TARIFA
+
+Agregada por DC-97 (CC-28, HU-81).
+
+| Columna | Tipo | Nulo | Clave | Descripción | Dominio / restricción | Defecto | Clasificación |
+|---|---|---|---|---|---|---|---|
+| id | BIGINT | No | PK | Identificador | Autoincremental | — |  |
+| empresa_id | BIGINT | No | FK | Empresa | → EMPRESA.id | — |  |
+| numero | INTEGER | No |  | Número de la versión | Único por empresa | — |  |
+| estado | VARCHAR(10) | No |  | Estado | BORRADOR \| PROGRAMADA \| VIGENTE \| ARCHIVADA; a lo más un borrador, una programada y una vigente por empresa | BORRADOR |  |
+| vigente_desde | TIMESTAMPTZ | Sí |  | Desde cuándo rige | UTC | NULL |  |
+| usar_precios_fijos | BOOLEAN | No |  | Si se usan los precios fijos | — | true |  |
+| nota | VARCHAR(200) | No |  | Nota interna | — | '' |  |
+| creada_por_id | BIGINT | Sí | FK | Quién creó el borrador | → USUARIO.id | NULL |  |
+| creada_en | TIMESTAMPTZ | No |  | Creación | UTC | now() |  |
+| publicada_por_id | BIGINT | Sí | FK | Quién la publicó | → USUARIO.id | NULL |  |
+| publicada_en | TIMESTAMPTZ | Sí |  | Publicación | UTC | NULL |  |
+
+## COMUNA
+
+Agregada por DC-88 (CC-28, HU-81). Catálogo compartido entre empresas.
+
+| Columna | Tipo | Nulo | Clave | Descripción | Dominio / restricción | Defecto | Clasificación |
+|---|---|---|---|---|---|---|---|
+| id | BIGINT | No | PK | Identificador | Autoincremental | — |  |
+| codigo | VARCHAR(5) | No | UK | Código Único Territorial (CUT) | 5 dígitos | — |  |
+| nombre | VARCHAR(60) | No |  | Nombre | — | — |  |
+| region | VARCHAR(60) | No |  | Región | — | — |  |
+| geometria | MULTIPOLYGON (4326) | Sí |  | Límite comunal | Punto dentro del polígono | NULL |  |
+
+## ZONA
+
+Agregada por DC-97 (CC-28, HU-81). Relación N:M con COMUNA (tabla `zona_comunas`).
+
+| Columna | Tipo | Nulo | Clave | Descripción | Dominio / restricción | Defecto | Clasificación |
+|---|---|---|---|---|---|---|---|
+| id | BIGINT | No | PK | Identificador | Autoincremental | — |  |
+| version_id | BIGINT | No | FK | Versión de la tarifa | → VERSION_TARIFA.id; se borra con ella | — |  |
+| nombre | VARCHAR(60) | No |  | Nombre | No vacío; único por versión | — |  |
+| tipo | VARCHAR(8) | No |  | Cómo se define | COMUNAS \| AREA | — |  |
+| geocerca_id | BIGINT | Sí | FK | Área de la zona | → GEOCERCA.id; obligatoria solo con AREA (DC-99) | NULL |  |
+
+## PRECIO_FIJO
+
+Agregada por DC-97 (CC-28, HU-81). Relación N:M con RECARGO.
+
+| Columna | Tipo | Nulo | Clave | Descripción | Dominio / restricción | Defecto | Clasificación |
+|---|---|---|---|---|---|---|---|
+| id | BIGINT | No | PK | Identificador | Autoincremental | — |  |
+| version_id | BIGINT | No | FK | Versión de la tarifa | → VERSION_TARIFA.id; se borra con ella | — |  |
+| origen_comuna_id / origen_zona_id | BIGINT | Sí | FK | Origen | → COMUNA.id o → ZONA.id: exactamente uno | NULL |  |
+| destino_comuna_id / destino_zona_id | BIGINT | Sí | FK | Destino | → COMUNA.id o → ZONA.id: exactamente uno | NULL |  |
+| precio | INTEGER | No |  | Precio (CLP) | 0 a 10.000.000 | — |  |
+| ambos_sentidos | BOOLEAN | No |  | Vale también de vuelta | — | true |  |
+| categoria_id | BIGINT | Sí | FK | Categoría de vehículo | → CATEGORIA_VEHICULO.id; NULL = «Todos»; ruta única por versión y categoría | NULL |  |
+
+## REGLA
+
+Agregada por DC-87 y DC-97 (CC-28, HU-81). Relación N:M con RECARGO.
+
+| Columna | Tipo | Nulo | Clave | Descripción | Dominio / restricción | Defecto | Clasificación |
+|---|---|---|---|---|---|---|---|
+| id | BIGINT | No | PK | Identificador | Autoincremental | — |  |
+| version_id | BIGINT | No | FK | Versión de la tarifa | → VERSION_TARIFA.id; se borra con ella | — |  |
+| orden | SMALLINT | No |  | Orden de evaluación | — | 0 |  |
+| nombre / nombre_publico | VARCHAR(80) | No |  | Nombre interno y el que ve el pasajero | nombre no vacío | — / '' |  |
+| activa | BOOLEAN | No |  | Se evalúa | La general siempre activa | true |  |
+| pasa_sobre_precios_fijos | BOOLEAN | No |  | Gana a los precios fijos | — | false |  |
+| es_general | BOOLEAN | No |  | Regla general | Una por versión; sin condiciones; siempre al final | false |  |
+| vigente_desde / vigente_hasta | DATE | Sí |  | Vigencia | desde ≤ hasta | NULL |  |
+| condiciones | JSONB | No |  | Dato, operador y valor (todas deben cumplirse) | Esquema validado (condiciones.py) | [] |  |
+| formula | VARCHAR(10) | No |  | Fórmula | FIJO \| TABLA \| KM \| TIEMPO \| KM_TIEMPO \| TRAMOS \| POR_HORA \| HEREDADA | — |  |
+| parametros | JSONB | No |  | Valores de la fórmula | Montos enteros (CLP), porcentajes enteros | {} |  |
+| minimo / maximo | INTEGER | Sí |  | Límites del precio base (CLP) | mínimo ≤ máximo | NULL |  |
+| redondeo | INTEGER | Sí |  | Paso de redondeo hacia arriba | NULL = el de la política de cobro | NULL |  |
+| descuento_tipo / descuento_valor | VARCHAR(10) / INTEGER | Sí |  | Descuento | PORCENTAJE \| MONTO; los dos o ninguno | NULL |  |
+
+## RECARGO
+
+Agregada por DC-97 (CC-28, HU-81).
+
+| Columna | Tipo | Nulo | Clave | Descripción | Dominio / restricción | Defecto | Clasificación |
+|---|---|---|---|---|---|---|---|
+| id | BIGINT | No | PK | Identificador | Autoincremental | — |  |
+| version_id | BIGINT | No | FK | Versión de la tarifa | → VERSION_TARIFA.id; se borra con ella | — |  |
+| nombre | VARCHAR(60) | No |  | Nombre | Único por versión | — |  |
+| tipo | VARCHAR(10) | No |  | Tipo | FIJO \| PORCENTAJE \| POR_UNIDAD \| POR_MINUTO \| POR_KM \| COSTO_REAL | — |  |
+| valor | INTEGER | No |  | Monto (CLP) o porcentaje entero | Porcentaje ≤ 1000 | 0 |  |
+| unidad / cantidad_incluida | VARCHAR(10) / SMALLINT | Sí / No |  | Qué se cuenta y cuánto viene incluido | MALETAS \| PASAJEROS; obligatoria con POR_UNIDAD | NULL / 0 |  |
+| aplica | VARCHAR(10) | No |  | Quién lo aplica | AUTOMATICO \| DESPACHO \| PASAJERO \| CONDUCTOR | — |  |
+| condiciones | JSONB | No |  | Cuándo aplica (solo automáticos) | Mismo esquema que REGLA | [] |  |
+| tope | INTEGER | Sí |  | Máximo por viaje (CLP) | — | NULL |  |
+| visible_pasajero / requiere_comprobante / activo | BOOLEAN | No |  | Opciones | — | true / false / true |  |
+| orden | SMALLINT | No |  | Orden | — | 0 |  |
+
+## POLITICA_PEAJES, PORTICO, TRAMO_PEAJE, FRANJA_PEAJE
+
+Agregadas por DC-91 (CC-28, HU-81). Una POLITICA_PEAJES por versión.
+
+| Tabla | Columnas | Restricciones |
+|---|---|---|
+| POLITICA_PEAJES | version_id (UK), modo (INCLUIDOS \| ESTIMADOS \| COSTO_REAL \| FIJO), monto_fijo, condiciones, paga (PASAJERO \| EMPRESA), reembolso (DESCUENTO_EN_CAJA \| PAGO_APARTE), tope_sin_aprobacion, requiere_comprobante | monto_fijo obligatorio con FIJO |
+| PORTICO | version_id, nombre, valor_normal, valor_punta, valor_saturacion (CLP) | nombre único por versión |
+| TRAMO_PEAJE | version_id, zona_a_id, zona_b_id (→ ZONA.id), pórticos (N:M con PORTICO) | un tramo por par de zonas, en cualquier sentido |
+| FRANJA_PEAJE | version_id, dias (0 = lunes … 6 = domingo), desde, hasta (TIME), tipo (PUNTA \| SATURACION) | desde < hasta; fuera de toda franja rige el valor normal |
+
+## POLITICA_COBRO
+
+Agregada por DC-89 y DC-97 (CC-28, HU-81). Una por versión.
+
+| Columna | Tipo | Nulo | Clave | Descripción | Dominio / restricción | Defecto | Clasificación |
+|---|---|---|---|---|---|---|---|
+| id | BIGINT | No | PK | Identificador | Autoincremental | — |  |
+| version_id | BIGINT | No | FK, UK | Versión | → VERSION_TARIFA.id | — |  |
+| fuente_km | VARCHAR(11) | No |  | De dónde salen los km y minutos | GPS (fija al finalizar) \| DESPACHADOR (fija al confirmar) | DESPACHADOR |  |
+| ajuste_conductor | VARCHAR(10) | No |  | Qué puede hacer el conductor con el monto | NINGUNO \| CON_MOTIVO \| LIBRE | CON_MOTIVO |  |
+| tope_ajuste | INTEGER | No |  | Ajuste sin aprobación (CLP) | — | 5000 |  |
+| redondeo | INTEGER | No |  | Paso de redondeo hacia arriba | 0 = sin redondeo | 0 |  |
+| despachador_puede_publicar | BOOLEAN | No |  | El despachador con el módulo publica | Solo lo cambia el administrador; vale desde la versión vigente | false |  |
+| motivos_ajuste | JSONB | No |  | Motivos disponibles | Lista sin repetidos | 4 motivos |  |
+| espera_aprobacion_min | SMALLINT | No |  | Espera antes de finalizar sin aprobación (DC-98) | 1 a 120 | 5 |  |
+
+## FERIADO_EMPRESA
+
+Agregada por DC-92 (CC-28, HU-81). Los feriados nacionales vienen de la librería `holidays`.
+
+| Columna | Tipo | Nulo | Clave | Descripción | Dominio / restricción | Defecto | Clasificación |
+|---|---|---|---|---|---|---|---|
+| id | BIGINT | No | PK | Identificador | Autoincremental | — |  |
+| empresa_id | BIGINT | No | FK | Empresa | → EMPRESA.id | — |  |
+| fecha | DATE | No |  | Día | Única por empresa | — |  |
+| nombre | VARCHAR(60) | No |  | Motivo | No vacío | — |  |
+
 ## Relaciones
 
 | Origen | Destino | Cardinalidad |

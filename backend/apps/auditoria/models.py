@@ -20,6 +20,8 @@ class Entidad(models.TextChoices):
     CONVERSACION = "CONVERSACION", "Conversación"
     # DC-68: cambios de la configuración de la empresa desde el panel.
     EMPRESA = "EMPRESA", "Empresa"
+    # CC-28 (HU-81): cambios de la tarifa; `entidad_id` es la versión.
+    TARIFA = "TARIFA", "Tarifa"
 
 
 class AuditoriaInmutable(Exception):

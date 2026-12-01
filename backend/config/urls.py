@@ -27,6 +27,7 @@ urlpatterns = [
     path("api/", include("apps.cuentas.usuarios_urls")),
     path("api/app/", include("apps.flota.app_urls")),
     path("api/chat/", include("apps.chat.urls")),
+    path("api/tarifas/", include("apps.tarifas.urls")),
     path("api/configuracion-empresa/", ConfiguracionEmpresaView.as_view(), name="configuracion-empresa"),
     path("api/apariencia/", AparienciaView.as_view(), name="apariencia"),
     path("api/apariencia/logo/", LogoView.as_view(), name="apariencia-logo"),

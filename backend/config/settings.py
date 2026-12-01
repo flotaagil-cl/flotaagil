@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "apps.aeropuerto",
     "apps.auditoria",
     "apps.chat",
+    "apps.tarifas",
 ]
 
 MIDDLEWARE = [

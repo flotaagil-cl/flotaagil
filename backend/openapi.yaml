@@ -753,6 +753,105 @@ paths:
           description: ''
         '401':
           description: Falta el access o no es válido (`token_not_valid`).
+  /api/categorias-vehiculo/:
+    get:
+      operationId: categorias_vehiculo_list
+      description: 'CC-28 (DC-90): categorías de vehículo de la empresa (sedán, van…).
+        Las usan Vehículos y Tarifas.'
+      tags:
+      - flota
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategoriaVehiculo'
+          description: ''
+    post:
+      operationId: categorias_vehiculo_create
+      description: 'CC-28 (DC-90): categorías de vehículo de la empresa (sedán, van…).
+        Las usan Vehículos y Tarifas.'
+      tags:
+      - flota
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoriaVehiculoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CategoriaVehiculoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CategoriaVehiculoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoriaVehiculo'
+          description: ''
+  /api/categorias-vehiculo/{id}/:
+    patch:
+      operationId: categorias_vehiculo_partial_update
+      description: 'CC-28 (DC-90): categorías de vehículo de la empresa (sedán, van…).
+        Las usan Vehículos y Tarifas.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este categoria vehiculo.
+        required: true
+      tags:
+      - flota
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoriaVehiculoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoriaVehiculoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoriaVehiculoRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoriaVehiculo'
+          description: ''
+    delete:
+      operationId: categorias_vehiculo_destroy
+      description: 'CC-28 (DC-90): categorías de vehículo de la empresa (sedán, van…).
+        Las usan Vehículos y Tarifas.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este categoria vehiculo.
+        required: true
+      tags:
+      - flota
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '409':
+          description: '`categoria_en_uso`'
   /api/chat/conversaciones/:
     get:
       operationId: chat_conversaciones_list
@@ -3081,6 +3180,1594 @@ paths:
               schema:
                 $ref: '#/components/schemas/Opciones'
           description: ''
+  /api/tarifas/:
+    get:
+      operationId: tarifas_retrieve
+      summary: Versión vigente, programada y borrador
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumenTarifas'
+          description: ''
+  /api/tarifas/borrador/:
+    post:
+      operationId: tarifas_borrador_create
+      summary: Crear el borrador (copia la vigente) o devolver el existente
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumenTarifas'
+          description: ''
+    patch:
+      operationId: tarifas_borrador_partial_update
+      summary: Editar datos del borrador (auditado)
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBorradorEditarRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBorradorEditarRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBorradorEditarRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumenTarifas'
+          description: ''
+    delete:
+      operationId: tarifas_borrador_destroy
+      summary: Descartar el borrador (auditado)
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/tarifas/comunas/:
+    get:
+      operationId: tarifas_comunas_list
+      summary: Catálogo de comunas
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Parte del nombre
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Comuna'
+          description: ''
+  /api/tarifas/feriados/:
+    get:
+      operationId: tarifas_feriados_list
+      description: 'DC-92: feriados propios de la empresa (los nacionales, de la librería
+        `holidays`). No se versionan.'
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Feriado'
+          description: ''
+    post:
+      operationId: tarifas_feriados_create
+      description: 'DC-92: feriados propios de la empresa (los nacionales, de la librería
+        `holidays`). No se versionan.'
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeriadoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FeriadoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FeriadoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Feriado'
+          description: ''
+  /api/tarifas/feriados/{id}/:
+    delete:
+      operationId: tarifas_feriados_destroy
+      description: 'DC-92: feriados propios de la empresa (los nacionales, de la librería
+        `holidays`). No se versionan.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este feriado empresa.
+        required: true
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: Borrado
+  /api/tarifas/franjas-peaje/:
+    get:
+      operationId: tarifas_franjas_peaje_list
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: query
+        name: version
+        schema:
+          type: string
+          enum:
+          - vigente
+        description: 'vigente: lee la versión vigente aunque haya borrador'
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FranjaPeaje'
+          description: ''
+    post:
+      operationId: tarifas_franjas_peaje_create
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FranjaPeajeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FranjaPeajeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FranjaPeajeRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FranjaPeaje'
+          description: ''
+  /api/tarifas/franjas-peaje/{id}/:
+    get:
+      operationId: tarifas_franjas_peaje_retrieve
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este franja peaje.
+        required: true
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FranjaPeaje'
+          description: ''
+    put:
+      operationId: tarifas_franjas_peaje_update
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este franja peaje.
+        required: true
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FranjaPeajeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FranjaPeajeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FranjaPeajeRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FranjaPeaje'
+          description: ''
+    patch:
+      operationId: tarifas_franjas_peaje_partial_update
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este franja peaje.
+        required: true
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedFranjaPeajeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedFranjaPeajeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedFranjaPeajeRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FranjaPeaje'
+          description: ''
+    delete:
+      operationId: tarifas_franjas_peaje_destroy
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este franja peaje.
+        required: true
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/tarifas/politica-cobro/:
+    get:
+      operationId: tarifas_politica_cobro_retrieve
+      description: 'Una por versión: se lee de la versión que corresponda y se edita
+        en el borrador.'
+      summary: Política de cobro del conductor
+      parameters:
+      - in: query
+        name: version
+        schema:
+          type: string
+          enum:
+          - vigente
+        description: 'vigente: lee la versión vigente aunque haya borrador'
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoliticaCobro'
+          description: ''
+    put:
+      operationId: tarifas_politica_cobro_update
+      description: 'Una por versión: se lee de la versión que corresponda y se edita
+        en el borrador.'
+      summary: 'Política de cobro del conductor: editar en el borrador (auditado)'
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PoliticaCobroRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PoliticaCobroRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PoliticaCobroRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoliticaCobro'
+          description: ''
+    patch:
+      operationId: tarifas_politica_cobro_partial_update
+      description: 'Una por versión: se lee de la versión que corresponda y se edita
+        en el borrador.'
+      summary: 'Política de cobro del conductor: editar en el borrador (auditado)'
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPoliticaCobroRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPoliticaCobroRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPoliticaCobroRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoliticaCobro'
+          description: ''
+  /api/tarifas/politica-peajes/:
+    get:
+      operationId: tarifas_politica_peajes_retrieve
+      description: 'Una por versión: se lee de la versión que corresponda y se edita
+        en el borrador.'
+      summary: Política de peajes
+      parameters:
+      - in: query
+        name: version
+        schema:
+          type: string
+          enum:
+          - vigente
+        description: 'vigente: lee la versión vigente aunque haya borrador'
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoliticaPeajes'
+          description: ''
+    put:
+      operationId: tarifas_politica_peajes_update
+      description: 'Una por versión: se lee de la versión que corresponda y se edita
+        en el borrador.'
+      summary: 'Política de peajes: editar en el borrador (auditado)'
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PoliticaPeajesRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PoliticaPeajesRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PoliticaPeajesRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoliticaPeajes'
+          description: ''
+    patch:
+      operationId: tarifas_politica_peajes_partial_update
+      description: 'Una por versión: se lee de la versión que corresponda y se edita
+        en el borrador.'
+      summary: 'Política de peajes: editar en el borrador (auditado)'
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPoliticaPeajesRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPoliticaPeajesRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPoliticaPeajesRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoliticaPeajes'
+          description: ''
+  /api/tarifas/porticos/:
+    get:
+      operationId: tarifas_porticos_list
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: query
+        name: version
+        schema:
+          type: string
+          enum:
+          - vigente
+        description: 'vigente: lee la versión vigente aunque haya borrador'
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Portico'
+          description: ''
+    post:
+      operationId: tarifas_porticos_create
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PorticoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PorticoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PorticoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Portico'
+          description: ''
+  /api/tarifas/porticos/{id}/:
+    get:
+      operationId: tarifas_porticos_retrieve
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este portico.
+        required: true
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Portico'
+          description: ''
+    put:
+      operationId: tarifas_porticos_update
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este portico.
+        required: true
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PorticoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PorticoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PorticoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Portico'
+          description: ''
+    patch:
+      operationId: tarifas_porticos_partial_update
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este portico.
+        required: true
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPorticoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPorticoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPorticoRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Portico'
+          description: ''
+    delete:
+      operationId: tarifas_porticos_destroy
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este portico.
+        required: true
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/tarifas/porticos/exportar/:
+    get:
+      operationId: tarifas_porticos_exportar_retrieve
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      summary: Exportar a Excel
+      parameters:
+      - in: query
+        name: version
+        schema:
+          type: string
+          enum:
+          - vigente
+        description: 'vigente: lee la versión vigente aunque haya borrador'
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/tarifas/porticos/importar/:
+    post:
+      operationId: tarifas_porticos_importar_create
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      summary: Importar desde Excel (todo o nada; auditado)
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportarExcelRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InformeExcel'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InformeExcel'
+          description: ''
+  /api/tarifas/precios-fijos/:
+    get:
+      operationId: tarifas_precios_fijos_list
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: query
+        name: version
+        schema:
+          type: string
+          enum:
+          - vigente
+        description: 'vigente: lee la versión vigente aunque haya borrador'
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PrecioFijo'
+          description: ''
+    post:
+      operationId: tarifas_precios_fijos_create
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrecioFijoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PrecioFijoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PrecioFijoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrecioFijo'
+          description: ''
+  /api/tarifas/precios-fijos/{id}/:
+    get:
+      operationId: tarifas_precios_fijos_retrieve
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este precio fijo.
+        required: true
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrecioFijo'
+          description: ''
+    put:
+      operationId: tarifas_precios_fijos_update
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este precio fijo.
+        required: true
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrecioFijoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PrecioFijoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PrecioFijoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrecioFijo'
+          description: ''
+    patch:
+      operationId: tarifas_precios_fijos_partial_update
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este precio fijo.
+        required: true
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPrecioFijoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPrecioFijoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPrecioFijoRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrecioFijo'
+          description: ''
+    delete:
+      operationId: tarifas_precios_fijos_destroy
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este precio fijo.
+        required: true
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/tarifas/precios-fijos/exportar/:
+    get:
+      operationId: tarifas_precios_fijos_exportar_retrieve
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      summary: Exportar a Excel
+      parameters:
+      - in: query
+        name: version
+        schema:
+          type: string
+          enum:
+          - vigente
+        description: 'vigente: lee la versión vigente aunque haya borrador'
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/tarifas/precios-fijos/importar/:
+    post:
+      operationId: tarifas_precios_fijos_importar_create
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      summary: Importar desde Excel (todo o nada; auditado)
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportarExcelRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InformeExcel'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InformeExcel'
+          description: ''
+  /api/tarifas/recargos/:
+    get:
+      operationId: tarifas_recargos_list
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: query
+        name: version
+        schema:
+          type: string
+          enum:
+          - vigente
+        description: 'vigente: lee la versión vigente aunque haya borrador'
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Recargo'
+          description: ''
+    post:
+      operationId: tarifas_recargos_create
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecargoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RecargoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RecargoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recargo'
+          description: ''
+  /api/tarifas/recargos/{id}/:
+    get:
+      operationId: tarifas_recargos_retrieve
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este recargo.
+        required: true
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recargo'
+          description: ''
+    put:
+      operationId: tarifas_recargos_update
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este recargo.
+        required: true
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecargoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RecargoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RecargoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recargo'
+          description: ''
+    patch:
+      operationId: tarifas_recargos_partial_update
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este recargo.
+        required: true
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRecargoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRecargoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRecargoRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recargo'
+          description: ''
+    delete:
+      operationId: tarifas_recargos_destroy
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este recargo.
+        required: true
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/tarifas/reglas/:
+    get:
+      operationId: tarifas_reglas_list
+      description: 'La regla general no se borra ni se mueve: va siempre al final.'
+      parameters:
+      - in: query
+        name: version
+        schema:
+          type: string
+          enum:
+          - vigente
+        description: 'vigente: lee la versión vigente aunque haya borrador'
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Regla'
+          description: ''
+    post:
+      operationId: tarifas_reglas_create
+      description: 'La regla general no se borra ni se mueve: va siempre al final.'
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReglaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReglaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReglaRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Regla'
+          description: ''
+  /api/tarifas/reglas/{id}/:
+    get:
+      operationId: tarifas_reglas_retrieve
+      description: 'La regla general no se borra ni se mueve: va siempre al final.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este regla.
+        required: true
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Regla'
+          description: ''
+    put:
+      operationId: tarifas_reglas_update
+      description: 'La regla general no se borra ni se mueve: va siempre al final.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este regla.
+        required: true
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReglaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReglaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReglaRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Regla'
+          description: ''
+    patch:
+      operationId: tarifas_reglas_partial_update
+      description: 'La regla general no se borra ni se mueve: va siempre al final.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este regla.
+        required: true
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedReglaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedReglaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedReglaRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Regla'
+          description: ''
+    delete:
+      operationId: tarifas_reglas_destroy
+      description: 'La regla general no se borra ni se mueve: va siempre al final.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este regla.
+        required: true
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/tarifas/reglas/reordenar/:
+    post:
+      operationId: tarifas_reglas_reordenar_create
+      description: 'La regla general no se borra ni se mueve: va siempre al final.'
+      summary: Reordenar las reglas (auditado)
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReordenarRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReordenarRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReordenarRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Regla'
+          description: ''
+  /api/tarifas/tramos-peaje/:
+    get:
+      operationId: tarifas_tramos_peaje_list
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: query
+        name: version
+        schema:
+          type: string
+          enum:
+          - vigente
+        description: 'vigente: lee la versión vigente aunque haya borrador'
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TramoPeaje'
+          description: ''
+    post:
+      operationId: tarifas_tramos_peaje_create
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TramoPeajeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TramoPeajeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TramoPeajeRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TramoPeaje'
+          description: ''
+  /api/tarifas/tramos-peaje/{id}/:
+    get:
+      operationId: tarifas_tramos_peaje_retrieve
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este tramo peaje.
+        required: true
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TramoPeaje'
+          description: ''
+    put:
+      operationId: tarifas_tramos_peaje_update
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este tramo peaje.
+        required: true
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TramoPeajeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TramoPeajeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TramoPeajeRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TramoPeaje'
+          description: ''
+    patch:
+      operationId: tarifas_tramos_peaje_partial_update
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este tramo peaje.
+        required: true
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTramoPeajeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTramoPeajeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTramoPeajeRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TramoPeaje'
+          description: ''
+    delete:
+      operationId: tarifas_tramos_peaje_destroy
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este tramo peaje.
+        required: true
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/tarifas/versiones/:
+    get:
+      operationId: tarifas_versiones_list
+      summary: Historial de versiones
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Version'
+          description: ''
+  /api/tarifas/zonas/:
+    get:
+      operationId: tarifas_zonas_list
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: query
+        name: version
+        schema:
+          type: string
+          enum:
+          - vigente
+        description: 'vigente: lee la versión vigente aunque haya borrador'
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Zona'
+          description: ''
+    post:
+      operationId: tarifas_zonas_create
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ZonaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ZonaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ZonaRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Zona'
+          description: ''
+  /api/tarifas/zonas/{id}/:
+    get:
+      operationId: tarifas_zonas_retrieve
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este zona.
+        required: true
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Zona'
+          description: ''
+    put:
+      operationId: tarifas_zonas_update
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este zona.
+        required: true
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ZonaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ZonaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ZonaRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Zona'
+          description: ''
+    patch:
+      operationId: tarifas_zonas_partial_update
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este zona.
+        required: true
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedZonaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedZonaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedZonaRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Zona'
+          description: ''
+    delete:
+      operationId: tarifas_zonas_destroy
+      description: Contenido de la tarifa. Las escrituras van al borrador; `entidad`
+        nombra las acciones de auditoría.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este zona.
+        required: true
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/turnos/:
     get:
       operationId: turnos_list
@@ -4340,6 +6027,16 @@ components:
         * `ADMINISTRADOR` - Administrador
         * `PASAJERO` - Pasajero
         * `SISTEMA` - Sistema
+    AjusteConductorEnum:
+      enum:
+      - NINGUNO
+      - CON_MOTIVO
+      - LIBRE
+      type: string
+      description: |-
+        * `NINGUNO` - No puede cambiar el monto
+        * `CON_MOTIVO` - Lo ajusta con motivo
+        * `LIBRE` - Lo escribe libre
     AlertaVuelo:
       type: object
       properties:
@@ -4408,6 +6105,18 @@ components:
       - logo
       - nombre_marca
       - paleta
+    AplicaEnum:
+      enum:
+      - AUTOMATICO
+      - DESPACHO
+      - PASAJERO
+      - CONDUCTOR
+      type: string
+      description: |-
+        * `AUTOMATICO` - Automático
+        * `DESPACHO` - Despacho
+        * `PASAJERO` - Pasajero
+        * `CONDUCTOR` - Conductor
     AprobacionRequest:
       type: object
       properties:
@@ -4572,6 +6281,31 @@ components:
       - posicion_fila
       - sugerido
       - ultimo_viaje_en
+    CategoriaVehiculo:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nombre:
+          type: string
+          maxLength: 40
+        activa:
+          type: boolean
+      required:
+      - id
+      - nombre
+    CategoriaVehiculoRequest:
+      type: object
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 40
+        activa:
+          type: boolean
+      required:
+      - nombre
     Central:
       type: object
       description: |-
@@ -4719,6 +6453,23 @@ components:
         * `fecha` - fecha
         * `fecha_hora` - fecha_hora
         * `porcentaje` - porcentaje
+    Comuna:
+      type: object
+      properties:
+        codigo:
+          type: string
+          description: Código Único Territorial (CUT)
+          maxLength: 5
+        nombre:
+          type: string
+          maxLength: 60
+        region:
+          type: string
+          maxLength: 60
+      required:
+      - codigo
+      - nombre
+      - region
     Conductor:
       type: object
       properties:
@@ -5450,6 +7201,14 @@ components:
       description: |-
         * `autorizar` - autorizar
         * `rechazar` - rechazar
+    DescuentoTipoEnum:
+      enum:
+      - PORCENTAJE
+      - MONTO
+      type: string
+      description: |-
+        * `PORCENTAJE` - Porcentaje
+        * `MONTO` - Monto
     DireccionMensajeEnum:
       enum:
       - ENTRANTE
@@ -5653,6 +7412,52 @@ components:
         * `ATERRIZADO` - Aterrizado
         * `CANCELADO` - Cancelado
         * `DESVIADO` - Desviado
+    Feriado:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        fecha:
+          type: string
+          format: date
+        nombre:
+          type: string
+          maxLength: 60
+      required:
+      - fecha
+      - id
+      - nombre
+    FeriadoRequest:
+      type: object
+      properties:
+        fecha:
+          type: string
+          format: date
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 60
+      required:
+      - fecha
+      - nombre
+    FilaExcel:
+      type: object
+      properties:
+        fila:
+          type: integer
+        datos:
+          type: object
+          additionalProperties:
+            type: string
+        errores:
+          type: array
+          items:
+            type: string
+      required:
+      - datos
+      - errores
+      - fila
     FilaImportacion:
       type: object
       properties:
@@ -5686,6 +7491,26 @@ components:
       required:
       - metodo
       - monto
+    FormulaEnum:
+      enum:
+      - FIJO
+      - TABLA
+      - KM
+      - TIEMPO
+      - KM_TIEMPO
+      - TRAMOS
+      - POR_HORA
+      - HEREDADA
+      type: string
+      description: |-
+        * `FIJO` - Precio fijo
+        * `TABLA` - Tabla de rutas
+        * `KM` - Por km
+        * `TIEMPO` - Por minuto
+        * `KM_TIEMPO` - Por km y minuto
+        * `TRAMOS` - Por tramos de km
+        * `POR_HORA` - Por hora
+        * `HEREDADA` - La que corresponda, con un porcentaje
     ForzarCierreRequest:
       type: object
       description: HU-05. Anular exige motivo; cerrar exige además método y monto
@@ -5707,6 +7532,76 @@ components:
       required:
       - accion
       - motivo
+    FranjaPeaje:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        dias:
+          type: array
+          items:
+            type: integer
+            maximum: 6
+            minimum: 0
+          maxItems: 7
+        desde:
+          type: string
+          format: time
+        hasta:
+          type: string
+          format: time
+        tipo:
+          $ref: '#/components/schemas/FranjaPeajeTipoEnum'
+      required:
+      - desde
+      - dias
+      - hasta
+      - id
+      - tipo
+    FranjaPeajeRequest:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        dias:
+          type: array
+          items:
+            type: integer
+            maximum: 6
+            minimum: 0
+          maxItems: 7
+        desde:
+          type: string
+          format: time
+        hasta:
+          type: string
+          format: time
+        tipo:
+          $ref: '#/components/schemas/FranjaPeajeTipoEnum'
+      required:
+      - desde
+      - dias
+      - hasta
+      - tipo
+    FranjaPeajeTipoEnum:
+      enum:
+      - PUNTA
+      - SATURACION
+      type: string
+      description: |-
+        * `PUNTA` - Punta
+        * `SATURACION` - Saturación
+    FuenteKmEnum:
+      enum:
+      - GPS
+      - DESPACHADOR
+      type: string
+      description: |-
+        * `GPS` - Km y minutos reales del viaje
+        * `DESPACHADOR` - Km y minutos que ingresa el despachador
     Grupo:
       type: object
       properties:
@@ -5775,6 +7670,20 @@ components:
       - creado_en
       - estado_nuevo
       - usuario
+    ImportarExcelRequest:
+      type: object
+      properties:
+        archivo:
+          type: string
+          format: binary
+          description: Planilla .xlsx con la primera fila de encabezados.
+        confirmar:
+          type: boolean
+          default: false
+          description: 'false: solo valida y muestra el informe. true: guarda si no
+            hay errores.'
+      required:
+      - archivo
     ImportarRequest:
       type: object
       properties:
@@ -5840,6 +7749,24 @@ components:
       - en_linea_con_senal
       - en_linea_sin_senal
       - fuera_de_linea
+    InformeExcel:
+      type: object
+      properties:
+        filas:
+          type: array
+          items:
+            $ref: '#/components/schemas/FilaExcel'
+        validas:
+          type: integer
+        con_errores:
+          type: integer
+        guardadas:
+          type: integer
+      required:
+      - con_errores
+      - filas
+      - guardadas
+      - validas
     InformeImportacion:
       type: object
       properties:
@@ -6196,6 +8123,18 @@ components:
       - total
       - totales
       - viajes
+    ModoEnum:
+      enum:
+      - INCLUIDOS
+      - ESTIMADOS
+      - COSTO_REAL
+      - FIJO
+      type: string
+      description: |-
+        * `INCLUIDOS` - Incluidos en el precio
+        * `ESTIMADOS` - Estimados según la ruta
+        * `COSTO_REAL` - Costo real que ingresa el conductor
+        * `FIJO` - Monto fijo por viaje
     ModulosEnum:
       enum:
       - MAPA
@@ -6208,6 +8147,7 @@ components:
       - CAJA
       - REPORTES
       - CONFIGURACION
+      - TARIFAS
       type: string
       description: |-
         * `MAPA` - Mapa
@@ -6220,6 +8160,7 @@ components:
         * `CAJA` - Cierre de caja
         * `REPORTES` - Reportes
         * `CONFIGURACION` - Configuración
+        * `TARIFAS` - Tarifas
     MotivoEnum:
       enum:
       - CAMBIO_DE_PLANES
@@ -6328,6 +8269,14 @@ components:
         * `SISTEMA` - Sistema
         * `NO_CONFIRMADA` - No confirmada
         * `CONVENIO` - Rechazada por el convenio
+    PagaEnum:
+      enum:
+      - PASAJERO
+      - EMPRESA
+      type: string
+      description: |-
+        * `PASAJERO` - El pasajero
+        * `EMPRESA` - La empresa
     PaginaMensajes:
       type: object
       properties:
@@ -6707,6 +8656,23 @@ components:
         iniciales:
           type: string
           maxLength: 3
+    PatchedBorradorEditarRequest:
+      type: object
+      properties:
+        usar_precios_fijos:
+          type: boolean
+        nota:
+          type: string
+          maxLength: 200
+    PatchedCategoriaVehiculoRequest:
+      type: object
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 40
+        activa:
+          type: boolean
     PatchedConductorEditarRequest:
       type: object
       description: Datos del conductor. El email y la contraseña (credenciales) no
@@ -6832,6 +8798,26 @@ components:
             minLength: 1
             maxLength: 254
           maxItems: 50
+    PatchedFranjaPeajeRequest:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        dias:
+          type: array
+          items:
+            type: integer
+            maximum: 6
+            minimum: 0
+          maxItems: 7
+        desde:
+          type: string
+          format: time
+        hasta:
+          type: string
+          format: time
+        tipo:
+          $ref: '#/components/schemas/FranjaPeajeTipoEnum'
     PatchedGrupoRequest:
       type: object
       properties:
@@ -6855,6 +8841,230 @@ components:
         acepta_avisos_correo:
           type: boolean
           description: 'DC-62: avisos del viaje por correo.'
+    PatchedPoliticaCobroRequest:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        fuente_km:
+          $ref: '#/components/schemas/FuenteKmEnum'
+        ajuste_conductor:
+          $ref: '#/components/schemas/AjusteConductorEnum'
+        tope_ajuste:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+        redondeo:
+          type: integer
+          maximum: 10000
+          minimum: 0
+        despachador_puede_publicar:
+          type: boolean
+        motivos_ajuste:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 60
+          maxItems: 20
+        espera_aprobacion_min:
+          type: integer
+          maximum: 120
+          minimum: 1
+    PatchedPoliticaPeajesRequest:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        modo:
+          $ref: '#/components/schemas/ModoEnum'
+        monto_fijo:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+          nullable: true
+        condiciones: {}
+        paga:
+          $ref: '#/components/schemas/PagaEnum'
+        reembolso:
+          $ref: '#/components/schemas/ReembolsoEnum'
+        tope_sin_aprobacion:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+          nullable: true
+        requiere_comprobante:
+          type: boolean
+    PatchedPorticoRequest:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 80
+        valor_normal:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+        valor_punta:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+        valor_saturacion:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+    PatchedPrecioFijoRequest:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        origen_comuna:
+          type: string
+          minLength: 1
+          description: Código Único Territorial (CUT)
+          nullable: true
+        origen_zona:
+          type: integer
+          nullable: true
+        destino_comuna:
+          type: string
+          minLength: 1
+          description: Código Único Territorial (CUT)
+          nullable: true
+        destino_zona:
+          type: integer
+          nullable: true
+        precio:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+        ambos_sentidos:
+          type: boolean
+        categoria:
+          type: integer
+          nullable: true
+          description: Vacía = «Todos»
+        recargos:
+          type: array
+          items:
+            type: integer
+    PatchedRecargoRequest:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 60
+        tipo:
+          $ref: '#/components/schemas/RecargoTipoEnum'
+        valor:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+        unidad:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/UnidadEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        cantidad_incluida:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        aplica:
+          $ref: '#/components/schemas/AplicaEnum'
+        condiciones: {}
+        tope:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+          nullable: true
+        visible_pasajero:
+          type: boolean
+        requiere_comprobante:
+          type: boolean
+        activo:
+          type: boolean
+        orden:
+          type: integer
+          maximum: 32767
+          minimum: 0
+    PatchedReglaRequest:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 80
+        nombre_publico:
+          type: string
+          maxLength: 80
+        activa:
+          type: boolean
+        pasa_sobre_precios_fijos:
+          type: boolean
+        vigente_desde:
+          type: string
+          format: date
+          nullable: true
+        vigente_hasta:
+          type: string
+          format: date
+          nullable: true
+        condiciones: {}
+        formula:
+          $ref: '#/components/schemas/FormulaEnum'
+        parametros: {}
+        minimo:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+          nullable: true
+        maximo:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+          nullable: true
+        redondeo:
+          type: integer
+          maximum: 10000
+          minimum: 0
+          nullable: true
+        descuento_tipo:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/DescuentoTipoEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        descuento_valor:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+          nullable: true
+        recargos:
+          type: array
+          items:
+            type: integer
+    PatchedTramoPeajeRequest:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        zona_a:
+          type: integer
+        zona_b:
+          type: integer
+        porticos:
+          type: array
+          items:
+            type: integer
     PatchedUsuarioPanelEditarRequest:
       type: object
       properties:
@@ -6890,6 +9100,9 @@ components:
           type: integer
           maximum: 7
           minimum: 1
+        categoria:
+          type: integer
+          nullable: true
         activo:
           type: boolean
     PatchedViajeEditarRequest:
@@ -6942,6 +9155,26 @@ components:
           - $ref: '#/components/schemas/CoordenadasEntradaRequest'
           nullable: true
           description: Coordenadas de la sugerencia elegida (HU-71), opcionales.
+    PatchedZonaRequest:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 60
+        tipo:
+          $ref: '#/components/schemas/ZonaTipoEnum'
+        comunas:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          description: Códigos CUT
+        geocerca:
+          type: integer
+          nullable: true
     PedidoRecibido:
       type: object
       description: 'HU-42: con cuenta, la respuesta trae el número de la reserva (el
@@ -7102,6 +9335,168 @@ components:
             maxLength: 0
       required:
       - nombre
+    PoliticaCobro:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        fuente_km:
+          $ref: '#/components/schemas/FuenteKmEnum'
+        ajuste_conductor:
+          $ref: '#/components/schemas/AjusteConductorEnum'
+        tope_ajuste:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+        redondeo:
+          type: integer
+          maximum: 10000
+          minimum: 0
+        despachador_puede_publicar:
+          type: boolean
+        motivos_ajuste:
+          type: array
+          items:
+            type: string
+            maxLength: 60
+          maxItems: 20
+        espera_aprobacion_min:
+          type: integer
+          maximum: 120
+          minimum: 1
+    PoliticaCobroRequest:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        fuente_km:
+          $ref: '#/components/schemas/FuenteKmEnum'
+        ajuste_conductor:
+          $ref: '#/components/schemas/AjusteConductorEnum'
+        tope_ajuste:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+        redondeo:
+          type: integer
+          maximum: 10000
+          minimum: 0
+        despachador_puede_publicar:
+          type: boolean
+        motivos_ajuste:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 60
+          maxItems: 20
+        espera_aprobacion_min:
+          type: integer
+          maximum: 120
+          minimum: 1
+    PoliticaPeajes:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        modo:
+          $ref: '#/components/schemas/ModoEnum'
+        monto_fijo:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+          nullable: true
+        condiciones: {}
+        paga:
+          $ref: '#/components/schemas/PagaEnum'
+        reembolso:
+          $ref: '#/components/schemas/ReembolsoEnum'
+        tope_sin_aprobacion:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+          nullable: true
+        requiere_comprobante:
+          type: boolean
+    PoliticaPeajesRequest:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        modo:
+          $ref: '#/components/schemas/ModoEnum'
+        monto_fijo:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+          nullable: true
+        condiciones: {}
+        paga:
+          $ref: '#/components/schemas/PagaEnum'
+        reembolso:
+          $ref: '#/components/schemas/ReembolsoEnum'
+        tope_sin_aprobacion:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+          nullable: true
+        requiere_comprobante:
+          type: boolean
+    Portico:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nombre:
+          type: string
+          maxLength: 80
+        valor_normal:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+        valor_punta:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+        valor_saturacion:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+      required:
+      - id
+      - nombre
+      - valor_normal
+      - valor_punta
+      - valor_saturacion
+    PorticoRequest:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 80
+        valor_normal:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+        valor_punta:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+        valor_saturacion:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+      required:
+      - nombre
+      - valor_normal
+      - valor_punta
+      - valor_saturacion
     PosicionRequest:
       type: object
       properties:
@@ -7127,6 +9522,90 @@ components:
       - lat
       - lon
       - registrada_en
+    PrecioFijo:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        origen_comuna:
+          type: string
+          description: Código Único Territorial (CUT)
+          nullable: true
+        origen_zona:
+          type: integer
+          nullable: true
+        origen_nombre:
+          type: string
+          readOnly: true
+        destino_comuna:
+          type: string
+          description: Código Único Territorial (CUT)
+          nullable: true
+        destino_zona:
+          type: integer
+          nullable: true
+        destino_nombre:
+          type: string
+          readOnly: true
+        precio:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+        ambos_sentidos:
+          type: boolean
+        categoria:
+          type: integer
+          nullable: true
+          description: Vacía = «Todos»
+        recargos:
+          type: array
+          items:
+            type: integer
+      required:
+      - destino_nombre
+      - id
+      - origen_nombre
+      - precio
+    PrecioFijoRequest:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        origen_comuna:
+          type: string
+          minLength: 1
+          description: Código Único Territorial (CUT)
+          nullable: true
+        origen_zona:
+          type: integer
+          nullable: true
+        destino_comuna:
+          type: string
+          minLength: 1
+          description: Código Único Territorial (CUT)
+          nullable: true
+        destino_zona:
+          type: integer
+          nullable: true
+        precio:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+        ambos_sentidos:
+          type: boolean
+        categoria:
+          type: integer
+          nullable: true
+          description: Vacía = «Todos»
+        recargos:
+          type: array
+          items:
+            type: integer
+      required:
+      - precio
     PrivacidadAceptada:
       type: object
       properties:
@@ -7189,6 +9668,119 @@ components:
         * `NO_APARECE` - Pasajero no aparece
         * `ATRASO` - Me atraso 10 min
         * `AYUDA` - Necesito ayuda
+    Recargo:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nombre:
+          type: string
+          maxLength: 60
+        tipo:
+          $ref: '#/components/schemas/RecargoTipoEnum'
+        valor:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+        unidad:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/UnidadEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        cantidad_incluida:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        aplica:
+          $ref: '#/components/schemas/AplicaEnum'
+        condiciones: {}
+        tope:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+          nullable: true
+        visible_pasajero:
+          type: boolean
+        requiere_comprobante:
+          type: boolean
+        activo:
+          type: boolean
+        orden:
+          type: integer
+          maximum: 32767
+          minimum: 0
+      required:
+      - aplica
+      - id
+      - nombre
+      - tipo
+    RecargoRequest:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 60
+        tipo:
+          $ref: '#/components/schemas/RecargoTipoEnum'
+        valor:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+        unidad:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/UnidadEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        cantidad_incluida:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        aplica:
+          $ref: '#/components/schemas/AplicaEnum'
+        condiciones: {}
+        tope:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+          nullable: true
+        visible_pasajero:
+          type: boolean
+        requiere_comprobante:
+          type: boolean
+        activo:
+          type: boolean
+        orden:
+          type: integer
+          maximum: 32767
+          minimum: 0
+      required:
+      - aplica
+      - nombre
+      - tipo
+    RecargoTipoEnum:
+      enum:
+      - FIJO
+      - PORCENTAJE
+      - POR_UNIDAD
+      - POR_MINUTO
+      - POR_KM
+      - COSTO_REAL
+      type: string
+      description: |-
+        * `FIJO` - Monto fijo
+        * `PORCENTAJE` - Porcentaje del precio base
+        * `POR_UNIDAD` - Por unidad
+        * `POR_MINUTO` - Por minuto
+        * `POR_KM` - Por km
+        * `COSTO_REAL` - Costo real
     RechazoRequest:
       type: object
       properties:
@@ -7223,6 +9815,14 @@ components:
           minLength: 1
       required:
       - email
+    ReembolsoEnum:
+      enum:
+      - DESCUENTO_EN_CAJA
+      - PAGO_APARTE
+      type: string
+      description: |-
+        * `DESCUENTO_EN_CAJA` - Se descuenta en el cierre de caja
+        * `PAGO_APARTE` - Se paga aparte
     RefreshRequest:
       type: object
       properties:
@@ -7297,6 +9897,149 @@ components:
       - encargado_nombre
       - encargado_telefono
       - password
+    Regla:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        orden:
+          type: integer
+          readOnly: true
+        nombre:
+          type: string
+          maxLength: 80
+        nombre_publico:
+          type: string
+          maxLength: 80
+        activa:
+          type: boolean
+        pasa_sobre_precios_fijos:
+          type: boolean
+        es_general:
+          type: boolean
+          readOnly: true
+        vigente_desde:
+          type: string
+          format: date
+          nullable: true
+        vigente_hasta:
+          type: string
+          format: date
+          nullable: true
+        condiciones: {}
+        formula:
+          $ref: '#/components/schemas/FormulaEnum'
+        parametros: {}
+        minimo:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+          nullable: true
+        maximo:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+          nullable: true
+        redondeo:
+          type: integer
+          maximum: 10000
+          minimum: 0
+          nullable: true
+        descuento_tipo:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/DescuentoTipoEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        descuento_valor:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+          nullable: true
+        recargos:
+          type: array
+          items:
+            type: integer
+      required:
+      - es_general
+      - formula
+      - id
+      - nombre
+      - orden
+    ReglaRequest:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 80
+        nombre_publico:
+          type: string
+          maxLength: 80
+        activa:
+          type: boolean
+        pasa_sobre_precios_fijos:
+          type: boolean
+        vigente_desde:
+          type: string
+          format: date
+          nullable: true
+        vigente_hasta:
+          type: string
+          format: date
+          nullable: true
+        condiciones: {}
+        formula:
+          $ref: '#/components/schemas/FormulaEnum'
+        parametros: {}
+        minimo:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+          nullable: true
+        maximo:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+          nullable: true
+        redondeo:
+          type: integer
+          maximum: 10000
+          minimum: 0
+          nullable: true
+        descuento_tipo:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/DescuentoTipoEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        descuento_valor:
+          type: integer
+          maximum: 10000000
+          minimum: 0
+          nullable: true
+        recargos:
+          type: array
+          items:
+            type: integer
+      required:
+      - formula
+      - nombre
+    ReordenarRequest:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+          description: Todas las reglas, sin la general
+      required:
+      - ids
     Reporte:
       type: object
       properties:
@@ -7691,6 +10434,65 @@ components:
       - descartadas
       - recibidas
       - repetidas
+    ResumenBorrador:
+      type: object
+      properties:
+        id:
+          type: integer
+        numero:
+          type: integer
+        vigente_desde:
+          type: string
+          format: date-time
+          nullable: true
+        cambios:
+          type: integer
+          description: Ediciones desde que se creó el borrador
+        usar_precios_fijos:
+          type: boolean
+      required:
+      - cambios
+      - id
+      - numero
+      - usar_precios_fijos
+      - vigente_desde
+    ResumenTarifas:
+      type: object
+      properties:
+        vigente:
+          allOf:
+          - $ref: '#/components/schemas/ResumenVersion'
+          nullable: true
+        programada:
+          allOf:
+          - $ref: '#/components/schemas/ResumenVersion'
+          nullable: true
+        borrador:
+          allOf:
+          - $ref: '#/components/schemas/ResumenBorrador'
+          nullable: true
+        puede_publicar:
+          type: boolean
+      required:
+      - borrador
+      - programada
+      - puede_publicar
+      - vigente
+    ResumenVersion:
+      type: object
+      properties:
+        id:
+          type: integer
+        numero:
+          type: integer
+        vigente_desde:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - id
+      - numero
+      - vigente_desde
     RolEnum:
       enum:
       - ADMINISTRADOR
@@ -8164,6 +10966,44 @@ components:
       - metodo
       - monto
       - viajes
+    TramoPeaje:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        zona_a:
+          type: integer
+        zona_b:
+          type: integer
+        porticos:
+          type: array
+          items:
+            type: integer
+      required:
+      - id
+      - porticos
+      - zona_a
+      - zona_b
+    TramoPeajeRequest:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        zona_a:
+          type: integer
+        zona_b:
+          type: integer
+        porticos:
+          type: array
+          items:
+            type: integer
+      required:
+      - porticos
+      - zona_a
+      - zona_b
     TuViaje:
       type: object
       description: 'HU-43: el viaje del pasajero con su cuenta (solo los suyos).'
@@ -8387,6 +11227,14 @@ components:
       - autor
       - creado_en
       - texto
+    UnidadEnum:
+      enum:
+      - MALETAS
+      - PASAJEROS
+      type: string
+      description: |-
+        * `MALETAS` - Maletas
+        * `PASAJEROS` - Pasajeros
     UsuarioCreado:
       type: object
       properties:
@@ -8580,6 +11428,13 @@ components:
           type: integer
           maximum: 7
           minimum: 1
+        categoria:
+          type: integer
+          nullable: true
+        categoria_nombre:
+          type: string
+          readOnly: true
+          nullable: true
         activo:
           type: boolean
         conductores:
@@ -8589,6 +11444,7 @@ components:
           readOnly: true
       required:
       - anio
+      - categoria_nombre
       - conductores
       - id
       - marca_modelo
@@ -8637,6 +11493,9 @@ components:
           type: integer
           maximum: 7
           minimum: 1
+        categoria:
+          type: integer
+          nullable: true
       required:
       - anio
       - marca_modelo
@@ -8679,6 +11538,68 @@ components:
       description: |-
         * `MISMO` - Mismo vehículo
         * `SEPARADOS` - Vehículos separados
+    Version:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        numero:
+          type: integer
+          readOnly: true
+        estado:
+          allOf:
+          - $ref: '#/components/schemas/VersionEstadoEnum'
+          readOnly: true
+        vigente_desde:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        usar_precios_fijos:
+          type: boolean
+          readOnly: true
+        nota:
+          type: string
+          readOnly: true
+        creada_por:
+          type: string
+          readOnly: true
+        creada_en:
+          type: string
+          format: date-time
+          readOnly: true
+        publicada_por:
+          type: string
+          readOnly: true
+        publicada_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - creada_en
+      - creada_por
+      - estado
+      - id
+      - nota
+      - numero
+      - publicada_en
+      - publicada_por
+      - usar_precios_fijos
+      - vigente_desde
+    VersionEstadoEnum:
+      enum:
+      - BORRADOR
+      - PROGRAMADA
+      - VIGENTE
+      - ARCHIVADA
+      type: string
+      description: |-
+        * `BORRADOR` - Borrador
+        * `PROGRAMADA` - Programada
+        * `VIGENTE` - Vigente
+        * `ARCHIVADA` - Archivada
     Viaje:
       type: object
       properties:
@@ -9410,6 +12331,62 @@ components:
       - contadores
       - fecha
       - viajes
+    Zona:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nombre:
+          type: string
+          maxLength: 60
+        tipo:
+          $ref: '#/components/schemas/ZonaTipoEnum'
+        comunas:
+          type: array
+          items:
+            type: string
+          description: Códigos CUT
+        geocerca:
+          type: integer
+          nullable: true
+      required:
+      - id
+      - nombre
+      - tipo
+    ZonaRequest:
+      type: object
+      description: Los serializadores de contenido reciben la versión en el contexto
+        y limitan las relaciones a ella.
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 60
+        tipo:
+          $ref: '#/components/schemas/ZonaTipoEnum'
+        comunas:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          description: Códigos CUT
+        geocerca:
+          type: integer
+          nullable: true
+      required:
+      - nombre
+      - tipo
+    ZonaTipoEnum:
+      enum:
+      - COMUNAS
+      - AREA
+      type: string
+      description: |-
+        * `COMUNAS` - Por comunas
+        * `AREA` - Área
   securitySchemes:
     jwtAuth:
       type: http

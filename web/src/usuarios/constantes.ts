@@ -33,6 +33,8 @@ export const GRUPOS: { titulo: string; modulos: [Modulo, string][] }[] = [
       ['CAJA', 'Cierre de caja'],
       ['REPORTES', 'Reportes'],
       ['CONFIGURACION', 'Configuración'],
+      // CC-28 (HU-81): no viene activo por defecto.
+      ['TARIFAS', 'Tarifas'],
     ],
   },
 ];

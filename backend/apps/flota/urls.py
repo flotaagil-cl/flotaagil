@@ -2,10 +2,11 @@ from django.urls import path
 from rest_framework.routers import SimpleRouter
 
 from .turnos_views import CierreCajaView, TurnosPorCerrarView, TurnosView
-from .views import ConductorViewSet, VehiculoViewSet
+from .views import CategoriaVehiculoViewSet, ConductorViewSet, VehiculoViewSet
 
 router = SimpleRouter()
 router.register("vehiculos", VehiculoViewSet, basename="vehiculo")
+router.register("categorias-vehiculo", CategoriaVehiculoViewSet, basename="categoria-vehiculo")
 router.register("conductores", ConductorViewSet, basename="conductor")
 
 urlpatterns = [

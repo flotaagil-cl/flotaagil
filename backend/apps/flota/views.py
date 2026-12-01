@@ -13,15 +13,18 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 
+from apps.auditoria import servicios as auditoria
+from apps.auditoria.models import Entidad
 from apps.comun.permisos import AisladoPorEmpresaMixin, con_modulo
 from apps.cuentas.models import Modulo
 
 from . import importacion, servicios, turnos
 from .filtros import ConductorFiltro, VehiculoFiltro
-from .models import Conductor, ConductorVehiculo, Vehiculo
+from .models import CategoriaVehiculo, Conductor, ConductorVehiculo, Vehiculo
 from .serializers import (
     AsociarVehiculoSerializer,
     CambiarCorreoSerializer,
+    CategoriaVehiculoSerializer,
     ConductorCreadoSerializer,
     ConductorCrearSerializer,
     ConductorEditarSerializer,
@@ -114,7 +117,7 @@ class VehiculoViewSet(
         responses={201: VehiculoSerializer},
     )
     def create(self, request):
-        entrada = VehiculoCrearSerializer(data=request.data)
+        entrada = VehiculoCrearSerializer(data=request.data, context={"request": request})
         entrada.is_valid(raise_exception=True)
         (vehiculo,) = servicios.crear_vehiculos(
             request.user.empresa, [dict(entrada.validated_data)], usuario=request.user
@@ -131,7 +134,9 @@ class VehiculoViewSet(
     )
     def partial_update(self, request, pk=None):
         vehiculo = self.get_object()
-        entrada = VehiculoEditarSerializer(vehiculo, data=request.data, partial=True)
+        entrada = VehiculoEditarSerializer(
+            vehiculo, data=request.data, partial=True, context={"request": request}
+        )
         entrada.is_valid(raise_exception=True)
         servicios.editar_vehiculo(vehiculo, dict(entrada.validated_data), usuario=request.user)
         return self._detalle(vehiculo)
@@ -321,3 +326,57 @@ class ConductorViewSet(
             raise NotFound()
         servicios.desasociar_vehiculo(conductor, vehiculo, usuario=request.user)
         return self._detalle(conductor)
+
+
+@extend_schema(tags=["flota"])
+class CategoriaVehiculoViewSet(
+    AisladoPorEmpresaMixin,
+    mixins.ListModelMixin,
+    mixins.CreateModelMixin,
+    mixins.UpdateModelMixin,
+    mixins.DestroyModelMixin,
+    viewsets.GenericViewSet,
+):
+    """CC-28 (DC-90): categorías de vehículo de la empresa (sedán, van…). Las usan Vehículos y Tarifas."""
+
+    queryset = CategoriaVehiculo.objects.all()
+    serializer_class = CategoriaVehiculoSerializer
+    permission_classes = [con_modulo(Modulo.VEHICULOS, Modulo.TARIFAS)]
+    pagination_class = None
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def _auditar(self, accion: str, datos: dict) -> None:
+        auditoria.registrar(
+            usuario=self.request.user,
+            entidad=Entidad.EMPRESA,
+            entidad_id=self.request.user.empresa_id,
+            accion=accion,
+            datos_previos=datos,
+        )
+
+    def perform_create(self, serializer):
+        categoria = serializer.save(empresa_id=self.request.user.empresa_id)
+        self._auditar("CREAR_CATEGORIA", {"id": categoria.pk})
+
+    def perform_update(self, serializer):
+        antes = {"nombre": serializer.instance.nombre, "activa": serializer.instance.activa}
+        categoria = serializer.save()
+        self._auditar("EDITAR_CATEGORIA", {"id": categoria.pk, **antes})
+
+    @extend_schema(responses={204: None, 409: OpenApiResponse(description="`categoria_en_uso`")})
+    def destroy(self, request, *args, **kwargs):
+        categoria = self.get_object()
+        from apps.tarifas.models import PrecioFijo  # importación tardía: tarifas depende de flota
+
+        en_uso = categoria.vehiculos.exists() or PrecioFijo.objects.filter(categoria=categoria).exists()
+        if en_uso:
+            return Response(
+                {
+                    "detail": "La categoría está en uso: desactívala en vez de borrarla.",
+                    "code": "categoria_en_uso",
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        self._auditar("BORRAR_CATEGORIA", {"id": categoria.pk, "nombre": categoria.nombre})
+        categoria.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
