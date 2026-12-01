@@ -104,6 +104,8 @@ export function Caja() {
               <label className={caja.campoBuscar}>
                 <span>Buscar turno</span>
                 <input
+                  id="caja-buscar"
+                  name="busqueda"
                   type="search"
                   className={caja.control}
                   placeholder="Conductor o patente…"
