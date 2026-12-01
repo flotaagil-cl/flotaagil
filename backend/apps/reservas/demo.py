@@ -1,10 +1,11 @@
-"""Datos sintéticos de reservas para datos_demo: pasajeros, un convenio y 15 viajes por empresa en todos
-los estados. Los cambios de estado pasan por la máquina de estados, así el historial es coherente."""
+"""Datos sintéticos de reservas para datos_demo: pasajeros, convenios, turnos, cobros y viajes en todos los
+estados. Los cambios de estado pasan por la máquina de estados, así el historial es coherente."""
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.aeropuerto.demo import asegurar_vuelos_demo_vigentes
@@ -12,7 +13,8 @@ from apps.comun.validadores import digito_verificador
 from apps.convenios.models import Convenio, EstadoConvenio
 from apps.convenios.servicios import normalizar_clave
 from apps.cuentas.models import Rol, Usuario
-from apps.flota.models import Conductor
+from apps.flota.models import CierreCaja, Conductor, MotivoTerminoTurno, Turno
+from apps.integraciones.geocodificador import GeocodificadorDesarrollo
 
 from . import estados, servicios
 from .models import (
@@ -92,6 +94,146 @@ VIAJES = {
 }
 
 TARIFAS = [12000, 18500, 25000, 32000, 9800]
+MONTOS_CONVENIO = [14500, 18000, 22000, 26500]
+METODOS_DEMO = (
+    MetodoPago.EFECTIVO,
+    MetodoPago.TARJETA,
+    MetodoPago.TRANSFERENCIA,
+    MetodoPago.CONVENIO,
+)
+PASAJEROS_EXTRA = (
+    ("Matías Riquelme", "+56900040001"),
+    ("Valentina Soto", "+56900040002"),
+    ("Sebastián Morales", "+56900040003"),
+    ("Javiera Contreras", "+56900040004"),
+    ("Tomás Herrera", "+56900040005"),
+    ("Fernanda Muñoz", "+56900040006"),
+)
+
+
+def _limites_locales(ahora):
+    """Devuelve (hoy_local, inicio_hoy, fin_hoy, inicio_mes, inicio_mes_siguiente) en zona horaria local."""
+    local = timezone.localtime(ahora)
+    hoy = local.date()
+    inicio_hoy = timezone.make_aware(datetime.combine(hoy, time(0, 0)))
+    fin_hoy = inicio_hoy + timedelta(days=1)
+    inicio_mes = timezone.make_aware(datetime.combine(hoy.replace(day=1), time(0, 0)))
+    if hoy.month == 12:
+        siguiente_mes = hoy.replace(year=hoy.year + 1, month=1, day=1)
+    else:
+        siguiente_mes = hoy.replace(month=hoy.month + 1, day=1)
+    inicio_mes_siguiente = timezone.make_aware(datetime.combine(siguiente_mes, time(0, 0)))
+    return hoy, inicio_hoy, fin_hoy, inicio_mes, inicio_mes_siguiente
+
+
+def _turno_para_momento(conductor: Conductor, momento) -> Turno | None:
+    return (
+        conductor.turnos.filter(hora_inicio__lte=momento)
+        .filter(Q(hora_termino__isnull=True) | Q(hora_termino__gte=momento))
+        .order_by("-hora_inicio")
+        .first()
+    )
+
+
+def _momento_hoy(ahora, indice: int, total: int, turno: Turno | None = None):
+    """Genera un instante dentro de hoy (`America/Santiago`) y coherente con `turno` si se entrega."""
+    _, inicio_hoy, _, _, _ = _limites_locales(ahora)
+    piso = inicio_hoy + timedelta(minutes=5)
+    if turno is not None:
+        piso = max(piso, turno.hora_inicio + timedelta(minutes=10))
+    techo = max(piso + timedelta(minutes=5), ahora - timedelta(minutes=10))
+    if turno is not None and turno.hora_termino is not None:
+        techo = min(techo, turno.hora_termino - timedelta(minutes=5))
+    if piso >= techo:
+        return max(inicio_hoy + timedelta(minutes=2), techo)
+    fraccion = (indice + 1) / (total + 1)
+    return piso + (techo - piso) * fraccion
+
+
+def _asegurar_turno_historico(conductor: Conductor, dia, *, cerrado_con_motivo: bool = True) -> Turno:
+    """Devuelve un turno cerrado del día indicado para el conductor, creándolo si no existe."""
+    inicio = timezone.make_aware(datetime.combine(dia, time(9, 0)))
+    termino = timezone.make_aware(datetime.combine(dia, time(19, 0)))
+    existente = (
+        conductor.turnos.filter(hora_inicio__lte=termino)
+        .filter(Q(hora_termino__isnull=True) | Q(hora_termino__gte=inicio))
+        .order_by("-hora_inicio")
+        .first()
+    )
+    if existente is not None:
+        return existente
+    vehiculo = conductor.vehiculo_activo or conductor.asociaciones.first().vehiculo
+    return Turno.objects.create(
+        conductor=conductor,
+        vehiculo=vehiculo,
+        hora_inicio=inicio,
+        hora_termino=termino if cerrado_con_motivo else None,
+        motivo_termino=MotivoTerminoTurno.CONDUCTOR if cerrado_con_motivo else None,
+    )
+
+
+def _crear_viaje_finalizado(
+    *,
+    empresa,
+    despachador: Usuario,
+    conductor: Conductor,
+    pasajero_datos: dict,
+    origen_dir: str,
+    destino_dir: str,
+    sentido: str,
+    canal: str,
+    convenio: Convenio | None,
+    recogida_en,
+    registrado_en,
+    monto: int,
+    metodo: str,
+    turno: Turno | None = None,
+    actor_inicial: str = Actor.DESPACHADOR,
+    usuario_inicial: Usuario | None = None,
+    geocodificador=None,
+) -> Viaje:
+    """Crea un viaje completo hasta FINALIZADO con su HISTORIAL_ESTADO y PAGO_VIAJE."""
+    viaje = servicios.crear_viaje(
+        empresa=empresa,
+        datos={
+            "pasajero": pasajero_datos,
+            "convenio": convenio,
+            "sentido": sentido,
+            "origen_dir": origen_dir,
+            "destino_dir": destino_dir,
+            "recogida_en": recogida_en,
+            "tarifa": monto,
+            "vuelo": None,
+        },
+        canal=canal,
+        estado_inicial=E.SOLICITADO,
+        actor=actor_inicial,
+        usuario=usuario_inicial if usuario_inicial is not None else despachador,
+        geocodificador=geocodificador or GeocodificadorDesarrollo(),
+        validar_futuro=False,
+    )
+    vehiculo = conductor.vehiculo_activo or conductor.asociaciones.first().vehiculo
+    turno_viaje = turno or _turno_para_momento(conductor, recogida_en)
+    for estado, actor in CAMINO:
+        actor_usuario = (
+            despachador
+            if actor == Actor.DESPACHADOR
+            else conductor.usuario
+            if actor == Actor.CONDUCTOR
+            else None
+        )
+        extra = {"conductor": conductor, "vehiculo": vehiculo} if estado == E.ASIGNADO else {}
+        if estado == E.ACEPTADO:
+            extra["turno"] = turno_viaje
+        estados.transicionar(viaje, estado, actor=actor, usuario=actor_usuario, **extra)
+        if estado == E.FINALIZADO:
+            PagoViaje.objects.create(
+                viaje=viaje,
+                metodo=metodo,
+                monto=monto,
+                registrado_en=registrado_en,
+            )
+    return viaje
 
 
 def asegurar_convenio(empresa, numero_empresa: int, password: str) -> Convenio:
@@ -229,46 +371,375 @@ def asegurar_pasajero(empresa, numero_empresa: int, password: str) -> CuentaPasa
     if conductor is not None:
         despachador = empresa.usuarios.get(rol=Rol.DESPACHADOR)
         recogida_pasada = ahora - timedelta(days=2)
-        finalizado = servicios.crear_viaje(
+        _crear_viaje_finalizado(
             empresa=empresa,
-            datos={
-                "pasajero": datos_pasajero,
-                "convenio": None,
-                "sentido": Sentido.HACIA_AEROPUERTO,
-                "origen_dir": DIRECCIONES[1],
-                "destino_dir": AEROPUERTO,
-                "recogida_en": recogida_pasada,
-                "tarifa": 25000,
-                "vuelo": None,
-            },
+            despachador=despachador,
+            conductor=conductor,
+            pasajero_datos=datos_pasajero,
+            origen_dir=DIRECCIONES[1],
+            destino_dir=AEROPUERTO,
+            sentido=Sentido.HACIA_AEROPUERTO,
             canal=Canal.WEB,
-            estado_inicial=E.SOLICITADO,
-            actor=Actor.PASAJERO,
-            usuario=usuario,
-            validar_futuro=False,
+            convenio=None,
+            recogida_en=recogida_pasada,
+            registrado_en=recogida_pasada + timedelta(minutes=45),
+            monto=25000,
+            metodo=MetodoPago.TARJETA,
+            actor_inicial=Actor.PASAJERO,
+            usuario_inicial=usuario,
         )
-        vehiculo = conductor.vehiculo_activo or conductor.asociaciones.first().vehiculo
-        turno = conductor.turnos.filter(hora_inicio__lte=recogida_pasada).order_by("-hora_inicio").first()
-        for estado, actor in CAMINO:
-            actor_usuario = (
-                despachador
-                if actor == Actor.DESPACHADOR
-                else conductor.usuario
-                if actor == Actor.CONDUCTOR
-                else None
-            )
-            extra = {"conductor": conductor, "vehiculo": vehiculo} if estado == E.ASIGNADO else {}
-            if estado == E.ACEPTADO:
-                extra["turno"] = turno
-            estados.transicionar(finalizado, estado, actor=actor, usuario=actor_usuario, **extra)
-            if estado == E.FINALIZADO:
-                PagoViaje.objects.create(
-                    viaje=finalizado,
-                    metodo=MetodoPago.TARJETA,
-                    monto=25000,
-                    registrado_en=recogida_pasada + timedelta(minutes=45),
-                )
     return cuenta
+
+
+def asegurar_viajes_convenio_demo(empresa, conductores: list[Conductor]) -> int:
+    """Precarga de forma idempotente reservas y cobros para los convenios aprobados de la empresa:
+    - 2 reservas SOLICITADO para hoy o próximas horas (listas para asignar).
+    - 4 reservas FINALIZADO en el mes en curso (al menos 2 de hoy en `America/Santiago`) con `CONVENIO`.
+    """
+    convenios = list(Convenio.objects.filter(empresa=empresa, estado=EstadoConvenio.APROBADO).order_by("id"))
+    if not convenios or not conductores:
+        return 0
+
+    despachador = empresa.usuarios.get(rol=Rol.DESPACHADOR)
+    ahora = timezone.now().replace(second=0, microsecond=0)
+    hoy_local, inicio_hoy, fin_hoy, inicio_mes, inicio_mes_siguiente = _limites_locales(ahora)
+    geocodificador = GeocodificadorDesarrollo()
+    creados = 0
+    conductores_disponibles = [c for c in conductores if c.vehiculo_activo_id is not None] or conductores
+
+    for indice_conv, convenio in enumerate(convenios):
+        solicitados_hoy = Viaje.objects.filter(
+            empresa=empresa,
+            convenio=convenio,
+            canal=Canal.CONVENIO,
+            estado=E.SOLICITADO,
+            recogida_en__gte=inicio_hoy,
+            recogida_en__lte=ahora + timedelta(hours=24),
+        ).count()
+        for idx in range(max(0, 2 - solicitados_hoy)):
+            nombre_p, tel_p = PASAJEROS_EXTRA[(indice_conv * 2 + idx) % len(PASAJEROS_EXTRA)]
+            sentido = Sentido.URBANO if idx % 2 == 0 else Sentido.HACIA_AEROPUERTO
+            origen = DIRECCIONES[(idx + 1) % len(DIRECCIONES)]
+            destino = (
+                AEROPUERTO
+                if sentido == Sentido.HACIA_AEROPUERTO
+                else DIRECCIONES[(idx + 4) % len(DIRECCIONES)]
+            )
+            servicios.crear_viaje(
+                empresa=empresa,
+                datos={
+                    "pasajero": {"nombre": nombre_p, "telefono": tel_p},
+                    "convenio": convenio,
+                    "sentido": sentido,
+                    "origen_dir": origen,
+                    "destino_dir": destino,
+                    "recogida_en": ahora + timedelta(hours=2 + idx * 2),
+                    "tarifa": MONTOS_CONVENIO[(idx + 1) % len(MONTOS_CONVENIO)],
+                    "vuelo": None,
+                },
+                canal=Canal.CONVENIO,
+                estado_inicial=E.SOLICITADO,
+                actor=Actor.DESPACHADOR,
+                usuario=despachador,
+                geocodificador=geocodificador,
+                validar_futuro=False,
+            )
+            creados += 1
+
+        qs_mes = Viaje.objects.filter(
+            empresa=empresa,
+            convenio=convenio,
+            canal=Canal.CONVENIO,
+            estado=E.FINALIZADO,
+            pago__metodo=MetodoPago.CONVENIO,
+            pago__registrado_en__gte=inicio_mes,
+            pago__registrado_en__lt=inicio_mes_siguiente,
+        )
+        hoy_count = qs_mes.filter(
+            pago__registrado_en__gte=inicio_hoy, pago__registrado_en__lt=fin_hoy
+        ).count()
+        mes_count = qs_mes.count()
+        faltan_hoy = max(0, 2 - hoy_count)
+        faltan_mes = max(0, 4 - (mes_count + faltan_hoy))
+
+        for idx in range(faltan_hoy):
+            conductor = conductores_disponibles[idx % len(conductores_disponibles)]
+            turno = _turno_para_momento(conductor, ahora)
+            registrado_en = _momento_hoy(ahora, idx, faltan_hoy, turno=turno)
+            recogida_en = max(
+                turno.hora_inicio + timedelta(minutes=2) if turno else registrado_en - timedelta(minutes=30),
+                registrado_en - timedelta(minutes=30),
+            )
+            nombre_p, tel_p = PASAJEROS_EXTRA[(idx + 2) % len(PASAJEROS_EXTRA)]
+            _crear_viaje_finalizado(
+                empresa=empresa,
+                despachador=despachador,
+                conductor=conductor,
+                pasajero_datos={"nombre": nombre_p, "telefono": tel_p},
+                origen_dir=DIRECCIONES[idx % len(DIRECCIONES)],
+                destino_dir=DIRECCIONES[(idx + 3) % len(DIRECCIONES)],
+                sentido=Sentido.URBANO,
+                canal=Canal.CONVENIO,
+                convenio=convenio,
+                recogida_en=recogida_en,
+                registrado_en=registrado_en,
+                monto=MONTOS_CONVENIO[idx % len(MONTOS_CONVENIO)],
+                metodo=MetodoPago.CONVENIO,
+                turno=turno,
+                geocodificador=geocodificador,
+            )
+            creados += 1
+
+        for idx in range(faltan_mes):
+            conductor = conductores[(idx + 1) % len(conductores)]
+            if hoy_local.day > 1:
+                dias_atras = min(idx + 1, hoy_local.day - 1)
+                dia_obj = hoy_local - timedelta(days=dias_atras)
+                turno = _asegurar_turno_historico(conductor, dia_obj)
+                hora_base = timezone.make_aware(datetime.combine(dia_obj, time(14 + idx * 2, 15)))
+                registrado_en = min(hora_base, turno.hora_termino or hora_base)
+                recogida_en = registrado_en - timedelta(minutes=35)
+            else:
+                turno = _turno_para_momento(conductor, ahora) or _asegurar_turno_historico(
+                    conductor, hoy_local, cerrado_con_motivo=False
+                )
+                registrado_en = _momento_hoy(ahora, idx + faltan_hoy, faltan_hoy + faltan_mes, turno=turno)
+                recogida_en = max(
+                    turno.hora_inicio + timedelta(minutes=2)
+                    if turno
+                    else registrado_en - timedelta(minutes=25),
+                    registrado_en - timedelta(minutes=25),
+                )
+            nombre_p, tel_p = PASAJEROS_EXTRA[(idx + 4) % len(PASAJEROS_EXTRA)]
+            _crear_viaje_finalizado(
+                empresa=empresa,
+                despachador=despachador,
+                conductor=conductor,
+                pasajero_datos={"nombre": nombre_p, "telefono": tel_p},
+                origen_dir=DIRECCIONES[(idx + 2) % len(DIRECCIONES)],
+                destino_dir=AEROPUERTO if idx % 2 else DIRECCIONES[(idx + 5) % len(DIRECCIONES)],
+                sentido=Sentido.HACIA_AEROPUERTO if idx % 2 else Sentido.URBANO,
+                canal=Canal.CONVENIO,
+                convenio=convenio,
+                recogida_en=recogida_en,
+                registrado_en=registrado_en,
+                monto=MONTOS_CONVENIO[(idx + 2) % len(MONTOS_CONVENIO)],
+                metodo=MetodoPago.CONVENIO,
+                turno=turno,
+                geocodificador=geocodificador,
+            )
+            creados += 1
+
+    return creados
+
+
+def _asegurar_turno_pendiente_caja(empresa, conductors: list[Conductor], ahora) -> Turno:
+    pendiente = (
+        Turno.objects.filter(
+            conductor__usuario__empresa=empresa, hora_termino__isnull=False, cierre_caja__isnull=True
+        )
+        .order_by("-hora_termino")
+        .first()
+    )
+    if pendiente is not None:
+        return pendiente
+    conductor = conductors[-1]
+    vehiculo = conductor.vehiculo_activo or conductor.asociaciones.first().vehiculo
+    return Turno.objects.create(
+        conductor=conductor,
+        vehiculo=vehiculo,
+        hora_inicio=ahora - timedelta(hours=13),
+        hora_termino=ahora - timedelta(hours=8),
+        motivo_termino=MotivoTerminoTurno.CONDUCTOR,
+    )
+
+
+def asegurar_viajes_reportes_y_caja_demo(empresa, conductores: list[Conductor]) -> int:
+    """Asegura de forma idempotente viajes FINALIZADO con todos los métodos de pago (hoy y días recientes),
+    turnos vinculados y efectivo en turno pendiente para Cierre de caja y Reportes."""
+    if not conductores:
+        return 0
+
+    despachador = empresa.usuarios.get(rol=Rol.DESPACHADOR)
+    administrador = empresa.usuarios.filter(rol=Rol.ADMINISTRADOR).first() or despachador
+    convenio = Convenio.objects.filter(empresa=empresa, estado=EstadoConvenio.APROBADO).order_by("id").first()
+    ahora = timezone.now().replace(second=0, microsecond=0)
+    hoy_local, inicio_hoy, fin_hoy, _, _ = _limites_locales(ahora)
+    geocodificador = GeocodificadorDesarrollo()
+    creados = 0
+
+    # 1. Turno cerrado sin cierre de caja con efectivo real registrado.
+    turno_pendiente = _asegurar_turno_pendiente_caja(empresa, conductores, ahora)
+    if not Viaje.objects.filter(
+        turno=turno_pendiente, estado=E.FINALIZADO, pago__metodo=MetodoPago.EFECTIVO
+    ).exists():
+        duracion = max(timedelta(minutes=40), turno_pendiente.hora_termino - turno_pendiente.hora_inicio)
+        paso = duracion / 3
+        for idx, (metodo, monto) in enumerate(((MetodoPago.EFECTIVO, 16500), (MetodoPago.TARJETA, 21000))):
+            registrado_en = min(
+                turno_pendiente.hora_inicio + paso * (idx + 1),
+                turno_pendiente.hora_termino - timedelta(minutes=10),
+            )
+            recogida_en = max(
+                turno_pendiente.hora_inicio + timedelta(minutes=5), registrado_en - timedelta(minutes=30)
+            )
+            nombre_p, tel_p = PASAJEROS_EXTRA[idx % len(PASAJEROS_EXTRA)]
+            _crear_viaje_finalizado(
+                empresa=empresa,
+                despachador=despachador,
+                conductor=turno_pendiente.conductor,
+                pasajero_datos={"nombre": nombre_p, "telefono": tel_p},
+                origen_dir=DIRECCIONES[(idx + 2) % len(DIRECCIONES)],
+                destino_dir=DIRECCIONES[(idx + 5) % len(DIRECCIONES)],
+                sentido=Sentido.URBANO,
+                canal=Canal.TELEFONO,
+                convenio=None,
+                recogida_en=recogida_en,
+                registrado_en=registrado_en,
+                monto=monto,
+                metodo=metodo,
+                turno=turno_pendiente,
+                geocodificador=geocodificador,
+            )
+            creados += 1
+
+    # 2. Turno histórico cerrado con su CierreCaja conciliado (si la empresa aún no tiene ninguno).
+    if not CierreCaja.objects.filter(turno__conductor__usuario__empresa=empresa).exists():
+        dia_hist = hoy_local - timedelta(days=2)
+        turno_hist = _asegurar_turno_historico(conductores[0], dia_hist)
+        efectivo_hist = 0
+        for idx, (metodo, monto) in enumerate(
+            ((MetodoPago.EFECTIVO, 14000), (MetodoPago.TRANSFERENCIA, 19000))
+        ):
+            registrado_en = timezone.make_aware(datetime.combine(dia_hist, time(11 + idx * 3, 20)))
+            recogida_en = registrado_en - timedelta(minutes=35)
+            nombre_p, tel_p = PASAJEROS_EXTRA[(idx + 2) % len(PASAJEROS_EXTRA)]
+            _crear_viaje_finalizado(
+                empresa=empresa,
+                despachador=despachador,
+                conductor=conductores[0],
+                pasajero_datos={"nombre": nombre_p, "telefono": tel_p},
+                origen_dir=DIRECCIONES[(idx + 1) % len(DIRECCIONES)],
+                destino_dir=DIRECCIONES[(idx + 4) % len(DIRECCIONES)],
+                sentido=Sentido.URBANO,
+                canal=Canal.WEB if idx else Canal.TELEFONO,
+                convenio=None,
+                recogida_en=recogida_en,
+                registrado_en=registrado_en,
+                monto=monto,
+                metodo=metodo,
+                turno=turno_hist,
+                geocodificador=geocodificador,
+            )
+            creados += 1
+            if metodo == MetodoPago.EFECTIVO:
+                efectivo_hist += monto
+        if not CierreCaja.objects.filter(turno=turno_hist).exists():
+            CierreCaja.objects.create(
+                turno=turno_hist,
+                monto_registrado=efectivo_hist,
+                monto_rendido=efectivo_hist,
+                diferencia=0,
+                responsable=administrador,
+            )
+
+    # 3. Asegurar los 4 métodos de pago hoy (America/Santiago) en turnos abiertos del día.
+    conductores_hoy = [c for c in conductores if c.vehiculo_activo_id is not None] or conductores
+    metodos_hoy = set(
+        Viaje.objects.filter(
+            empresa=empresa,
+            estado=E.FINALIZADO,
+            pago__registrado_en__gte=inicio_hoy,
+            pago__registrado_en__lt=fin_hoy,
+        ).values_list("pago__metodo", flat=True)
+    )
+    faltantes = [m for m in METODOS_DEMO if m not in metodos_hoy]
+    for idx, metodo in enumerate(faltantes):
+        conductor = conductores_hoy[idx % len(conductores_hoy)]
+        turno = _turno_para_momento(conductor, ahora)
+        registrado_en = _momento_hoy(ahora, idx, len(faltantes), turno=turno)
+        recogida_en = max(
+            turno.hora_inicio + timedelta(minutes=2) if turno else registrado_en - timedelta(minutes=30),
+            registrado_en - timedelta(minutes=30),
+        )
+        es_conv = metodo == MetodoPago.CONVENIO and convenio is not None
+        nombre_p, tel_p = PASAJEROS_EXTRA[(idx + 3) % len(PASAJEROS_EXTRA)]
+        _crear_viaje_finalizado(
+            empresa=empresa,
+            despachador=despachador,
+            conductor=conductor,
+            pasajero_datos={"nombre": nombre_p, "telefono": tel_p},
+            origen_dir=DIRECCIONES[idx % len(DIRECCIONES)],
+            destino_dir=DIRECCIONES[(idx + 3) % len(DIRECCIONES)],
+            sentido=Sentido.URBANO,
+            canal=Canal.CONVENIO if es_conv else Canal.TELEFONO,
+            convenio=convenio if es_conv else None,
+            recogida_en=recogida_en,
+            registrado_en=registrado_en,
+            monto=TARIFAS[idx % len(TARIFAS)],
+            metodo=metodo,
+            turno=turno,
+            geocodificador=geocodificador,
+        )
+        creados += 1
+
+    # 4. Completar hasta al menos 10 viajes FINALIZADO recientes (hoy + últimos días de la semana).
+    inicio_semana = inicio_hoy - timedelta(days=6)
+    recientes = Viaje.objects.filter(
+        empresa=empresa,
+        estado=E.FINALIZADO,
+        pago__registrado_en__gte=inicio_semana,
+        pago__registrado_en__lt=fin_hoy,
+    ).count()
+    faltan_recientes = max(0, 10 - recientes)
+    for idx in range(faltan_recientes):
+        conductor = conductores[idx % len(conductores)]
+        metodo = METODOS_DEMO[idx % len(METODOS_DEMO)]
+        es_conv = metodo == MetodoPago.CONVENIO and convenio is not None
+        dias_atras = (idx % 3) + 1  # ayer, hace 2 días, hace 3 días (si es día 2+ evita duplicar cierre)
+        dia_obj = hoy_local - timedelta(days=dias_atras)
+        turno = conductor.turnos.filter(
+            hora_inicio__lte=timezone.make_aware(datetime.combine(dia_obj, time(19, 0))),
+            hora_termino__gte=timezone.make_aware(datetime.combine(dia_obj, time(9, 0))),
+            cierre_caja__isnull=True,
+        ).first()
+        if turno is None:
+            # Usa hoy para no dejar turnos pasados sin cerrar si el día ya tiene cierre.
+            conductor_hoy = conductores_hoy[idx % len(conductores_hoy)]
+            turno = _turno_para_momento(conductor_hoy, ahora)
+            registrado_en = _momento_hoy(ahora, idx, faltan_recientes, turno=turno)
+            recogida_en = max(
+                turno.hora_inicio + timedelta(minutes=2) if turno else registrado_en - timedelta(minutes=25),
+                registrado_en - timedelta(minutes=25),
+            )
+            conductor = conductor_hoy
+        else:
+            registrado_en = min(
+                timezone.make_aware(datetime.combine(dia_obj, time(15 + (idx % 3), 10))),
+                (turno.hora_termino - timedelta(minutes=15)) if turno.hora_termino else ahora,
+            )
+            recogida_en = max(turno.hora_inicio + timedelta(minutes=5), registrado_en - timedelta(minutes=30))
+        nombre_p, tel_p = PASAJEROS_EXTRA[(idx + 1) % len(PASAJEROS_EXTRA)]
+        _crear_viaje_finalizado(
+            empresa=empresa,
+            despachador=despachador,
+            conductor=conductor,
+            pasajero_datos={"nombre": nombre_p, "telefono": tel_p},
+            origen_dir=DIRECCIONES[(idx + 2) % len(DIRECCIONES)],
+            destino_dir=DIRECCIONES[(idx + 5) % len(DIRECCIONES)],
+            sentido=Sentido.URBANO,
+            canal=Canal.CONVENIO if es_conv else Canal.WEB,
+            convenio=convenio if es_conv else None,
+            recogida_en=recogida_en,
+            registrado_en=registrado_en,
+            monto=TARIFAS[(idx + 1) % len(TARIFAS)],
+            metodo=metodo,
+            turno=turno,
+            geocodificador=geocodificador,
+        )
+        creados += 1
+
+    return creados
 
 
 def cargar(empresa, numero_empresa: int, conductores, faker, password: str) -> int:
@@ -348,15 +819,18 @@ def cargar(empresa, numero_empresa: int, conductores, faker, password: str) -> i
             )
             if estado == E.ACEPTADO:
                 # HU-31: el turno del conductor que contiene la recogida, si lo hay.
-                extra["turno"] = (
-                    conductor.turnos.filter(hora_inicio__lte=recogida).order_by("-hora_inicio").first()
-                )
+                extra["turno"] = _turno_para_momento(conductor, recogida)
             estados.transicionar(viaje, estado, actor=actor, usuario=usuario, **extra)
             if estado == E.FINALIZADO:
-                # RN-10: ningún viaje finaliza sin método y monto.
+                # RN-10: ningún viaje finaliza sin método y monto; respeta CONVENIO y cubre TRANSFERENCIA.
+                metodo = (
+                    MetodoPago.CONVENIO
+                    if canal == Canal.CONVENIO
+                    else (MetodoPago.EFECTIVO, MetodoPago.TARJETA, MetodoPago.TRANSFERENCIA)[n % 3]
+                )
                 PagoViaje.objects.create(
                     viaje=viaje,
-                    metodo=MetodoPago.EFECTIVO if n % 3 else MetodoPago.TARJETA,
+                    metodo=metodo,
                     monto=TARIFAS[n % len(TARIFAS)],
                     registrado_en=recogida + timedelta(minutes=40),
                 )

@@ -113,6 +113,8 @@ class Command(BaseCommand):
                 # También en una base cargada antes de HU-34, que ya tiene viajes y no pasa por cargar().
                 demo_reservas.asegurar_convenio(empresa, numero, password)
                 demo_reservas.asegurar_pasajero(empresa, numero, password)
+                viajes_creados += demo_reservas.asegurar_viajes_convenio_demo(empresa, perfiles)
+                viajes_creados += demo_reservas.asegurar_viajes_reportes_y_caja_demo(empresa, perfiles)
                 demo_chat.cargar(empresa, conductores)
                 demo_chat.historial_whatsapp(empresa)
                 demo_apariencia.cargar(empresa)  # CC-27: paleta y logo sintético en Transportes Andes

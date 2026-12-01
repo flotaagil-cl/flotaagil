@@ -163,6 +163,95 @@ class TestDatosDemo:
         call_command("datos_demo", password="clave-demo-123")
         assert Viaje.objects.count() == total_viajes
 
+    def test_precarga_viajes_convenio_pagos_turnos_y_reportes_idempotente(self, settings):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.auditoria.models import Auditoria
+        from apps.convenios.models import Convenio, EstadoConvenio
+        from apps.flota import turnos
+        from apps.flota.models import CierreCaja, Turno
+        from apps.reservas import reportes
+        from apps.reservas.models import Canal, EstadoViaje, MetodoPago, PagoViaje, Viaje
+
+        settings.DEBUG = True
+        settings.FLIGHTAWARE_API_KEY = ""
+        call_command("datos_demo", password="clave-demo-123")
+
+        hoy = timezone.localdate()
+        inicio_mes = hoy.replace(day=1)
+        for empresa in Empresa.objects.all():
+            convenio = Convenio.objects.get(empresa=empresa, estado=EstadoConvenio.APROBADO)
+            solicitados_conv = Viaje.objects.filter(
+                empresa=empresa,
+                convenio=convenio,
+                canal=Canal.CONVENIO,
+                estado=EstadoViaje.SOLICITADO,
+                tarifa__isnull=False,
+                recogida_en__date__gte=hoy,
+                recogida_en__lte=timezone.now() + timedelta(hours=25),
+            )
+            assert solicitados_conv.count() >= 2
+
+            finalizados_conv_mes = Viaje.objects.filter(
+                empresa=empresa,
+                convenio=convenio,
+                canal=Canal.CONVENIO,
+                estado=EstadoViaje.FINALIZADO,
+                pago__metodo=MetodoPago.CONVENIO,
+                pago__registrado_en__date__gte=inicio_mes,
+            )
+            assert finalizados_conv_mes.count() >= 4
+            assert (
+                finalizados_conv_mes.filter(
+                    pago__registrado_en__date=hoy,
+                ).count()
+                >= 2
+            )
+            for v in finalizados_conv_mes:
+                estados_hist = list(v.historial.order_by("id").values_list("estado_nuevo", flat=True))
+                assert estados_hist[0] == EstadoViaje.SOLICITADO
+                assert estados_hist[-1] == EstadoViaje.FINALIZADO
+                assert len(estados_hist) == 7
+
+            finalizados = Viaje.objects.filter(
+                empresa=empresa, estado=EstadoViaje.FINALIZADO, pago__isnull=False
+            )
+            assert finalizados.count() >= 10
+            assert set(finalizados.values_list("pago__metodo", flat=True)) == set(MetodoPago.values)
+            assert set(
+                finalizados.filter(pago__registrado_en__date=hoy).values_list("pago__metodo", flat=True)
+            ) == set(MetodoPago.values)
+            assert finalizados.values("conductor_id").distinct().count() >= 3
+
+            pendientes = list(turnos.por_cerrar(empresa.id))
+            assert any(t.efectivo > 0 and t.viajes_finalizados >= 1 for t in pendientes)
+
+            filas_liq, tot_liq = reportes.liquidacion(empresa.id, {"desde": hoy, "hasta": hoy})
+            assert len(filas_liq) >= 2
+            assert tot_liq["total"] > 0
+
+            filas_fac, tot_fac = reportes.facturacion(empresa.id, {"desde": hoy, "hasta": hoy})
+            assert len(filas_fac) >= 1
+            assert tot_fac["convenio"] > 0
+
+        conteos = (
+            Viaje.objects.count(),
+            PagoViaje.objects.count(),
+            Turno.objects.count(),
+            CierreCaja.objects.count(),
+            Auditoria.objects.count(),
+        )
+        call_command("datos_demo", password="clave-demo-123")
+        assert (
+            Viaje.objects.count(),
+            PagoViaje.objects.count(),
+            Turno.objects.count(),
+            CierreCaja.objects.count(),
+            Auditoria.objects.count(),
+        ) == conteos
+
     def test_no_corre_sin_debug(self, settings):
         settings.DEBUG = False
         with pytest.raises(CommandError, match="DEBUG"):
