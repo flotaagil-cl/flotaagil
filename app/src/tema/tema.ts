@@ -62,6 +62,11 @@ export class TemaApp {
   /** Pone la paleta en el documento. Se llama antes de pintar, con lo guardado. */
   aplicar(raiz: HTMLElement = document.body): void {
     if (this.actual) raiz.dataset.paleta = this.actual.paleta;
+    if (typeof document === 'undefined' || typeof getComputedStyle === 'undefined') return;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) return;
+    const color = getComputedStyle(raiz).getPropertyValue('--color-primario-900').trim();
+    if (color) meta.setAttribute('content', color);
   }
 
   /** Con la apariencia recibida al ingresar o al abrir. Un servidor sin este dato no cambia nada. */

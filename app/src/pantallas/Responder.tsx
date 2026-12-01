@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Icono } from '../componentes/Icono';
 import { segundosRestantes, type Asignacion } from '../conductor/canal';
+import { vibrar } from '../haptica';
 
 interface Props {
   asignacion: Asignacion;
@@ -9,7 +10,10 @@ interface Props {
   ocultar: () => void;
 }
 
-/** Botones Aceptar y Rechazar del viaje asignado (HU-15). Se desactivan al terminar los 60 s (RN-04). */
+/**
+ * Botones Rechazar (izquierda) y Aceptar viaje (derecha) del viaje asignado (HU-15, maqueta 06).
+ * Al terminar los 60 s (RN-04) ofrece volver al inicio.
+ */
 export function Responder({ asignacion, responder, ocultar }: Props) {
   const [enviando, setEnviando] = useState<'aceptar' | 'rechazar' | null>(null);
   const [falla, setFalla] = useState<string | null>(null);
@@ -21,6 +25,7 @@ export function Responder({ asignacion, responder, ocultar }: Props) {
   const vencida = segundosRestantes(asignacion.vence_en, ahora) === 0;
 
   async function enviar(aceptar: boolean) {
+    vibrar(aceptar ? 20 : 12);
     setEnviando(aceptar ? 'aceptar' : 'rechazar');
     setFalla(null);
     const error = await responder(aceptar);
@@ -31,28 +36,32 @@ export function Responder({ asignacion, responder, ocultar }: Props) {
   return (
     <>
       {falla && (
-        <p className="error alerta-bloque" role="alert">
+        <p className="error alerta-bloque asignado-alerta" role="alert">
           <Icono nombre="alerta" tamano={18} />
           <span>{falla}</span>
         </p>
       )}
       {vencida ? (
         <div className="asignado-vencida">
-          <p className="aviso alerta-bloque">
-            <Icono nombre="reloj" tamano={18} />
-            <span>El viaje volvió a la central para reasignarlo.</span>
-          </p>
-          <button className="principal" type="button" onClick={ocultar}>
-            Entendido
+          <button
+            className="principal"
+            type="button"
+            onClick={() => {
+              vibrar(12);
+              ocultar();
+            }}
+          >
+            Volver al inicio
           </button>
         </div>
       ) : (
         <div className="responder">
-          <button className="principal" type="button" disabled={enviando !== null} onClick={() => void enviar(true)}>
-            {enviando === 'aceptar' ? 'Aceptando…' : 'Aceptar viaje'}
-          </button>
-          <button className="principal rechazar" type="button" disabled={enviando !== null} onClick={() => void enviar(false)}>
+          <button className="principal asignado-rechazar" type="button" disabled={enviando !== null} onClick={() => void enviar(false)}>
             {enviando === 'rechazar' ? 'Rechazando…' : 'Rechazar'}
+          </button>
+          <button className="principal asignado-aceptar" type="button" disabled={enviando !== null} onClick={() => void enviar(true)}>
+            <Icono nombre="check" tamano={19} />
+            <span>{enviando === 'aceptar' ? 'Aceptando…' : 'Aceptar viaje'}</span>
           </button>
         </div>
       )}

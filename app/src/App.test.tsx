@@ -365,7 +365,7 @@ describe('la pantalla se corrige sola cuando una respuesta no llega (HU-16)', ()
     expect(screen.queryByText(/Nuevo mensaje de Central/)).toBeNull();
   });
 
-  it('muestra la asignación como tarjeta prioritaria en Inicio, compacta Turno/Ubicación y acepta el viaje', async () => {
+  it('muestra la asignación a pantalla completa con Rechazar y Aceptar y acepta el viaje', async () => {
     await abrirApp();
     expect(screen.queryByRole('button', { name: 'Actualizar' })).toBeNull();
     expect(document.querySelectorAll('.tarjeta.compacta')).toHaveLength(2);
@@ -387,14 +387,40 @@ describe('la pantalla se corrige sola cuando una respuesta no llega (HU-16)', ()
       },
     });
     await avanzar(50);
-    expect(screen.getByRole('heading', { name: 'Hola, Carla Conductora' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Hola, Carla Conductora' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Nuevo viaje asignado' })).toBeTruthy();
     expect(screen.getByText('Luis Soto')).toBeTruthy();
+
+    const rechazar = screen.getByRole('button', { name: 'Rechazar' });
+    const aceptar = screen.getByRole('button', { name: 'Aceptar viaje' });
+    expect(rechazar.compareDocumentPosition(aceptar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     red.llamadas.length = 0;
     await pulsar('Aceptar viaje');
     await avanzar(50);
     expect(red.llamadas).toContain('POST /api/app/asignaciones/42/aceptar/');
+  });
+
+  it('cuando vence el tiempo de la asignación muestra pantalla de tiempo agotado y vuelve al inicio', async () => {
+    await abrirApp();
+    enviarAlCanal({
+      tipo: 'asignado',
+      asignacion: {
+        asignacion: 43,
+        viaje: 100,
+        pasajero: 'Marta Silva',
+        origen: { direccion: 'Aeropuerto SCL', lat: -33.39, lon: -70.79 },
+        destino: { direccion: 'Ñuñoa 123', lat: -33.45, lon: -70.6 },
+        recogida_en: '2026-11-03T16:00:00Z',
+        tarifa: 21000,
+        vuelo: null,
+        vence_en: new Date(Date.now() - 1_000).toISOString(),
+      },
+    });
+    await avanzar(50);
+    expect(screen.getByRole('heading', { name: 'Se acabó el tiempo para responder' })).toBeTruthy();
+    await pulsar('Volver al inicio');
+    expect(screen.getByRole('heading', { name: 'Hola, Carla Conductora' })).toBeTruthy();
   });
 
   it('pull-to-refresh en Inicio recarga perfil, viaje activo y chats', async () => {
@@ -410,9 +436,10 @@ describe('la pantalla se corrige sola cuando una respuesta no llega (HU-16)', ()
     expect(red.llamadas).toContain('GET /api/chat/conversaciones/');
   });
 
-  it('cambia la contraseña desde el menú pidiendo la actual (HU-74)', async () => {
+  it('cambia la contraseña desde Cuenta pidiendo la actual (HU-74)', async () => {
     await abrirApp();
-    await pulsar('Contraseña');
+    await pulsar('Cuenta');
+    await pulsar('Cambiar contraseña');
     expect(screen.getByRole('heading', { name: 'Cambiar contraseña' })).toBeTruthy();
     const escribir = (etiqueta: string, valor: string) =>
       fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } });
@@ -432,13 +459,26 @@ describe('la pantalla se corrige sola cuando una respuesta no llega (HU-16)', ()
     await pulsar('Cambiar contraseña');
     await avanzar(50);
     expect(screen.getByRole('status').textContent).toContain('tu contraseña cambió');
-    await pulsar('Volver al inicio');
+    await pulsar('Listo');
+    expect(screen.getByRole('heading', { name: 'Cuenta' })).toBeTruthy();
+    await pulsar('Inicio');
     expect(screen.getByRole('heading', { name: 'Hola, Carla Conductora' })).toBeTruthy();
   });
 
-  it('Atrás de Android vuelve desde Cambiar contraseña', async () => {
+  it('Atrás de Android vuelve desde Cambiar contraseña y desde Guía de batería', async () => {
     await abrirApp();
-    await pulsar('Contraseña');
+    await pulsar('Cuenta');
+    await pulsar('Para que el GPS no se corte');
+    expect(screen.getByRole('heading', { name: 'Para que el GPS no se corte' })).toBeTruthy();
+    act(() => red.atras?.());
+    await avanzar(50);
+    expect(screen.getByRole('heading', { name: 'Cuenta' })).toBeTruthy();
+
+    await pulsar('Cambiar contraseña');
+    act(() => red.atras?.());
+    await avanzar(50);
+    expect(screen.getByRole('heading', { name: 'Cuenta' })).toBeTruthy();
+
     act(() => red.atras?.());
     await avanzar(50);
     expect(screen.getByRole('heading', { name: 'Hola, Carla Conductora' })).toBeTruthy();
@@ -513,13 +553,14 @@ describe('la pantalla se corrige sola cuando una respuesta no llega (HU-16)', ()
 
   it('Cerrar sesión pide confirmación en diálogo antes de salir', async () => {
     await abrirApp();
+    await pulsar('Cuenta');
     await pulsar('Cerrar sesión');
     const dialogo = screen.getByRole('dialog');
     expect(within(dialogo).getByRole('heading', { name: '¿Cerrar sesión?' })).toBeTruthy();
 
     await pulsar('Cancelar');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Hola, Carla Conductora' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Cuenta' })).toBeTruthy();
 
     await pulsar('Cerrar sesión');
     const dialogoFinal = screen.getByRole('dialog');
@@ -532,7 +573,8 @@ describe('la pantalla se corrige sola cuando una respuesta no llega (HU-16)', ()
 
   it('Cambiar contraseña valida contraseña actual vacía y alterna visibilidad', async () => {
     await abrirApp();
-    await pulsar('Contraseña');
+    await pulsar('Cuenta');
+    await pulsar('Cambiar contraseña');
     await pulsar('Cambiar contraseña');
     expect(screen.getByText('Ingresa tu contraseña actual.')).toBeTruthy();
 
@@ -542,6 +584,9 @@ describe('la pantalla se corrige sola cuando una respuesta no llega (HU-16)', ()
     expect(campoActual.type).toBe('text');
     fireEvent.click(screen.getByRole('button', { name: 'Ocultar contraseña actual' }));
     expect(campoActual.type).toBe('password');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar confirmación de contraseña' }));
+    expect((screen.getByLabelText('Repite la nueva contraseña') as HTMLInputElement).type).toBe('text');
   });
 
   it('Consentimiento permite cerrar sesión sin aceptar', async () => {

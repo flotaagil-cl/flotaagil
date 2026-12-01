@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Icono } from '../componentes/Icono';
 import { leerMonto, metodosDePago, pasoSiguiente, type Accion, type MetodoPago } from '../conductor/ejecucion';
+import { vibrar } from '../haptica';
+import { pesos } from '../hora';
 import type { ViajeActivo } from '../navegacion';
 
 export interface Pago {
@@ -25,6 +27,7 @@ export function AvanceViaje({ viaje, avanzar }: Props) {
   const paso = pasoSiguiente(viaje.estado);
 
   async function enviar(accion: Accion | 'finalizar', pago?: Pago) {
+    vibrar(accion === 'finalizar' ? 22 : 16);
     setEnviando(true);
     setFalla(null);
     const error = await avanzar(accion, pago);
@@ -68,6 +71,13 @@ export function AvanceViaje({ viaje, avanzar }: Props) {
 
   return (
     <form className="avance" onSubmit={finalizar} noValidate>
+      {viaje.tarifa !== null && (
+        <div className="finalizar-referencia">
+          <span className="secundario">Tarifa informada</span>
+          <strong>{pesos(viaje.tarifa)}</strong>
+        </div>
+      )}
+
       <div className="login-campo">
         <span id="metodo-pago-titulo" className="etiqueta-campo">
           Método de pago
@@ -118,7 +128,8 @@ export function AvanceViaje({ viaje, avanzar }: Props) {
 
       {aviso}
       <button className="principal" type="submit" disabled={enviando}>
-        {enviando ? 'Finalizando…' : 'Finalizar viaje'}
+        <Icono nombre="check" tamano={18} />
+        <span>{enviando ? 'Finalizando…' : 'Finalizar viaje'}</span>
       </button>
     </form>
   );

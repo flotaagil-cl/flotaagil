@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAtras } from '../atras';
 import { DeslizarParaActualizar } from '../componentes/DeslizarParaActualizar';
 import { Icono } from '../componentes/Icono';
@@ -27,6 +27,7 @@ export interface ResumenDelTurno {
 interface Props {
   cargar: () => Promise<ResumenDelTurno>;
   volver: () => void;
+  barraInferior?: ReactNode;
 }
 
 function periodo({ en_turno, inicio, fin }: ResumenDelTurno): string {
@@ -35,8 +36,8 @@ function periodo({ en_turno, inicio, fin }: ResumenDelTurno): string {
   return `Último turno: ${fechaYHora(inicio)} a ${fin ? fechaYHora(fin) : 'sin registro de término'}.`;
 }
 
-/** HU-18: viajes finalizados del turno actual o, fuera de turno, del último, con totales para rendir caja. */
-export function MiTurno({ cargar, volver }: Props) {
+/** HU-18 (maqueta 10): viajes finalizados del turno actual o del último, con total destacado para rendir caja. */
+export function MiTurno({ cargar, volver, barraInferior }: Props) {
   const [resumen, setResumen] = useState<ResumenDelTurno | null>(null);
   const [falla, setFalla] = useState(false);
   const ultima = useRef(0);
@@ -80,7 +81,7 @@ export function MiTurno({ cargar, volver }: Props) {
           )}
         </header>
 
-        <div className="app-cuerpo">
+        <div className={barraInferior ? 'app-cuerpo app-cuerpo-con-barra' : 'app-cuerpo'}>
           {falla && (
             <p className="error alerta-bloque" role="alert">
               <Icono nombre="alerta" tamano={18} />
@@ -97,9 +98,12 @@ export function MiTurno({ cargar, volver }: Props) {
               <div className={resumen.en_turno ? 'tarjeta turno-resumen' : 'tarjeta'}>
                 <p className="turno-periodo">{periodo(resumen)}</p>
                 {resumen.viajes.length > 0 && (
-                  <p className="turno-cantidad">
-                    {resumen.viajes.length === 1 ? '1 viaje completado' : `${resumen.viajes.length} viajes completados`}
-                  </p>
+                  <>
+                    <p className="turno-total-hero">{pesos(resumen.total)}</p>
+                    <p className="turno-cantidad">
+                      {resumen.viajes.length === 1 ? '1 viaje completado' : `${resumen.viajes.length} viajes completados`}
+                    </p>
+                  </>
                 )}
               </div>
 
@@ -138,27 +142,27 @@ export function MiTurno({ cargar, volver }: Props) {
               {resumen.viajes.map((viaje) => (
                 <div key={viaje.id} className="tarjeta viaje-turno">
                   <h2>{fechaYHora(viaje.finalizado_en)}</h2>
+                  <strong className="viaje-turno-monto">{pesos(viaje.monto)}</strong>
                   {viaje.cerrado_por_central && (
                     <p className="aviso alerta-bloque alerta-compacta">
                       <Icono nombre="alerta" tamano={16} />
                       <span>Cerrado por la central</span>
                     </p>
                   )}
-                  <dl className="lista-datos">
-                    <dt>Origen</dt>
-                    <dd>{viaje.origen}</dd>
-                    <dt>Destino</dt>
-                    <dd>{viaje.destino}</dd>
-                    <dt>Monto</dt>
-                    <dd>{pesos(viaje.monto)}</dd>
-                    <dt>Pago</dt>
-                    <dd>{nombreDelMetodo(viaje.metodo)}</dd>
-                  </dl>
+                  <p className="viaje-turno-ruta">
+                    <span>{viaje.origen}</span>
+                    <span className="viaje-turno-flecha" aria-hidden="true">
+                      →
+                    </span>
+                    <span>{viaje.destino}</span>
+                  </p>
+                  <span className="viaje-turno-pago">{nombreDelMetodo(viaje.metodo)}</span>
                 </div>
               ))}
             </>
           )}
         </div>
+        {barraInferior}
       </main>
     </DeslizarParaActualizar>
   );

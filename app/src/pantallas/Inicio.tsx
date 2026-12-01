@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { MensajeChat } from '../chat/canal';
 import { DeslizarParaActualizar } from '../componentes/DeslizarParaActualizar';
 import { Icono } from '../componentes/Icono';
@@ -7,6 +7,7 @@ import type { Asignacion } from '../conductor/canal';
 import type { Accion } from '../conductor/ejecucion';
 import type { EstadoEnvio } from '../gps/envio';
 import type { EstadoRastreo } from '../gps/turno';
+import { vibrar } from '../haptica';
 import { horaDeChile } from '../hora';
 import type { ViajeActivo } from '../navegacion';
 import { vehiculoParaTurno, type Perfil } from '../perfil';
@@ -33,19 +34,14 @@ interface Props {
   /** Cambia el turno; resuelve con el mensaje de error del backend, o null si se cambió. */
   cambiarTurno: (estado: 'DISPONIBLE' | 'NO_DISPONIBLE', vehiculo?: number) => Promise<string | null>;
   actualizar: () => Promise<unknown>;
-  verMiTurno: () => void;
-  /** HU-74: cambiar la contraseña. */
-  verPassword: () => void;
-  /** CC-19: abre el chat; `noLeidos` se muestra en el botón. */
   verChat: () => void;
-  noLeidos: number;
-  /** HU-63: último mensaje ajeno recibido fuera del chat. */
+  verBateria: () => void;
   avisoChat?: MensajeChat | null;
   abrirAjustes: () => void;
-  cerrarSesion: () => void;
+  barraInferior: ReactNode;
 }
 
-/** Inicio del conductor: tarjeta prioritaria de viaje (HU-14/15/16/17), turno (HU-13) y estado del GPS. */
+/** Inicio del conductor: viaje asignado a pantalla completa (HU-14/15), viaje en curso (HU-16/17), turno (HU-13) y GPS. */
 export function Inicio({
   usuario,
   perfil,
@@ -58,36 +54,43 @@ export function Inicio({
   rastreo,
   cambiarTurno,
   actualizar,
-  verMiTurno,
-  verPassword,
   verChat,
-  noLeidos,
+  verBateria,
   avisoChat,
   abrirAjustes,
-  cerrarSesion,
+  barraInferior,
 }: Props) {
   const enTurno = perfil.estado !== 'NO_DISPONIBLE';
-  const hayViaje = Boolean(viaje || asignacion);
   const [elegido, setElegido] = useState<number | null>(null);
   const [falla, setFalla] = useState<string | null>(null);
   const [cambiando, setCambiando] = useState(false);
-  const [confirmarSalida, setConfirmarSalida] = useState(false);
   const turno = vehiculoParaTurno(perfil, elegido);
-
-  useEffect(() => {
-    if (!confirmarSalida) return;
-    const alTecla = (evento: KeyboardEvent) => {
-      if (evento.key === 'Escape') setConfirmarSalida(false);
-    };
-    window.addEventListener('keydown', alTecla);
-    return () => window.removeEventListener('keydown', alTecla);
-  }, [confirmarSalida]);
+  const marcaEmpresa = usuario.empresa.apariencia?.nombre_marca || usuario.empresa.razon_social;
+  const subtituloBarra = perfil.vehiculo_activo ? `${marcaEmpresa} · ${perfil.vehiculo_activo.patente}` : marcaEmpresa;
 
   async function cambiar(estado: 'DISPONIBLE' | 'NO_DISPONIBLE') {
+    vibrar(18);
     setCambiando(true);
     setFalla(null);
     setFalla(await cambiarTurno(estado, estado === 'DISPONIBLE' ? turno.vehiculo : undefined));
     setCambiando(false);
+  }
+
+  if (asignacion) {
+    return (
+      <main className="app-pantalla">
+        <ViajeAsignado
+          asignacion={asignacion}
+          acciones={
+            <Responder
+              asignacion={asignacion}
+              responder={(aceptar) => responder(asignacion.asignacion, aceptar)}
+              ocultar={() => ocultarAsignacion(asignacion.asignacion)}
+            />
+          }
+        />
+      </main>
+    );
   }
 
   return (
@@ -98,7 +101,7 @@ export function Inicio({
             <Marca clase="barra-logo" tamano={20} />
             <div className="barra-titulos">
               <h1>Hola, {usuario.nombre}</h1>
-              <p className="barra-subtitulo">{usuario.empresa.apariencia?.nombre_marca || usuario.empresa.razon_social}</p>
+              <p className="barra-subtitulo">{subtituloBarra}</p>
             </div>
           </div>
           <span className="barra-estado" data-estado={perfil.estado}>
@@ -108,19 +111,6 @@ export function Inicio({
         </header>
 
         <div className="app-cuerpo app-cuerpo-con-barra">
-          {asignacion && (
-            <ViajeAsignado
-              asignacion={asignacion}
-              acciones={
-                <Responder
-                  asignacion={asignacion}
-                  responder={(aceptar) => responder(asignacion.asignacion, aceptar)}
-                  ocultar={() => ocultarAsignacion(asignacion.asignacion)}
-                />
-              }
-            />
-          )}
-
           {viaje && (
             <ViajeEnCurso viaje={viaje}>
               <AvanceViaje key={`${viaje.id}-${viaje.estado}`} viaje={viaje} avanzar={avanzar} />
@@ -140,13 +130,17 @@ export function Inicio({
           )}
 
           {perfil.fila && (
-            <div className="tarjeta tarjeta-destacada" role="status">
+            <div className="tarjeta tarjeta-destacada tarjeta-fila-hero" role="status">
               <div className="tarjeta-cabecera">
                 <span className="tarjeta-icono">
                   <Icono nombre="ubicacion" tamano={18} />
                 </span>
                 <h2>Fila del aeropuerto</h2>
               </div>
+              <p className="fila-numero">
+                <strong>{`${perfil.fila.posicion}°`}</strong>
+                <span>en la fila</span>
+              </p>
               <p className="tarjeta-dato-principal">
                 {perfil.fila.posicion === 1 ? 'Eres el primero' : `Vas en el lugar ${perfil.fila.posicion}`} de {perfil.fila.total} · {perfil.fila.zona}
               </p>
@@ -154,7 +148,7 @@ export function Inicio({
             </div>
           )}
 
-          {hayViaje ? (
+          {viaje ? (
             <div className="resumen-compacto">
               <div className="tarjeta compacta">
                 <div className="fila-compacta">
@@ -311,99 +305,24 @@ export function Inicio({
                 ) : (
                   <p className="secundario">Iniciando el GPS…</p>
                 )}
-                {enTurno && (
-                  <details className="gps-guia">
-                    <summary>
-                      <Icono nombre="bateria" tamano={18} />
-                      <span>Para que el GPS no se corte con la pantalla apagada</span>
-                      <Icono nombre="derecha" tamano={16} className="gps-guia-flecha" />
-                    </summary>
-                    <ol className="gps-pasos">
-                      <li>Ajustes de la app → Ahorro de batería → «Sin restricciones».</li>
-                      <li>Activa el inicio automático de la app.</li>
-                      <li>En apps recientes, deja la app con candado.</li>
-                      <li>Permiso de ubicación con «ubicación precisa».</li>
-                    </ol>
-                    <button type="button" className="boton-secundario-ancho" onClick={abrirAjustes}>
-                      <Icono nombre="configuracion" tamano={18} />
-                      <span>Abrir ajustes de la app</span>
-                    </button>
-                  </details>
-                )}
+              </div>
+
+              <div className="aviso alerta-bloque bateria-banner">
+                <Icono nombre="bateria" tamano={20} />
+                <div className="alerta-cuerpo">
+                  <strong>Para que el GPS no se corte</strong>
+                  <p className="alerta-texto">Quita el ahorro de batería para esta app y permite su inicio automático.</p>
+                  <button type="button" className="alerta-accion" onClick={verBateria}>
+                    <span>Ver cómo</span>
+                    <Icono nombre="derecha" tamano={16} />
+                  </button>
+                </div>
               </div>
             </>
           )}
         </div>
 
-        <nav className="barra-inferior" aria-label="Navegación principal">
-          <div className="barra-inferior-grid">
-            <button type="button" className="nav-item" aria-label={noLeidos > 0 ? `Chat (${noLeidos} sin leer)` : 'Chat'} onClick={verChat}>
-              <span className="nav-icono">
-                <Icono nombre="mensaje" tamano={22} />
-                {noLeidos > 0 && (
-                  <span className="nav-badge" aria-hidden="true">
-                    {noLeidos}
-                  </span>
-                )}
-              </span>
-              <span className="nav-texto" aria-hidden="true">
-                Chat
-              </span>
-            </button>
-            <button type="button" className="nav-item" onClick={verMiTurno}>
-              <span className="nav-icono">
-                <Icono nombre="caja" tamano={22} />
-              </span>
-              <span className="nav-texto">Mi turno</span>
-            </button>
-            <button type="button" className="nav-item" onClick={verPassword}>
-              <span className="nav-icono">
-                <Icono nombre="llave" tamano={22} />
-              </span>
-              <span className="nav-texto">Contraseña</span>
-            </button>
-            <button type="button" className="nav-item" onClick={() => setConfirmarSalida(true)}>
-              <span className="nav-icono">
-                <Icono nombre="salir" tamano={22} />
-              </span>
-              <span className="nav-texto">Cerrar sesión</span>
-            </button>
-          </div>
-        </nav>
-
-        {confirmarSalida && (
-          <div className="modal-fondo" role="presentation" onClick={() => setConfirmarSalida(false)}>
-            <div
-              className="modal-tarjeta"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="titulo-cerrar-sesion"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <h2 id="titulo-cerrar-sesion">¿Cerrar sesión?</h2>
-              <p className="secundario">
-                {enTurno
-                  ? 'Al salir pasarás a No disponible y se detendrá el registro de ubicación.'
-                  : 'Tendrás que ingresar de nuevo para recibir viajes.'}
-              </p>
-              <div className="modal-acciones">
-                <button type="button" onClick={() => setConfirmarSalida(false)}>
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  className="modal-peligro"
-                  onClick={() => {
-                    setConfirmarSalida(false);
-                    cerrarSesion();
-                  }}
-                >
-                  Cerrar sesión
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        {barraInferior}
       </main>
     </DeslizarParaActualizar>
   );

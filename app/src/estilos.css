@@ -889,31 +889,40 @@ button.principal.rechazar {
 
 /* ---------- Alertas y advertencias UX/UI ---------- */
 .alerta-bloque {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 0.65rem;
   margin: 0.65rem 0 0;
-  padding: 0.85rem 0.95rem;
+  padding: 0.85rem 0.95rem 0.85rem 1.05rem;
   border-radius: var(--radio-boton);
-  border-left: 4px solid currentColor;
+  overflow: hidden;
   font-size: 0.9rem;
   line-height: 1.45;
+}
+
+.alerta-bloque::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: currentColor;
 }
 
 .app-cuerpo > .alerta-bloque {
   margin-top: 0;
 }
 
-.alerta-bloque.ok {
-  border-left-color: var(--exito);
+.alerta-bloque.ok::before {
+  background: var(--exito);
 }
 
-.alerta-bloque.aviso {
-  border-left-color: var(--insignia-revision-texto);
+.alerta-bloque.aviso::before {
+  background: var(--insignia-revision-texto);
 }
 
-.alerta-bloque.error {
-  border-left-color: var(--peligro);
+.alerta-bloque.error::before {
+  background: var(--peligro);
 }
 
 .alerta-bloque > svg {
@@ -1056,6 +1065,16 @@ button.principal.rechazar {
 .nav-item:active {
   background: var(--color-tiffany-50);
   color: var(--color-primario-900);
+}
+
+.nav-item.activo {
+  color: var(--color-primario-900);
+}
+
+.nav-item.activo .nav-icono {
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  background: var(--color-tiffany-50);
 }
 
 .nav-item.nav-peligro {
@@ -1321,6 +1340,26 @@ button.principal.pie-boton-principal {
 }
 
 /* Hilo de chat */
+.chat-hilo {
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.chat-hilo-cuerpo {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.chat-lista-pie {
+  position: static;
+  box-shadow: none;
+  padding-bottom: 0.75rem;
+}
+
 .chat-hilo .app-barra .chat-avatar {
   width: 38px;
   height: 38px;
@@ -1545,6 +1584,15 @@ button.principal.chat-enviar {
   color: var(--color-primario-900);
 }
 
+.turno-total-hero {
+  margin: 0.35rem 0 0;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+  line-height: 1.1;
+  color: var(--texto);
+}
+
 .turno-cantidad {
   margin: 0.25rem 0 0;
   font-size: 0.9rem;
@@ -1604,19 +1652,129 @@ button.principal.chat-enviar {
   font-size: 1rem;
 }
 
-/* ---------- Viaje asignado (anillo 60 s y datos) ---------- */
-.asignado-cabecera {
+.viaje-turno {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0.45rem 0.75rem;
+}
+
+.viaje-turno h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--texto-suave);
+}
+
+.viaje-turno-monto {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--texto);
+  text-align: right;
+}
+
+.viaje-turno .alerta-compacta,
+.viaje-turno-ruta,
+.viaje-turno-pago {
+  grid-column: 1 / -1;
+}
+
+.viaje-turno-ruta {
+  margin: 0;
+  font-weight: 700;
+  color: var(--texto);
   display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  margin-bottom: 0.9rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.viaje-turno-flecha {
+  color: var(--color-primario-700);
+}
+
+.viaje-turno-pago {
+  justify-self: start;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--suave);
+  color: var(--color-primario-900);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+/* ---------- Fila del aeropuerto destacada (maqueta 05) ---------- */
+.tarjeta-fila-hero {
+  border: 0;
+  background: var(--grad-hero);
+  color: var(--sobre-oscuro);
+}
+
+.tarjeta-fila-hero .tarjeta-icono {
+  background: var(--velo);
+  color: var(--sobre-oscuro);
+}
+
+.tarjeta-fila-hero .tarjeta-dato-principal {
+  color: var(--sobre-oscuro);
+}
+
+.tarjeta-fila-hero .secundario {
+  color: color-mix(in srgb, var(--sobre-oscuro) 86%, transparent);
+}
+
+.fila-numero {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.35rem;
+}
+
+.fila-numero strong {
+  font-size: 2.5rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -1px;
+}
+
+.fila-numero span {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+/* ---------- Viaje asignado a pantalla completa (maquetas 06 y 11) ---------- */
+.asignado-pantalla {
+  position: relative;
+  overflow: hidden;
+  flex: 1;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(max(1rem, env(safe-area-inset-top)) + 0.5rem) 1.1rem max(1.25rem, env(safe-area-inset-bottom));
+  background: var(--grad-hero);
+  color: var(--sobre-oscuro);
+}
+
+.asignado-superior {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  text-align: center;
+}
+
+.asignado-titulo {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -0.3px;
 }
 
 .asignado-anillo {
   position: relative;
-  flex: none;
-  width: 68px;
-  height: 68px;
+  width: 112px;
+  height: 112px;
   display: grid;
   place-items: center;
 }
@@ -1629,46 +1787,131 @@ button.principal.chat-enviar {
 
 .asignado-anillo-base {
   fill: none;
-  stroke: color-mix(in srgb, var(--color-primario-900) 18%, transparent);
-  stroke-width: 6;
+  stroke: color-mix(in srgb, var(--sobre-oscuro) 28%, transparent);
+  stroke-width: 8;
 }
 
 .asignado-anillo-progreso {
   fill: none;
-  stroke: var(--color-primario-900);
-  stroke-width: 6;
+  stroke: var(--sobre-oscuro);
+  stroke-width: 8;
   stroke-linecap: round;
   transition: stroke-dashoffset 250ms linear;
 }
 
-.asignado-segundos {
+.asignado-anillo-centro {
   position: absolute;
-  font-size: 1.25rem;
+  display: grid;
+  justify-items: center;
+  line-height: 1;
+}
+
+.asignado-segundos {
+  font-size: 2.15rem;
   font-weight: 800;
-  color: var(--color-primario-900);
+  color: var(--sobre-oscuro);
 }
 
-.asignado-titulos {
-  min-width: 0;
-  flex: 1;
+.asignado-segundos-etiqueta {
+  margin-top: 0.15rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--sobre-oscuro) 88%, transparent);
 }
 
-.asignado-titulos h2 {
-  margin: 0;
-  font-size: 1.1rem;
-}
-
-.asignado-titulos .cuenta {
-  margin: 0.15rem 0 0;
-  font-size: 1.15rem;
+.asignado-centro {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 30rem;
+  margin: 1rem auto;
 }
 
 .asignado-datos-caja {
-  padding: 0.85rem 0.95rem;
-  border-radius: var(--radio-boton);
+  padding: 1.1rem 1.15rem;
+  border-radius: var(--radio-hero);
   background: var(--superficie);
-  border: 1px solid var(--borde);
-  margin-bottom: 0.9rem;
+  color: var(--texto);
+  box-shadow: 0 14px 32px color-mix(in srgb, var(--color-primario-900) 35%, transparent);
+}
+
+.asignado-datos-cabecera {
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--borde);
+  font-size: 1.05rem;
+  color: var(--texto);
+}
+
+.asignado-pie {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.asignado-pie .responder {
+  gap: 0.75rem;
+}
+
+.asignado-pie button.principal {
+  margin-top: 0;
+}
+
+button.principal.asignado-rechazar {
+  background: var(--velo);
+  border: 1.5px solid color-mix(in srgb, var(--sobre-oscuro) 65%, transparent);
+  color: var(--sobre-oscuro);
+}
+
+button.principal.asignado-aceptar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background: var(--superficie);
+  color: var(--color-primario-900);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--color-primario-900) 28%, transparent);
+}
+
+.asignado-alerta {
+  margin-top: 0;
+}
+
+.asignado-pantalla-vencida {
+  background: var(--superficie);
+  color: var(--texto);
+}
+
+.asignado-vencida-contenido {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  gap: 0.65rem;
+  max-width: 24rem;
+  margin: 0 auto;
+}
+
+.asignado-vencida-contenido h2 {
+  margin: 0.25rem 0 0;
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+.asignado-vencida-contenido p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.asignado-pie-vencida {
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto;
 }
 
 .asignado-vencida {
@@ -1676,12 +1919,109 @@ button.principal.chat-enviar {
   gap: 0.75rem;
 }
 
-.asignado-vencida .alerta-bloque,
 .asignado-vencida button.principal {
   margin-top: 0;
 }
 
-/* ---------- Viaje en curso (barra de 4 etapas + pago segmentado) ---------- */
+/* ---------- Viaje en curso (cabecera de trayecto + hoja inferior, maquetas 07–09) ---------- */
+.tarjeta.viaje.prioritaria {
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radio-hero);
+}
+
+.viaje-cabecera-ruta {
+  position: relative;
+  height: 112px;
+  background-color: var(--mapa);
+  background-image:
+    linear-gradient(to right, var(--calle) 2px, transparent 2px),
+    linear-gradient(to bottom, var(--calle) 2px, transparent 2px);
+  background-size: 46px 46px;
+  overflow: hidden;
+}
+
+.viaje-mapa-trazo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.viaje-linea-ruta {
+  fill: none;
+  stroke: var(--color-primario-700);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.viaje-pin-origen,
+.viaje-pin-destino {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--color-primario-700);
+  color: var(--sobre-oscuro);
+  border: 2.5px solid var(--superficie);
+  box-shadow: 0 4px 10px var(--sombra);
+}
+
+.viaje-pin-origen {
+  left: 16px;
+  bottom: 18px;
+}
+
+.viaje-pin-destino {
+  right: 22px;
+  top: 16px;
+  background: var(--color-primario-900);
+}
+
+.viaje-pildora-estado {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 0.32rem 0.75rem;
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--texto);
+  font-size: 0.8rem;
+  font-weight: 700;
+  box-shadow: 0 4px 12px var(--sombra);
+}
+
+.viaje-hoja {
+  position: relative;
+  margin-top: -14px;
+  padding: 0.75rem 1rem 1rem;
+  border-radius: var(--radio-hero) var(--radio-hero) 0 0;
+  background: var(--superficie);
+  box-shadow: 0 -4px 14px var(--sombra);
+}
+
+.viaje-tirador {
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: 0 auto 0.75rem;
+  border-radius: 999px;
+  background: var(--borde);
+}
+
+.finalizar-referencia {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radio-boton);
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+}
+
 .viaje-pasos {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1918,4 +2258,160 @@ button.principal.chat-enviar {
 
 .login-logo.marca-iniciales {
   font-size: 1.6rem;
+}
+
+/* ---------- Crea tu contraseña, reglas en vivo, Cuenta y Guía de batería ---------- */
+.cambio-hero {
+  align-items: flex-start;
+  text-align: left;
+  padding: calc(max(1.5rem, env(safe-area-inset-top)) + 1.25rem) 1.25rem 2.75rem;
+}
+
+.cambio-formulario .campo:first-of-type {
+  margin-top: 0;
+}
+
+.reglas-clave {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.regla-clave {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.88rem;
+  color: var(--texto-suave);
+}
+
+.regla-clave-punto {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--suave);
+  color: var(--texto-suave);
+}
+
+.regla-clave.ok {
+  color: var(--texto);
+  font-weight: 600;
+}
+
+.regla-clave.ok .regla-clave-punto {
+  background: var(--insignia-ok-fondo);
+  color: var(--insignia-ok-texto);
+}
+
+.cambio-salir {
+  width: 100%;
+  margin-top: 0.9rem;
+}
+
+.cuenta-opciones {
+  padding: 0.25rem 0;
+  overflow: hidden;
+}
+
+.cuenta-opcion {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  min-height: 62px;
+  padding: 0.75rem 1rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cuenta-opcion + .cuenta-opcion {
+  border-top: 1px solid var(--borde);
+}
+
+.cuenta-opcion:active {
+  background: var(--color-tiffany-50);
+}
+
+.cuenta-opcion-texto {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.12rem;
+}
+
+.cuenta-opcion-texto strong {
+  font-size: 0.95rem;
+  color: var(--texto);
+}
+
+.cuenta-opcion-peligro strong {
+  color: var(--insignia-peligro-texto);
+}
+
+.cuenta-icono-peligro {
+  background: var(--insignia-peligro-fondo);
+  color: var(--insignia-peligro-texto);
+}
+
+.bateria-banner {
+  margin-top: 0;
+}
+
+.bateria-banner strong {
+  display: block;
+}
+
+.bateria-hero {
+  align-items: flex-start;
+  text-align: left;
+  padding: calc(max(1rem, env(safe-area-inset-top)) + 0.5rem) 1.25rem 1.75rem;
+}
+
+.bateria-atras {
+  margin-bottom: 0.75rem;
+}
+
+.bateria-pasos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.bateria-paso {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-tarjeta);
+  background: var(--superficie);
+  box-shadow: 0 1px 2px var(--sombra);
+}
+
+.bateria-numero {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--color-primario-700);
+  color: var(--sobre-oscuro);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.bateria-texto {
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--texto);
 }

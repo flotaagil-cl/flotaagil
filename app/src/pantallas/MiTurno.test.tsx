@@ -55,7 +55,8 @@ describe('Mi turno (HU-18)', () => {
     const totales = (await screen.findByRole('heading', { name: 'Totales por método de pago' })).parentElement!;
     expect(within(totales).getByText('Efectivo (1)')).toBeTruthy();
     expect(within(totales).getByText('Tarjeta (1)')).toBeTruthy();
-    expect(within(totales).getByText('$22.000')).toBeTruthy();
+    expect(within(totales).getAllByText('$22.000').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('$22.000').length).toBeGreaterThanOrEqual(2);
   });
 
   it('fuera de turno rotula el último turno', async () => {
