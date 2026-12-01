@@ -18,6 +18,8 @@ export function vehiculoDePrueba(cambios: Partial<Vehiculo> = {}): Vehiculo {
     marca_modelo: 'Toyota Yaris',
     anio: 2024,
     capacidad: 4,
+    categoria: null,
+    categoria_nombre: null,
     activo: true,
     conductores: [],
     ...cambios,

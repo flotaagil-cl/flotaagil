@@ -20,6 +20,28 @@ def validar_anio_vehiculo(anio: int) -> None:
         raise ValidationError(f"El vehículo debe ser del año {minimo} o posterior.", code="antiguedad")
 
 
+class CategoriaVehiculo(models.Model):
+    """CATEGORIA_VEHICULO (CC-28, DC-90): categorías editables por empresa (sedán, van, ejecutivo…). El precio
+    fijo de una categoría gana sobre el de «Todos»."""
+
+    empresa = models.ForeignKey(
+        "cuentas.Empresa", on_delete=models.CASCADE, related_name="categorias_vehiculo"
+    )
+    nombre = models.CharField(max_length=40, validators=[validar_no_vacio])
+    activa = models.BooleanField(default=True, db_default=True)
+
+    class Meta:
+        db_table = "categoria_vehiculo"
+        ordering = ["nombre"]
+        constraints = [
+            models.UniqueConstraint(fields=["empresa", "nombre"], name="categoria_vehiculo_nombre_unico"),
+            models.CheckConstraint(condition=~Q(nombre=""), name="categoria_vehiculo_nombre_no_vacio"),
+        ]
+
+    def __str__(self):
+        return self.nombre
+
+
 class Vehiculo(models.Model):
     empresa = models.ForeignKey("cuentas.Empresa", on_delete=models.PROTECT, related_name="vehiculos")
     patente = models.CharField(max_length=8, unique=True, validators=[validar_patente])
@@ -31,6 +53,9 @@ class Vehiculo(models.Model):
         default=4, db_default=4, validators=[MinValueValidator(1), MaxValueValidator(7)]
     )
     activo = models.BooleanField(default=True, db_default=True)
+    categoria = models.ForeignKey(
+        CategoriaVehiculo, on_delete=models.PROTECT, null=True, blank=True, related_name="vehiculos"
+    )
 
     class Meta:
         db_table = "vehiculo"

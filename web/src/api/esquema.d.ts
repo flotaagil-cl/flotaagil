@@ -488,6 +488,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/categorias-vehiculo/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description CC-28 (DC-90): categorías de vehículo de la empresa (sedán, van…). Las usan Vehículos y Tarifas. */
+        get: operations["categorias_vehiculo_list"];
+        put?: never;
+        /** @description CC-28 (DC-90): categorías de vehículo de la empresa (sedán, van…). Las usan Vehículos y Tarifas. */
+        post: operations["categorias_vehiculo_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/categorias-vehiculo/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description CC-28 (DC-90): categorías de vehículo de la empresa (sedán, van…). Las usan Vehículos y Tarifas. */
+        delete: operations["categorias_vehiculo_destroy"];
+        options?: never;
+        head?: never;
+        /** @description CC-28 (DC-90): categorías de vehículo de la empresa (sedán, van…). Las usan Vehículos y Tarifas. */
+        patch: operations["categorias_vehiculo_partial_update"];
+        trace?: never;
+    };
     "/api/chat/conversaciones/": {
         parameters: {
             query?: never;
@@ -1833,6 +1869,533 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tarifas/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Versión vigente, programada y borrador */
+        get: operations["tarifas_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/borrador/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Crear el borrador (copia la vigente) o devolver el existente */
+        post: operations["tarifas_borrador_create"];
+        /** Descartar el borrador (auditado) */
+        delete: operations["tarifas_borrador_destroy"];
+        options?: never;
+        head?: never;
+        /** Editar datos del borrador (auditado) */
+        patch: operations["tarifas_borrador_partial_update"];
+        trace?: never;
+    };
+    "/api/tarifas/comunas/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catálogo de comunas */
+        get: operations["tarifas_comunas_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/feriados/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description DC-92: feriados propios de la empresa (los nacionales, de la librería `holidays`). No se versionan. */
+        get: operations["tarifas_feriados_list"];
+        put?: never;
+        /** @description DC-92: feriados propios de la empresa (los nacionales, de la librería `holidays`). No se versionan. */
+        post: operations["tarifas_feriados_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/feriados/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description DC-92: feriados propios de la empresa (los nacionales, de la librería `holidays`). No se versionan. */
+        delete: operations["tarifas_feriados_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/franjas-peaje/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        get: operations["tarifas_franjas_peaje_list"];
+        put?: never;
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        post: operations["tarifas_franjas_peaje_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/franjas-peaje/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        get: operations["tarifas_franjas_peaje_retrieve"];
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        put: operations["tarifas_franjas_peaje_update"];
+        post?: never;
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        delete: operations["tarifas_franjas_peaje_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        patch: operations["tarifas_franjas_peaje_partial_update"];
+        trace?: never;
+    };
+    "/api/tarifas/politica-cobro/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Política de cobro del conductor
+         * @description Una por versión: se lee de la versión que corresponda y se edita en el borrador.
+         */
+        get: operations["tarifas_politica_cobro_retrieve"];
+        /**
+         * Política de cobro del conductor: editar en el borrador (auditado)
+         * @description Una por versión: se lee de la versión que corresponda y se edita en el borrador.
+         */
+        put: operations["tarifas_politica_cobro_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Política de cobro del conductor: editar en el borrador (auditado)
+         * @description Una por versión: se lee de la versión que corresponda y se edita en el borrador.
+         */
+        patch: operations["tarifas_politica_cobro_partial_update"];
+        trace?: never;
+    };
+    "/api/tarifas/politica-peajes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Política de peajes
+         * @description Una por versión: se lee de la versión que corresponda y se edita en el borrador.
+         */
+        get: operations["tarifas_politica_peajes_retrieve"];
+        /**
+         * Política de peajes: editar en el borrador (auditado)
+         * @description Una por versión: se lee de la versión que corresponda y se edita en el borrador.
+         */
+        put: operations["tarifas_politica_peajes_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Política de peajes: editar en el borrador (auditado)
+         * @description Una por versión: se lee de la versión que corresponda y se edita en el borrador.
+         */
+        patch: operations["tarifas_politica_peajes_partial_update"];
+        trace?: never;
+    };
+    "/api/tarifas/porticos/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        get: operations["tarifas_porticos_list"];
+        put?: never;
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        post: operations["tarifas_porticos_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/porticos/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        get: operations["tarifas_porticos_retrieve"];
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        put: operations["tarifas_porticos_update"];
+        post?: never;
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        delete: operations["tarifas_porticos_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        patch: operations["tarifas_porticos_partial_update"];
+        trace?: never;
+    };
+    "/api/tarifas/porticos/exportar/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exportar a Excel
+         * @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría.
+         */
+        get: operations["tarifas_porticos_exportar_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/porticos/importar/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importar desde Excel (todo o nada; auditado)
+         * @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría.
+         */
+        post: operations["tarifas_porticos_importar_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/precios-fijos/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        get: operations["tarifas_precios_fijos_list"];
+        put?: never;
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        post: operations["tarifas_precios_fijos_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/precios-fijos/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        get: operations["tarifas_precios_fijos_retrieve"];
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        put: operations["tarifas_precios_fijos_update"];
+        post?: never;
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        delete: operations["tarifas_precios_fijos_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        patch: operations["tarifas_precios_fijos_partial_update"];
+        trace?: never;
+    };
+    "/api/tarifas/precios-fijos/exportar/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exportar a Excel
+         * @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría.
+         */
+        get: operations["tarifas_precios_fijos_exportar_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/precios-fijos/importar/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importar desde Excel (todo o nada; auditado)
+         * @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría.
+         */
+        post: operations["tarifas_precios_fijos_importar_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/recargos/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        get: operations["tarifas_recargos_list"];
+        put?: never;
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        post: operations["tarifas_recargos_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/recargos/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        get: operations["tarifas_recargos_retrieve"];
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        put: operations["tarifas_recargos_update"];
+        post?: never;
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        delete: operations["tarifas_recargos_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        patch: operations["tarifas_recargos_partial_update"];
+        trace?: never;
+    };
+    "/api/tarifas/reglas/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description La regla general no se borra ni se mueve: va siempre al final. */
+        get: operations["tarifas_reglas_list"];
+        put?: never;
+        /** @description La regla general no se borra ni se mueve: va siempre al final. */
+        post: operations["tarifas_reglas_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/reglas/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description La regla general no se borra ni se mueve: va siempre al final. */
+        get: operations["tarifas_reglas_retrieve"];
+        /** @description La regla general no se borra ni se mueve: va siempre al final. */
+        put: operations["tarifas_reglas_update"];
+        post?: never;
+        /** @description La regla general no se borra ni se mueve: va siempre al final. */
+        delete: operations["tarifas_reglas_destroy"];
+        options?: never;
+        head?: never;
+        /** @description La regla general no se borra ni se mueve: va siempre al final. */
+        patch: operations["tarifas_reglas_partial_update"];
+        trace?: never;
+    };
+    "/api/tarifas/reglas/reordenar/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reordenar las reglas (auditado)
+         * @description La regla general no se borra ni se mueve: va siempre al final.
+         */
+        post: operations["tarifas_reglas_reordenar_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/tramos-peaje/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        get: operations["tarifas_tramos_peaje_list"];
+        put?: never;
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        post: operations["tarifas_tramos_peaje_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/tramos-peaje/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        get: operations["tarifas_tramos_peaje_retrieve"];
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        put: operations["tarifas_tramos_peaje_update"];
+        post?: never;
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        delete: operations["tarifas_tramos_peaje_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        patch: operations["tarifas_tramos_peaje_partial_update"];
+        trace?: never;
+    };
+    "/api/tarifas/versiones/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Historial de versiones */
+        get: operations["tarifas_versiones_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/zonas/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        get: operations["tarifas_zonas_list"];
+        put?: never;
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        post: operations["tarifas_zonas_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/zonas/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        get: operations["tarifas_zonas_retrieve"];
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        put: operations["tarifas_zonas_update"];
+        post?: never;
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        delete: operations["tarifas_zonas_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
+        patch: operations["tarifas_zonas_partial_update"];
+        trace?: never;
+    };
     "/api/turnos/": {
         parameters: {
             query?: never;
@@ -2414,6 +2977,13 @@ export interface components {
          * @enum {string}
          */
         ActorEnum: "CONDUCTOR" | "DESPACHADOR" | "ADMINISTRADOR" | "PASAJERO" | "SISTEMA";
+        /**
+         * @description * `NINGUNO` - No puede cambiar el monto
+         *     * `CON_MOTIVO` - Lo ajusta con motivo
+         *     * `LIBRE` - Lo escribe libre
+         * @enum {string}
+         */
+        AjusteConductorEnum: "NINGUNO" | "CON_MOTIVO" | "LIBRE";
         AlertaVuelo: {
             readonly id: number;
             readonly viaje: number;
@@ -2437,6 +3007,14 @@ export interface components {
             /** @description Se muestran cuando no hay logo */
             iniciales: string;
         };
+        /**
+         * @description * `AUTOMATICO` - Automático
+         *     * `DESPACHO` - Despacho
+         *     * `PASAJERO` - Pasajero
+         *     * `CONDUCTOR` - Conductor
+         * @enum {string}
+         */
+        AplicaEnum: "AUTOMATICO" | "DESPACHO" | "PASAJERO" | "CONDUCTOR";
         AprobacionRequest: {
             /** @description HU-53: ajusta los correos autorizados al aprobar (correos exactos o «@dominio.cl») */
             correos_autorizados?: string[];
@@ -2515,6 +3093,15 @@ export interface components {
             /** @description El más apto (HU-04). No asigna: lo confirma el despachador */
             sugerido: boolean;
         };
+        CategoriaVehiculo: {
+            readonly id: number;
+            nombre: string;
+            activa?: boolean;
+        };
+        CategoriaVehiculoRequest: {
+            nombre: string;
+            activa?: boolean;
+        };
         /**
          * @description HU-66 (DC-62): botones de emergencia; null si la empresa no lo configuró. HU-49 (DC-80): sin WhatsApp,
          *     el del teléfono de la central.
@@ -2574,6 +3161,12 @@ export interface components {
          * @enum {string}
          */
         ColumnaTipoEnum: "texto" | "entero" | "pesos" | "fecha" | "fecha_hora" | "porcentaje";
+        Comuna: {
+            /** @description Código Único Territorial (CUT) */
+            codigo: string;
+            nombre: string;
+            region: string;
+        };
         Conductor: {
             readonly id: number;
             readonly nombre: string;
@@ -2846,6 +3439,12 @@ export interface components {
          */
         DecisionEnum: "autorizar" | "rechazar";
         /**
+         * @description * `PORCENTAJE` - Porcentaje
+         *     * `MONTO` - Monto
+         * @enum {string}
+         */
+        DescuentoTipoEnum: "PORCENTAJE" | "MONTO";
+        /**
          * @description * `ENTRANTE` - Entrante
          *     * `SALIENTE` - Saliente
          * @enum {string}
@@ -2940,6 +3539,24 @@ export interface components {
          * @enum {string}
          */
         EstadoVueloEnum: "PROGRAMADO" | "DEMORADO" | "ATERRIZADO" | "CANCELADO" | "DESVIADO";
+        Feriado: {
+            readonly id: number;
+            /** Format: date */
+            fecha: string;
+            nombre: string;
+        };
+        FeriadoRequest: {
+            /** Format: date */
+            fecha: string;
+            nombre: string;
+        };
+        FilaExcel: {
+            fila: number;
+            datos: {
+                [key: string]: string;
+            };
+            errores: string[];
+        };
         FilaImportacion: {
             /** @description Línea del archivo (la 1 es el encabezado) */
             linea: number;
@@ -2955,6 +3572,18 @@ export interface components {
             /** @description Monto cobrado en CLP */
             monto: number;
         };
+        /**
+         * @description * `FIJO` - Precio fijo
+         *     * `TABLA` - Tabla de rutas
+         *     * `KM` - Por km
+         *     * `TIEMPO` - Por minuto
+         *     * `KM_TIEMPO` - Por km y minuto
+         *     * `TRAMOS` - Por tramos de km
+         *     * `POR_HORA` - Por hora
+         *     * `HEREDADA` - La que corresponda, con un porcentaje
+         * @enum {string}
+         */
+        FormulaEnum: "FIJO" | "TABLA" | "KM" | "TIEMPO" | "KM_TIEMPO" | "TRAMOS" | "POR_HORA" | "HEREDADA";
         /** @description HU-05. Anular exige motivo; cerrar exige además método y monto (RN-10, RN-11). */
         ForzarCierreRequest: {
             accion: components["schemas"]["AccionEnum"];
@@ -2963,6 +3592,37 @@ export interface components {
             metodo?: components["schemas"]["MetodoEnum"];
             monto?: number;
         };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        FranjaPeaje: {
+            readonly id: number;
+            dias: number[];
+            /** Format: time */
+            desde: string;
+            /** Format: time */
+            hasta: string;
+            tipo: components["schemas"]["FranjaPeajeTipoEnum"];
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        FranjaPeajeRequest: {
+            dias: number[];
+            /** Format: time */
+            desde: string;
+            /** Format: time */
+            hasta: string;
+            tipo: components["schemas"]["FranjaPeajeTipoEnum"];
+        };
+        /**
+         * @description * `PUNTA` - Punta
+         *     * `SATURACION` - Saturación
+         * @enum {string}
+         */
+        FranjaPeajeTipoEnum: "PUNTA" | "SATURACION";
+        /**
+         * @description * `GPS` - Km y minutos reales del viaje
+         *     * `DESPACHADOR` - Km y minutos que ingresa el despachador
+         * @enum {string}
+         */
+        FuenteKmEnum: "GPS" | "DESPACHADOR";
         Grupo: {
             readonly id: number;
             nombre: string;
@@ -2983,6 +3643,18 @@ export interface components {
             contingencia?: boolean;
             /** Format: date-time */
             readonly creado_en: string;
+        };
+        ImportarExcelRequest: {
+            /**
+             * Format: binary
+             * @description Planilla .xlsx con la primera fila de encabezados.
+             */
+            archivo: string;
+            /**
+             * @description false: solo valida y muestra el informe. true: guarda si no hay errores.
+             * @default false
+             */
+            confirmar: boolean;
         };
         ImportarRequest: {
             /**
@@ -3019,6 +3691,12 @@ export interface components {
             /** @description Sin posición hace más de 60 s, o sin ninguna */
             en_linea_sin_senal: number;
             fuera_de_linea: number;
+        };
+        InformeExcel: {
+            filas: components["schemas"]["FilaExcel"][];
+            validas: number;
+            con_errores: number;
+            guardadas: number;
         };
         InformeImportacion: {
             filas: components["schemas"]["FilaImportacion"][];
@@ -3167,6 +3845,14 @@ export interface components {
             total: number;
         };
         /**
+         * @description * `INCLUIDOS` - Incluidos en el precio
+         *     * `ESTIMADOS` - Estimados según la ruta
+         *     * `COSTO_REAL` - Costo real que ingresa el conductor
+         *     * `FIJO` - Monto fijo por viaje
+         * @enum {string}
+         */
+        ModoEnum: "INCLUIDOS" | "ESTIMADOS" | "COSTO_REAL" | "FIJO";
+        /**
          * @description * `MAPA` - Mapa
          *     * `RESERVAS` - Reservas
          *     * `VUELOS` - Vuelos de hoy
@@ -3177,9 +3863,10 @@ export interface components {
          *     * `CAJA` - Cierre de caja
          *     * `REPORTES` - Reportes
          *     * `CONFIGURACION` - Configuración
+         *     * `TARIFAS` - Tarifas
          * @enum {string}
          */
-        ModulosEnum: "MAPA" | "RESERVAS" | "VUELOS" | "CHAT" | "CONVENIOS" | "VEHICULOS" | "CONDUCTORES" | "CAJA" | "REPORTES" | "CONFIGURACION";
+        ModulosEnum: "MAPA" | "RESERVAS" | "VUELOS" | "CHAT" | "CONVENIOS" | "VEHICULOS" | "CONDUCTORES" | "CAJA" | "REPORTES" | "CONFIGURACION" | "TARIFAS";
         /**
          * @description * `CAMBIO_DE_PLANES` - Cambié de planes
          *     * `VUELO_CANCELADO` - Mi vuelo se canceló
@@ -3234,6 +3921,12 @@ export interface components {
          * @enum {string}
          */
         OrigenCancelacionEnum: "PASAJERO" | "DESPACHADOR" | "ADMINISTRADOR" | "SUPERVISOR" | "SISTEMA" | "NO_CONFIRMADA" | "CONVENIO";
+        /**
+         * @description * `PASAJERO` - El pasajero
+         *     * `EMPRESA` - La empresa
+         * @enum {string}
+         */
+        PagaEnum: "PASAJERO" | "EMPRESA";
         PaginaMensajes: {
             results: components["schemas"]["MensajeChat"][];
             hay_mas: boolean;
@@ -3452,6 +4145,14 @@ export interface components {
             nombre_marca?: string;
             iniciales?: string;
         };
+        PatchedBorradorEditarRequest: {
+            usar_precios_fijos?: boolean;
+            nota?: string;
+        };
+        PatchedCategoriaVehiculoRequest: {
+            nombre?: string;
+            activa?: boolean;
+        };
         /** @description Datos del conductor. El email y la contraseña (credenciales) no se editan aquí. */
         PatchedConductorEditarRequest: {
             nombre?: string;
@@ -3498,6 +4199,15 @@ export interface components {
             contacto_correo?: string | null;
             correos_autorizados?: string[];
         };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        PatchedFranjaPeajeRequest: {
+            dias?: number[];
+            /** Format: time */
+            desde?: string;
+            /** Format: time */
+            hasta?: string;
+            tipo?: components["schemas"]["FranjaPeajeTipoEnum"];
+        };
         PatchedGrupoRequest: {
             nombre?: string;
         };
@@ -3508,6 +4218,88 @@ export interface components {
             telefono?: string;
             /** @description DC-62: avisos del viaje por correo. */
             acepta_avisos_correo?: boolean;
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        PatchedPoliticaCobroRequest: {
+            fuente_km?: components["schemas"]["FuenteKmEnum"];
+            ajuste_conductor?: components["schemas"]["AjusteConductorEnum"];
+            tope_ajuste?: number;
+            redondeo?: number;
+            despachador_puede_publicar?: boolean;
+            motivos_ajuste?: string[];
+            espera_aprobacion_min?: number;
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        PatchedPoliticaPeajesRequest: {
+            modo?: components["schemas"]["ModoEnum"];
+            monto_fijo?: number | null;
+            condiciones?: unknown;
+            paga?: components["schemas"]["PagaEnum"];
+            reembolso?: components["schemas"]["ReembolsoEnum"];
+            tope_sin_aprobacion?: number | null;
+            requiere_comprobante?: boolean;
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        PatchedPorticoRequest: {
+            nombre?: string;
+            valor_normal?: number;
+            valor_punta?: number;
+            valor_saturacion?: number;
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        PatchedPrecioFijoRequest: {
+            /** @description Código Único Territorial (CUT) */
+            origen_comuna?: string | null;
+            origen_zona?: number | null;
+            /** @description Código Único Territorial (CUT) */
+            destino_comuna?: string | null;
+            destino_zona?: number | null;
+            precio?: number;
+            ambos_sentidos?: boolean;
+            /** @description Vacía = «Todos» */
+            categoria?: number | null;
+            recargos?: number[];
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        PatchedRecargoRequest: {
+            nombre?: string;
+            tipo?: components["schemas"]["RecargoTipoEnum"];
+            valor?: number;
+            unidad?: (components["schemas"]["UnidadEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
+            cantidad_incluida?: number;
+            aplica?: components["schemas"]["AplicaEnum"];
+            condiciones?: unknown;
+            tope?: number | null;
+            visible_pasajero?: boolean;
+            requiere_comprobante?: boolean;
+            activo?: boolean;
+            orden?: number;
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        PatchedReglaRequest: {
+            nombre?: string;
+            nombre_publico?: string;
+            activa?: boolean;
+            pasa_sobre_precios_fijos?: boolean;
+            /** Format: date */
+            vigente_desde?: string | null;
+            /** Format: date */
+            vigente_hasta?: string | null;
+            condiciones?: unknown;
+            formula?: components["schemas"]["FormulaEnum"];
+            parametros?: unknown;
+            minimo?: number | null;
+            maximo?: number | null;
+            redondeo?: number | null;
+            descuento_tipo?: (components["schemas"]["DescuentoTipoEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
+            descuento_valor?: number | null;
+            recargos?: number[];
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        PatchedTramoPeajeRequest: {
+            zona_a?: number;
+            zona_b?: number;
+            porticos?: number[];
         };
         PatchedUsuarioPanelEditarRequest: {
             nombre?: string;
@@ -3521,6 +4313,7 @@ export interface components {
             color?: string | null;
             anio?: number;
             capacidad?: number;
+            categoria?: number | null;
             activo?: boolean;
         };
         PatchedViajeEditarRequest: {
@@ -3543,6 +4336,14 @@ export interface components {
             origen_coordenadas?: components["schemas"]["CoordenadasEntradaRequest"] | null;
             /** @description Coordenadas de la sugerencia elegida (HU-71), opcionales. */
             destino_coordenadas?: components["schemas"]["CoordenadasEntradaRequest"] | null;
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        PatchedZonaRequest: {
+            nombre?: string;
+            tipo?: components["schemas"]["ZonaTipoEnum"];
+            /** @description Códigos CUT */
+            comunas?: string[];
+            geocerca?: number | null;
         };
         /** @description HU-42: con cuenta, la respuesta trae el número de la reserva (el pasajero solo ve las suyas). */
         PedidoRecibido: {
@@ -3600,6 +4401,61 @@ export interface components {
             telefono?: string;
             correo?: string;
         };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        PoliticaCobro: {
+            fuente_km?: components["schemas"]["FuenteKmEnum"];
+            ajuste_conductor?: components["schemas"]["AjusteConductorEnum"];
+            tope_ajuste?: number;
+            redondeo?: number;
+            despachador_puede_publicar?: boolean;
+            motivos_ajuste?: string[];
+            espera_aprobacion_min?: number;
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        PoliticaCobroRequest: {
+            fuente_km?: components["schemas"]["FuenteKmEnum"];
+            ajuste_conductor?: components["schemas"]["AjusteConductorEnum"];
+            tope_ajuste?: number;
+            redondeo?: number;
+            despachador_puede_publicar?: boolean;
+            motivos_ajuste?: string[];
+            espera_aprobacion_min?: number;
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        PoliticaPeajes: {
+            modo?: components["schemas"]["ModoEnum"];
+            monto_fijo?: number | null;
+            condiciones?: unknown;
+            paga?: components["schemas"]["PagaEnum"];
+            reembolso?: components["schemas"]["ReembolsoEnum"];
+            tope_sin_aprobacion?: number | null;
+            requiere_comprobante?: boolean;
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        PoliticaPeajesRequest: {
+            modo?: components["schemas"]["ModoEnum"];
+            monto_fijo?: number | null;
+            condiciones?: unknown;
+            paga?: components["schemas"]["PagaEnum"];
+            reembolso?: components["schemas"]["ReembolsoEnum"];
+            tope_sin_aprobacion?: number | null;
+            requiere_comprobante?: boolean;
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        Portico: {
+            readonly id: number;
+            nombre: string;
+            valor_normal: number;
+            valor_punta: number;
+            valor_saturacion: number;
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        PorticoRequest: {
+            nombre: string;
+            valor_normal: number;
+            valor_punta: number;
+            valor_saturacion: number;
+        };
         PosicionRequest: {
             /** Format: double */
             lat: number;
@@ -3609,6 +4465,37 @@ export interface components {
             precision_m?: number | null;
             /** Format: date-time */
             registrada_en: string;
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        PrecioFijo: {
+            readonly id: number;
+            /** @description Código Único Territorial (CUT) */
+            origen_comuna?: string | null;
+            origen_zona?: number | null;
+            readonly origen_nombre: string;
+            /** @description Código Único Territorial (CUT) */
+            destino_comuna?: string | null;
+            destino_zona?: number | null;
+            readonly destino_nombre: string;
+            precio: number;
+            ambos_sentidos?: boolean;
+            /** @description Vacía = «Todos» */
+            categoria?: number | null;
+            recargos?: number[];
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        PrecioFijoRequest: {
+            /** @description Código Único Territorial (CUT) */
+            origen_comuna?: string | null;
+            origen_zona?: number | null;
+            /** @description Código Único Territorial (CUT) */
+            destino_comuna?: string | null;
+            destino_zona?: number | null;
+            precio: number;
+            ambos_sentidos?: boolean;
+            /** @description Vacía = «Todos» */
+            categoria?: number | null;
+            recargos?: number[];
         };
         PrivacidadAceptada: {
             /** Format: date-time */
@@ -3644,6 +4531,47 @@ export interface components {
          * @enum {string}
          */
         RapidaEnum: "EN_CAMINO" | "LLEGUE" | "NO_APARECE" | "ATRASO" | "AYUDA";
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        Recargo: {
+            readonly id: number;
+            nombre: string;
+            tipo: components["schemas"]["RecargoTipoEnum"];
+            valor?: number;
+            unidad?: (components["schemas"]["UnidadEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
+            cantidad_incluida?: number;
+            aplica: components["schemas"]["AplicaEnum"];
+            condiciones?: unknown;
+            tope?: number | null;
+            visible_pasajero?: boolean;
+            requiere_comprobante?: boolean;
+            activo?: boolean;
+            orden?: number;
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        RecargoRequest: {
+            nombre: string;
+            tipo: components["schemas"]["RecargoTipoEnum"];
+            valor?: number;
+            unidad?: (components["schemas"]["UnidadEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
+            cantidad_incluida?: number;
+            aplica: components["schemas"]["AplicaEnum"];
+            condiciones?: unknown;
+            tope?: number | null;
+            visible_pasajero?: boolean;
+            requiere_comprobante?: boolean;
+            activo?: boolean;
+            orden?: number;
+        };
+        /**
+         * @description * `FIJO` - Monto fijo
+         *     * `PORCENTAJE` - Porcentaje del precio base
+         *     * `POR_UNIDAD` - Por unidad
+         *     * `POR_MINUTO` - Por minuto
+         *     * `POR_KM` - Por km
+         *     * `COSTO_REAL` - Costo real
+         * @enum {string}
+         */
+        RecargoTipoEnum: "FIJO" | "PORCENTAJE" | "POR_UNIDAD" | "POR_MINUTO" | "POR_KM" | "COSTO_REAL";
         RechazoRequest: {
             motivo: string;
         };
@@ -3656,6 +4584,12 @@ export interface components {
             /** Format: email */
             email: string;
         };
+        /**
+         * @description * `DESCUENTO_EN_CAJA` - Se descuenta en el cierre de caja
+         *     * `PAGO_APARTE` - Se paga aparte
+         * @enum {string}
+         */
+        ReembolsoEnum: "DESCUENTO_EN_CAJA" | "PAGO_APARTE";
         RefreshRequest: {
             refresh: string;
         };
@@ -3680,6 +4614,53 @@ export interface components {
             password: string;
             /** @description Campo trampa: debe ir vacío */
             sitio_web?: string;
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        Regla: {
+            readonly id: number;
+            readonly orden: number;
+            nombre: string;
+            nombre_publico?: string;
+            activa?: boolean;
+            pasa_sobre_precios_fijos?: boolean;
+            readonly es_general: boolean;
+            /** Format: date */
+            vigente_desde?: string | null;
+            /** Format: date */
+            vigente_hasta?: string | null;
+            condiciones?: unknown;
+            formula: components["schemas"]["FormulaEnum"];
+            parametros?: unknown;
+            minimo?: number | null;
+            maximo?: number | null;
+            redondeo?: number | null;
+            descuento_tipo?: (components["schemas"]["DescuentoTipoEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
+            descuento_valor?: number | null;
+            recargos?: number[];
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        ReglaRequest: {
+            nombre: string;
+            nombre_publico?: string;
+            activa?: boolean;
+            pasa_sobre_precios_fijos?: boolean;
+            /** Format: date */
+            vigente_desde?: string | null;
+            /** Format: date */
+            vigente_hasta?: string | null;
+            condiciones?: unknown;
+            formula: components["schemas"]["FormulaEnum"];
+            parametros?: unknown;
+            minimo?: number | null;
+            maximo?: number | null;
+            redondeo?: number | null;
+            descuento_tipo?: (components["schemas"]["DescuentoTipoEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
+            descuento_valor?: number | null;
+            recargos?: number[];
+        };
+        ReordenarRequest: {
+            /** @description Todas las reglas, sin la general */
+            ids: number[];
         };
         Reporte: {
             columnas: components["schemas"]["Columna"][];
@@ -3861,6 +4842,27 @@ export interface components {
             repetidas: number;
             /** @description Precisión > 500 m, del futuro o más antiguas que la retención: no se guardan */
             descartadas: number;
+        };
+        ResumenBorrador: {
+            id: number;
+            numero: number;
+            /** Format: date-time */
+            vigente_desde: string | null;
+            /** @description Ediciones desde que se creó el borrador */
+            cambios: number;
+            usar_precios_fijos: boolean;
+        };
+        ResumenTarifas: {
+            vigente: components["schemas"]["ResumenVersion"] | null;
+            programada: components["schemas"]["ResumenVersion"] | null;
+            borrador: components["schemas"]["ResumenBorrador"] | null;
+            puede_publicar: boolean;
+        };
+        ResumenVersion: {
+            id: number;
+            numero: number;
+            /** Format: date-time */
+            vigente_desde: string | null;
         };
         /**
          * @description * `ADMINISTRADOR` - Administrador
@@ -4084,6 +5086,19 @@ export interface components {
             viajes: number;
             monto: number;
         };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        TramoPeaje: {
+            readonly id: number;
+            zona_a: number;
+            zona_b: number;
+            porticos: number[];
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        TramoPeajeRequest: {
+            zona_a: number;
+            zona_b: number;
+            porticos: number[];
+        };
         /** @description HU-43: el viaje del pasajero con su cuenta (solo los suyos). */
         TuViaje: {
             readonly id: number;
@@ -4162,6 +5177,12 @@ export interface components {
             /** Format: date-time */
             creado_en: string;
         };
+        /**
+         * @description * `MALETAS` - Maletas
+         *     * `PASAJEROS` - Pasajeros
+         * @enum {string}
+         */
+        UnidadEnum: "MALETAS" | "PASAJEROS";
         UsuarioCreado: {
             readonly id: number;
             readonly nombre: string;
@@ -4228,6 +5249,8 @@ export interface components {
             color?: string | null;
             anio: number;
             capacidad?: number;
+            categoria?: number | null;
+            readonly categoria_nombre: string | null;
             activo?: boolean;
             readonly conductores: components["schemas"]["ConductorResumen"][];
         };
@@ -4246,6 +5269,7 @@ export interface components {
             color?: string | null;
             anio: number;
             capacidad?: number;
+            categoria?: number | null;
         };
         VehiculoDeMiViaje: {
             marca_modelo: string;
@@ -4265,6 +5289,29 @@ export interface components {
          * @enum {string}
          */
         VehiculosEnum: "MISMO" | "SEPARADOS";
+        Version: {
+            readonly id: number;
+            readonly numero: number;
+            readonly estado: components["schemas"]["VersionEstadoEnum"];
+            /** Format: date-time */
+            readonly vigente_desde: string | null;
+            readonly usar_precios_fijos: boolean;
+            readonly nota: string;
+            readonly creada_por: string;
+            /** Format: date-time */
+            readonly creada_en: string;
+            readonly publicada_por: string;
+            /** Format: date-time */
+            readonly publicada_en: string | null;
+        };
+        /**
+         * @description * `BORRADOR` - Borrador
+         *     * `PROGRAMADA` - Programada
+         *     * `VIGENTE` - Vigente
+         *     * `ARCHIVADA` - Archivada
+         * @enum {string}
+         */
+        VersionEstadoEnum: "BORRADOR" | "PROGRAMADA" | "VIGENTE" | "ARCHIVADA";
         Viaje: {
             readonly id: number;
             estado?: components["schemas"]["EstadoViajeEnum"];
@@ -4532,6 +5579,29 @@ export interface components {
             contadores: components["schemas"]["ContadoresVuelos"];
             viajes: components["schemas"]["Viaje"][];
         };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        Zona: {
+            readonly id: number;
+            nombre: string;
+            tipo: components["schemas"]["ZonaTipoEnum"];
+            /** @description Códigos CUT */
+            comunas?: string[];
+            geocerca?: number | null;
+        };
+        /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
+        ZonaRequest: {
+            nombre: string;
+            tipo: components["schemas"]["ZonaTipoEnum"];
+            /** @description Códigos CUT */
+            comunas?: string[];
+            geocerca?: number | null;
+        };
+        /**
+         * @description * `COMUNAS` - Por comunas
+         *     * `AREA` - Área
+         * @enum {string}
+         */
+        ZonaTipoEnum: "COMUNAS" | "AREA";
     };
     responses: never;
     parameters: never;
@@ -5364,6 +6434,106 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    categorias_vehiculo_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoriaVehiculo"][];
+                };
+            };
+        };
+    };
+    categorias_vehiculo_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoriaVehiculoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CategoriaVehiculoRequest"];
+                "multipart/form-data": components["schemas"]["CategoriaVehiculoRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoriaVehiculo"];
+                };
+            };
+        };
+    };
+    categorias_vehiculo_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este categoria vehiculo. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `categoria_en_uso` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    categorias_vehiculo_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este categoria vehiculo. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedCategoriaVehiculoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedCategoriaVehiculoRequest"];
+                "multipart/form-data": components["schemas"]["PatchedCategoriaVehiculoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoriaVehiculo"];
+                };
             };
         };
     };
@@ -7626,6 +8796,1490 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Opciones"];
+                };
+            };
+        };
+    };
+    tarifas_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumenTarifas"];
+                };
+            };
+        };
+    };
+    tarifas_borrador_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumenTarifas"];
+                };
+            };
+        };
+    };
+    tarifas_borrador_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    tarifas_borrador_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedBorradorEditarRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedBorradorEditarRequest"];
+                "multipart/form-data": components["schemas"]["PatchedBorradorEditarRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumenTarifas"];
+                };
+            };
+        };
+    };
+    tarifas_comunas_list: {
+        parameters: {
+            query?: {
+                /** @description Parte del nombre */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comuna"][];
+                };
+            };
+        };
+    };
+    tarifas_feriados_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feriado"][];
+                };
+            };
+        };
+    };
+    tarifas_feriados_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeriadoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FeriadoRequest"];
+                "multipart/form-data": components["schemas"]["FeriadoRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feriado"];
+                };
+            };
+        };
+    };
+    tarifas_feriados_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este feriado empresa. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Borrado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    tarifas_franjas_peaje_list: {
+        parameters: {
+            query?: {
+                /** @description vigente: lee la versión vigente aunque haya borrador */
+                version?: "vigente";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FranjaPeaje"][];
+                };
+            };
+        };
+    };
+    tarifas_franjas_peaje_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FranjaPeajeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FranjaPeajeRequest"];
+                "multipart/form-data": components["schemas"]["FranjaPeajeRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FranjaPeaje"];
+                };
+            };
+        };
+    };
+    tarifas_franjas_peaje_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este franja peaje. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FranjaPeaje"];
+                };
+            };
+        };
+    };
+    tarifas_franjas_peaje_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este franja peaje. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FranjaPeajeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FranjaPeajeRequest"];
+                "multipart/form-data": components["schemas"]["FranjaPeajeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FranjaPeaje"];
+                };
+            };
+        };
+    };
+    tarifas_franjas_peaje_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este franja peaje. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    tarifas_franjas_peaje_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este franja peaje. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedFranjaPeajeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedFranjaPeajeRequest"];
+                "multipart/form-data": components["schemas"]["PatchedFranjaPeajeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FranjaPeaje"];
+                };
+            };
+        };
+    };
+    tarifas_politica_cobro_retrieve: {
+        parameters: {
+            query?: {
+                /** @description vigente: lee la versión vigente aunque haya borrador */
+                version?: "vigente";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoliticaCobro"];
+                };
+            };
+        };
+    };
+    tarifas_politica_cobro_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PoliticaCobroRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PoliticaCobroRequest"];
+                "multipart/form-data": components["schemas"]["PoliticaCobroRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoliticaCobro"];
+                };
+            };
+        };
+    };
+    tarifas_politica_cobro_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPoliticaCobroRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPoliticaCobroRequest"];
+                "multipart/form-data": components["schemas"]["PatchedPoliticaCobroRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoliticaCobro"];
+                };
+            };
+        };
+    };
+    tarifas_politica_peajes_retrieve: {
+        parameters: {
+            query?: {
+                /** @description vigente: lee la versión vigente aunque haya borrador */
+                version?: "vigente";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoliticaPeajes"];
+                };
+            };
+        };
+    };
+    tarifas_politica_peajes_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PoliticaPeajesRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PoliticaPeajesRequest"];
+                "multipart/form-data": components["schemas"]["PoliticaPeajesRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoliticaPeajes"];
+                };
+            };
+        };
+    };
+    tarifas_politica_peajes_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPoliticaPeajesRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPoliticaPeajesRequest"];
+                "multipart/form-data": components["schemas"]["PatchedPoliticaPeajesRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoliticaPeajes"];
+                };
+            };
+        };
+    };
+    tarifas_porticos_list: {
+        parameters: {
+            query?: {
+                /** @description vigente: lee la versión vigente aunque haya borrador */
+                version?: "vigente";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Portico"][];
+                };
+            };
+        };
+    };
+    tarifas_porticos_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PorticoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PorticoRequest"];
+                "multipart/form-data": components["schemas"]["PorticoRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Portico"];
+                };
+            };
+        };
+    };
+    tarifas_porticos_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este portico. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Portico"];
+                };
+            };
+        };
+    };
+    tarifas_porticos_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este portico. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PorticoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PorticoRequest"];
+                "multipart/form-data": components["schemas"]["PorticoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Portico"];
+                };
+            };
+        };
+    };
+    tarifas_porticos_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este portico. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    tarifas_porticos_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este portico. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPorticoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPorticoRequest"];
+                "multipart/form-data": components["schemas"]["PatchedPorticoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Portico"];
+                };
+            };
+        };
+    };
+    tarifas_porticos_exportar_retrieve: {
+        parameters: {
+            query?: {
+                /** @description vigente: lee la versión vigente aunque haya borrador */
+                version?: "vigente";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+        };
+    };
+    tarifas_porticos_importar_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ImportarExcelRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InformeExcel"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InformeExcel"];
+                };
+            };
+        };
+    };
+    tarifas_precios_fijos_list: {
+        parameters: {
+            query?: {
+                /** @description vigente: lee la versión vigente aunque haya borrador */
+                version?: "vigente";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrecioFijo"][];
+                };
+            };
+        };
+    };
+    tarifas_precios_fijos_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrecioFijoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PrecioFijoRequest"];
+                "multipart/form-data": components["schemas"]["PrecioFijoRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrecioFijo"];
+                };
+            };
+        };
+    };
+    tarifas_precios_fijos_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este precio fijo. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrecioFijo"];
+                };
+            };
+        };
+    };
+    tarifas_precios_fijos_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este precio fijo. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrecioFijoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PrecioFijoRequest"];
+                "multipart/form-data": components["schemas"]["PrecioFijoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrecioFijo"];
+                };
+            };
+        };
+    };
+    tarifas_precios_fijos_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este precio fijo. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    tarifas_precios_fijos_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este precio fijo. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPrecioFijoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPrecioFijoRequest"];
+                "multipart/form-data": components["schemas"]["PatchedPrecioFijoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrecioFijo"];
+                };
+            };
+        };
+    };
+    tarifas_precios_fijos_exportar_retrieve: {
+        parameters: {
+            query?: {
+                /** @description vigente: lee la versión vigente aunque haya borrador */
+                version?: "vigente";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+        };
+    };
+    tarifas_precios_fijos_importar_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ImportarExcelRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InformeExcel"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InformeExcel"];
+                };
+            };
+        };
+    };
+    tarifas_recargos_list: {
+        parameters: {
+            query?: {
+                /** @description vigente: lee la versión vigente aunque haya borrador */
+                version?: "vigente";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recargo"][];
+                };
+            };
+        };
+    };
+    tarifas_recargos_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecargoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RecargoRequest"];
+                "multipart/form-data": components["schemas"]["RecargoRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recargo"];
+                };
+            };
+        };
+    };
+    tarifas_recargos_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este recargo. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recargo"];
+                };
+            };
+        };
+    };
+    tarifas_recargos_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este recargo. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecargoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RecargoRequest"];
+                "multipart/form-data": components["schemas"]["RecargoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recargo"];
+                };
+            };
+        };
+    };
+    tarifas_recargos_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este recargo. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    tarifas_recargos_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este recargo. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedRecargoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedRecargoRequest"];
+                "multipart/form-data": components["schemas"]["PatchedRecargoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recargo"];
+                };
+            };
+        };
+    };
+    tarifas_reglas_list: {
+        parameters: {
+            query?: {
+                /** @description vigente: lee la versión vigente aunque haya borrador */
+                version?: "vigente";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Regla"][];
+                };
+            };
+        };
+    };
+    tarifas_reglas_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReglaRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReglaRequest"];
+                "multipart/form-data": components["schemas"]["ReglaRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Regla"];
+                };
+            };
+        };
+    };
+    tarifas_reglas_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este regla. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Regla"];
+                };
+            };
+        };
+    };
+    tarifas_reglas_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este regla. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReglaRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReglaRequest"];
+                "multipart/form-data": components["schemas"]["ReglaRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Regla"];
+                };
+            };
+        };
+    };
+    tarifas_reglas_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este regla. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    tarifas_reglas_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este regla. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedReglaRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedReglaRequest"];
+                "multipart/form-data": components["schemas"]["PatchedReglaRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Regla"];
+                };
+            };
+        };
+    };
+    tarifas_reglas_reordenar_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReordenarRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReordenarRequest"];
+                "multipart/form-data": components["schemas"]["ReordenarRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Regla"][];
+                };
+            };
+        };
+    };
+    tarifas_tramos_peaje_list: {
+        parameters: {
+            query?: {
+                /** @description vigente: lee la versión vigente aunque haya borrador */
+                version?: "vigente";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TramoPeaje"][];
+                };
+            };
+        };
+    };
+    tarifas_tramos_peaje_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TramoPeajeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TramoPeajeRequest"];
+                "multipart/form-data": components["schemas"]["TramoPeajeRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TramoPeaje"];
+                };
+            };
+        };
+    };
+    tarifas_tramos_peaje_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este tramo peaje. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TramoPeaje"];
+                };
+            };
+        };
+    };
+    tarifas_tramos_peaje_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este tramo peaje. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TramoPeajeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TramoPeajeRequest"];
+                "multipart/form-data": components["schemas"]["TramoPeajeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TramoPeaje"];
+                };
+            };
+        };
+    };
+    tarifas_tramos_peaje_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este tramo peaje. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    tarifas_tramos_peaje_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este tramo peaje. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedTramoPeajeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedTramoPeajeRequest"];
+                "multipart/form-data": components["schemas"]["PatchedTramoPeajeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TramoPeaje"];
+                };
+            };
+        };
+    };
+    tarifas_versiones_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"][];
+                };
+            };
+        };
+    };
+    tarifas_zonas_list: {
+        parameters: {
+            query?: {
+                /** @description vigente: lee la versión vigente aunque haya borrador */
+                version?: "vigente";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Zona"][];
+                };
+            };
+        };
+    };
+    tarifas_zonas_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZonaRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ZonaRequest"];
+                "multipart/form-data": components["schemas"]["ZonaRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Zona"];
+                };
+            };
+        };
+    };
+    tarifas_zonas_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este zona. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Zona"];
+                };
+            };
+        };
+    };
+    tarifas_zonas_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este zona. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZonaRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ZonaRequest"];
+                "multipart/form-data": components["schemas"]["ZonaRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Zona"];
+                };
+            };
+        };
+    };
+    tarifas_zonas_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este zona. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    tarifas_zonas_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este zona. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedZonaRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedZonaRequest"];
+                "multipart/form-data": components["schemas"]["PatchedZonaRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Zona"];
                 };
             };
         };

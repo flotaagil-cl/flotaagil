@@ -54,6 +54,8 @@ def _liberar_declaracion(vehiculo: Vehiculo, conductor: Conductor | None = None)
 def editar_vehiculo(vehiculo: Vehiculo, datos: dict, *, usuario) -> Vehiculo:
     vehiculo = Vehiculo.objects.select_for_update().get(pk=vehiculo.pk)
     previos = {campo: getattr(vehiculo, campo) for campo in datos if getattr(vehiculo, campo) != datos[campo]}
+    # CC-28: una relación (la categoría) se guarda en la auditoría por su id.
+    previos = {campo: getattr(valor, "pk", valor) for campo, valor in previos.items()}
     if not previos:
         return vehiculo
     if previos.get("activo") is True:

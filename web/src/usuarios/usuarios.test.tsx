@@ -290,7 +290,7 @@ describe('usuarios del panel', () => {
       instalar(servidor);
       const tabla = await screen.findByRole('table', { name: 'Usuarios del panel' });
       const fila = within(tabla).getByText('Diego Despacho').closest('tr')!;
-      expect(within(fila).getByText(/5 de 10 módulos/)).toBeInTheDocument();
+      expect(within(fila).getByText(/5 de 11 módulos/)).toBeInTheDocument();
       const propia = within(tabla).getByText('Ana Admin').closest('tr')!;
       expect(within(propia).queryByText(/módulos/)).not.toBeInTheDocument();
     });
@@ -302,14 +302,16 @@ describe('usuarios del panel', () => {
       const formulario = screen.getByRole('form', { name: 'Nuevo usuario' });
       expect(within(formulario).getByRole('checkbox', { name: 'Reservas' })).toBeChecked();
       expect(within(formulario).getByRole('checkbox', { name: 'Reportes' })).not.toBeChecked();
+      // CC-28 (HU-81): Tarifas se activa a mano, no viene por defecto.
+      expect(within(formulario).getByRole('checkbox', { name: 'Tarifas' })).not.toBeChecked();
       expect(within(formulario).queryByRole('checkbox', { name: 'Usuarios' })).not.toBeInTheDocument();
 
       await userEvent.click(within(formulario).getByRole('button', { name: 'Todos' }));
-      expect(within(formulario).getByText('10 de 10 seleccionados')).toBeInTheDocument();
+      expect(within(formulario).getByText('11 de 11 seleccionados')).toBeInTheDocument();
       await userEvent.click(within(formulario).getByRole('button', { name: 'Limpiar' }));
-      expect(within(formulario).getByText('0 de 10 seleccionados')).toBeInTheDocument();
+      expect(within(formulario).getByText('0 de 11 seleccionados')).toBeInTheDocument();
       await userEvent.click(within(formulario).getByRole('button', { name: 'Solo operación' }));
-      expect(within(formulario).getByText('5 de 10 seleccionados')).toBeInTheDocument();
+      expect(within(formulario).getByText('5 de 11 seleccionados')).toBeInTheDocument();
 
       await userEvent.type(within(formulario).getByLabelText('Nombre'), 'Sara Sintética');
       await userEvent.type(within(formulario).getByLabelText('Correo'), 'sara@andes.example');

@@ -1757,6 +1757,217 @@
       "estado_cambio": "Nueva (CC-27, autorizada por Renato, 2026-11-25)",
       "estado": "Hecha",
       "estado_evidencia": "CC-27 (DC-85): la app guarda la paleta y el logo al ingresar o abrirse y los usa sin conexión; los correos de cada empresa salen con su paleta y su logo."
+    },
+    {
+      "id": "HU-81",
+      "titulo": "Tarifas de la empresa (backend)",
+      "epica": "Gestión y despacho",
+      "label_epica": "epica:gestion-despacho",
+      "historia": "Como administrador, quiero definir en un borrador cómo cobra mi empresa (precios fijos, reglas, recargos, zonas, peajes y la política de cobro), para que el precio de cada viaje salga de mis reglas.",
+      "criterios": "App de tarifas con versiones (un borrador que copia la vigente), comunas, zonas, precios fijos, reglas, recargos, peajes, política de cobro, categorías de vehículo y feriados por empresa; módulo Tarifas para el despachador; otra empresa recibe 404; todo cambio queda auditado; importar y exportar precios fijos y pórticos en Excel con errores por fila.",
+      "sp": 13,
+      "reglas": [
+        "RN-13",
+        "RN-21"
+      ],
+      "casos_prueba": [
+        "CP-77"
+      ],
+      "depende_de": [
+        "HU-75"
+      ],
+      "prioridad": "Alta",
+      "sprint": "Sprint 5",
+      "responsable": "Renato",
+      "en_pareja": false,
+      "estado_cambio": "Nueva (CC-28, autorizada por Renato, 2026-12-01)",
+      "estado": "Hecha",
+      "estado_evidencia": "CC-28 (DC-87 a DC-101): tarifas por versión con borrador, contenido validado, permisos, auditoría y Excel."
+    },
+    {
+      "id": "HU-82",
+      "titulo": "Cálculo y publicación de la tarifa",
+      "epica": "Gestión y despacho",
+      "label_epica": "epica:gestion-despacho",
+      "historia": "Como administrador, quiero probar un viaje y publicar la tarifa cuando esté lista, para saber cuánto cobrará cada viaje antes de que rija.",
+      "criterios": "Motor de cálculo puro con el orden de DC-87 y las fórmulas FIJO, TABLA, KM, TIEMPO, KM_TIEMPO, TRAMOS, POR_HORA y HEREDADA; validación con errores y avisos; simulador contra el borrador o la vigente; publicación inmediata o programada que no publica con errores.",
+      "sp": 13,
+      "reglas": [
+        "RN-21"
+      ],
+      "casos_prueba": [
+        "CP-78",
+        "CP-79"
+      ],
+      "depende_de": [
+        "HU-81"
+      ],
+      "prioridad": "Alta",
+      "sprint": "Sprint 5",
+      "responsable": "Renato",
+      "en_pareja": false,
+      "estado_cambio": "Nueva (CC-28, autorizada por Renato, 2026-12-01)",
+      "estado": "Pendiente",
+      "estado_evidencia": "CC-28: en construcción."
+    },
+    {
+      "id": "HU-83",
+      "titulo": "Precio guardado en cada viaje",
+      "epica": "Gestión y despacho",
+      "label_epica": "epica:gestion-despacho",
+      "historia": "Como administrador, quiero que cada viaje guarde su precio y su desglose, para cobrar lo que corresponde aunque después cambie la tarifa.",
+      "criterios": "Se cotiza al crear y se fija al confirmar o al finalizar según la política (DC-89); los km del GPS o del despachador; precio por calcular; precio manual con motivo; el conductor recibe el total y el desglose; al finalizar se valida el monto según la política y los ajustes sobre el tope esperan aprobación (DC-98); cierre forzado y contingencia con las mismas reglas.",
+      "sp": 13,
+      "reglas": [
+        "RN-10",
+        "RN-11",
+        "RN-21",
+        "RN-22",
+        "RN-23"
+      ],
+      "casos_prueba": [
+        "CP-80"
+      ],
+      "depende_de": [
+        "HU-82"
+      ],
+      "prioridad": "Alta",
+      "sprint": "Sprint 5",
+      "responsable": "Renato",
+      "en_pareja": false,
+      "estado_cambio": "Nueva (CC-28, autorizada por Renato, 2026-12-01)",
+      "estado": "Pendiente",
+      "estado_evidencia": "CC-28: en construcción."
+    },
+    {
+      "id": "HU-84",
+      "titulo": "Pantallas de Tarifas en el panel",
+      "epica": "Gestión y despacho",
+      "label_epica": "epica:gestion-despacho",
+      "historia": "Como administrador, quiero editar la tarifa en el panel con un simulador y publicarla, para no depender de nadie para cambiar precios.",
+      "criterios": "Pestañas de precios fijos, reglas (con editor y reordenar por teclado), recargos, zonas, peajes y cobro del conductor; revisar y publicar con errores y avisos; historial de versiones; simulador; 390 y 1440 px.",
+      "sp": 13,
+      "reglas": [
+        "RN-21"
+      ],
+      "casos_prueba": [
+        "CP-81"
+      ],
+      "depende_de": [
+        "HU-82"
+      ],
+      "prioridad": "Alta",
+      "sprint": "Sprint 5",
+      "responsable": "Renato",
+      "en_pareja": false,
+      "estado_cambio": "Nueva (CC-28, autorizada por Renato, 2026-12-01)",
+      "estado": "Pendiente",
+      "estado_evidencia": "CC-28: en construcción."
+    },
+    {
+      "id": "HU-85",
+      "titulo": "Precio en las reservas del panel",
+      "epica": "Gestión y despacho",
+      "label_epica": "epica:gestion-despacho",
+      "historia": "Como despachador, quiero ver el precio de cada reserva, ingresar los km cuando hagan falta y aprobar los ajustes de los conductores, para que ningún viaje quede sin cobrar bien.",
+      "criterios": "Precio con su origen, desglose y estado en el detalle y el formulario; km y minutos de la ruta; reservas por calcular; precio manual con motivo; bandeja de ajustes pendientes con aprobar y rechazar con motivo.",
+      "sp": 8,
+      "reglas": [
+        "RN-22",
+        "RN-23"
+      ],
+      "casos_prueba": [
+        "CP-82"
+      ],
+      "depende_de": [
+        "HU-83"
+      ],
+      "prioridad": "Alta",
+      "sprint": "Sprint 5",
+      "responsable": "Renato",
+      "en_pareja": false,
+      "estado_cambio": "Nueva (CC-28, autorizada por Renato, 2026-12-01)",
+      "estado": "Pendiente",
+      "estado_evidencia": "CC-28: en construcción."
+    },
+    {
+      "id": "HU-86",
+      "titulo": "Cobro con desglose en la app del conductor",
+      "epica": "Operación en ruta",
+      "label_epica": "epica:operacion-ruta",
+      "historia": "Como conductor, quiero ver el precio y su desglose desde que recibo el viaje, para cobrar lo correcto sin calcularlo yo.",
+      "criterios": "Precio y origen al recibir la asignación y durante el viaje; finalizar según la política (sin ajuste, con motivo o libre); ajuste sobre el tope con espera de aprobación; recargos del conductor; peajes de costo real con foto; viaje de convenio; precio final con los km del GPS; «Mi turno» con debía cobrar, cobrado y ajustes.",
+      "sp": 8,
+      "reglas": [
+        "RN-10",
+        "RN-21",
+        "RN-23"
+      ],
+      "casos_prueba": [
+        "CP-83"
+      ],
+      "depende_de": [
+        "HU-83"
+      ],
+      "prioridad": "Alta",
+      "sprint": "Sprint 5",
+      "responsable": "Renato",
+      "en_pareja": false,
+      "estado_cambio": "Nueva (CC-28, autorizada por Renato, 2026-12-01)",
+      "estado": "Pendiente",
+      "estado_evidencia": "CC-28: en construcción."
+    },
+    {
+      "id": "HU-87",
+      "titulo": "Cierre de caja contra la tarifa",
+      "epica": "Gestión y despacho",
+      "label_epica": "epica:gestion-despacho",
+      "historia": "Como administrador, quiero que el cierre de caja compare lo cobrado con lo que debía cobrarse, para detectar cobros de menos.",
+      "criterios": "Debía cobrar, ajustes, peajes y reembolso en el cierre; diferencia contra la tarifa aparte de la diferencia contra lo rendido; no se cierra con ajustes pendientes ni viajes sin km.",
+      "sp": 5,
+      "reglas": [
+        "RN-19",
+        "RN-23"
+      ],
+      "casos_prueba": [
+        "CP-84"
+      ],
+      "depende_de": [
+        "HU-83"
+      ],
+      "prioridad": "Alta",
+      "sprint": "Sprint 5",
+      "responsable": "Renato",
+      "en_pareja": false,
+      "estado_cambio": "Nueva (CC-28, autorizada por Renato, 2026-12-01)",
+      "estado": "Pendiente",
+      "estado_evidencia": "CC-28: en construcción."
+    },
+    {
+      "id": "HU-88",
+      "titulo": "Traslados con detalle de cobro y Excel",
+      "epica": "Gestión y despacho",
+      "label_epica": "epica:gestion-despacho",
+      "historia": "Como administrador, quiero exportar a Excel lo trasladado y su cobro, para revisarlo y entregarlo sin rehacer cálculos.",
+      "criterios": "Reporte «Traslados con detalle de cobro»; columnas de tarifa en liquidación, facturación e historial; Excel con hojas a elegir (traslados, detalle de cobro, cierres de caja, resumen y tarifas usadas) de hasta 31 días; sin teléfono, correo ni RUT de pasajeros; el CSV sigue igual.",
+      "sp": 8,
+      "reglas": [
+        "RN-13"
+      ],
+      "casos_prueba": [
+        "CP-85"
+      ],
+      "depende_de": [
+        "HU-83",
+        "HU-87"
+      ],
+      "prioridad": "Alta",
+      "sprint": "Sprint 5",
+      "responsable": "Renato",
+      "en_pareja": false,
+      "estado_cambio": "Nueva (CC-28, autorizada por Renato, 2026-12-01)",
+      "estado": "Pendiente",
+      "estado_evidencia": "CC-28: en construcción."
     }
   ],
   "tareas": [

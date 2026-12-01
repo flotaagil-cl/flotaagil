@@ -194,6 +194,8 @@ class Modulo(models.TextChoices):
     CAJA = "CAJA", "Cierre de caja"
     REPORTES = "REPORTES", "Reportes"
     CONFIGURACION = "CONFIGURACION", "Configuración"
+    # CC-28 (HU-81): no viene activo por defecto; el administrador lo da a cada despachador.
+    TARIFAS = "TARIFAS", "Tarifas"
 
 
 # Los que el despachador tenía antes de HU-75: con ellos parte todo despachador nuevo o existente.
