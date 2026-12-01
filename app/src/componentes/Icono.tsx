@@ -3,6 +3,7 @@
  * Alineados con `web/src/diseno/iconos.ts` para mantener la identidad visual de FlotaÁgil.
  */
 const ICONOS = {
+  inicio: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5Z',
   auto: 'M5 16v-4.5L7 7h10l2 4.5V16H5Zm0 0v2.5h3V16m8 0v2.5h3V16M7.5 13h.01M16.5 13h.01',
   correo: 'M4 6h16v12H4V6Zm0 0 8 6 8-6',
   candado: 'M6 11h12v9H6v-9Zm2.5 0V8a3.5 3.5 0 0 1 7 0v3',

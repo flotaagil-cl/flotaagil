@@ -1,28 +1,42 @@
 import { useState, type FormEvent } from 'react';
-import { Icono } from '../componentes/Icono';
 import { useAtras } from '../atras';
+import { Icono } from '../componentes/Icono';
 import { ErrorApi, SinRed, type SesionApp } from '../sesion/sesion';
 
 const MINIMO = 10;
 
-/** Cambio obligatorio de la contraseña temporal (DC-14). Hasta hacerlo, el backend no permite nada más. */
+/** Cambio obligatorio de la contraseña temporal (DC-14, maqueta 02). Hasta hacerlo, el backend no permite nada más. */
 export function CambiarPassword({ sesion, nombre }: { sesion: SesionApp; nombre: string }) {
   return (
-    <main>
-      <h1>Crea tu contraseña</h1>
-      <p>Hola, {nombre}. Ingresaste con una contraseña temporal: elige una propia para continuar.</p>
-      <FormularioPassword sesion={sesion} etiquetaActual="Contraseña temporal" textoBoton="Guardar y continuar" distinta="Debe ser distinta de la temporal." />
-      <div className="acciones">
-        <button type="button" onClick={() => void sesion.logout()}>
-          Cerrar sesión
-        </button>
-      </div>
+    <main className="login-pantalla">
+      <header className="login-hero cambio-hero">
+        <span className="login-circulo-grande" aria-hidden="true" />
+        <span className="login-circulo-chico" aria-hidden="true" />
+        <h1>Crea tu contraseña</h1>
+        <p className="login-subtitulo">Hola, {nombre}. Reemplaza la contraseña temporal que te dio el administrador.</p>
+      </header>
+
+      <section className="login-panel">
+        <div className="login-contenido">
+          <FormularioPassword
+            sesion={sesion}
+            etiquetaActual="Contraseña temporal"
+            textoBoton="Guardar y continuar"
+            distinta="Debe ser distinta de la temporal."
+            textoReglaDistinta="Distinta de la temporal"
+          />
+          <button type="button" className="pie-boton-secundario cambio-salir" onClick={() => void sesion.logout()}>
+            <Icono nombre="salir" tamano={18} />
+            <span>Cerrar sesión</span>
+          </button>
+        </div>
+      </section>
     </main>
   );
 }
 
 /**
- * HU-74 (DC-78): el conductor cambia su contraseña cuando quiera, desde el menú de la app. Pide la actual; al
+ * HU-74 (DC-78): el conductor cambia su contraseña cuando quiera, desde Cuenta en la app. Pide la actual; al
  * guardar, el backend cierra sus otras sesiones y deja esta con tokens nuevos. Queda en auditoría.
  */
 export function CambiarMiPassword({ sesion, volver }: { sesion: SesionApp; volver: () => void }) {
@@ -42,9 +56,12 @@ export function CambiarMiPassword({ sesion, volver }: { sesion: SesionApp; volve
       <div className="app-cuerpo">
         {listo ? (
           <div className="tarjeta">
-            <p role="status">Listo: tu contraseña cambió. Cerramos tus sesiones en otros teléfonos.</p>
+            <p className="ok alerta-bloque" role="status">
+              <Icono nombre="check" tamano={18} />
+              <span>Listo: tu contraseña cambió. Cerramos tus sesiones en otros teléfonos.</span>
+            </p>
             <button type="button" className="principal" onClick={volver}>
-              Volver al inicio
+              Listo
             </button>
           </div>
         ) : (
@@ -54,6 +71,7 @@ export function CambiarMiPassword({ sesion, volver }: { sesion: SesionApp; volve
               etiquetaActual="Contraseña actual"
               textoBoton="Cambiar contraseña"
               distinta="Debe ser distinta de la actual."
+              textoReglaDistinta="Distinta de la actual"
               alCambiar={() => setListo(true)}
             />
           </div>
@@ -68,12 +86,14 @@ function FormularioPassword({
   etiquetaActual,
   textoBoton,
   distinta,
+  textoReglaDistinta,
   alCambiar,
 }: {
   sesion: SesionApp;
   etiquetaActual: string;
   textoBoton: string;
   distinta: string;
+  textoReglaDistinta: string;
   alCambiar?: () => void;
 }) {
   const [actual, setActual] = useState('');
@@ -81,6 +101,12 @@ function FormularioPassword({
   const [repetida, setRepetida] = useState('');
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [enviando, setEnviando] = useState(false);
+
+  const reglas = [
+    { texto: `Al menos ${MINIMO} caracteres`, ok: nueva.length >= MINIMO },
+    { texto: textoReglaDistinta, ok: nueva.length > 0 && nueva !== actual },
+    { texto: 'Las contraseñas coinciden', ok: nueva.length > 0 && repetida === nueva },
+  ];
 
   async function cambiar(evento: FormEvent) {
     evento.preventDefault();
@@ -115,7 +141,7 @@ function FormularioPassword({
           <span>{errores.general}</span>
         </p>
       )}
-      <form onSubmit={cambiar} noValidate>
+      <form className="cambio-formulario" onSubmit={cambiar} noValidate>
         <input
           id="username-cambio"
           name="username"
@@ -134,10 +160,30 @@ function FormularioPassword({
           autoComplete="new-password"
           value={nueva}
           error={errores.password_nueva}
-          ayuda={`Al menos ${MINIMO} caracteres; evita solo números o palabras comunes.`}
+          ayuda={`Evita solo números o palabras comunes.`}
           onChange={setNueva}
         />
-        <CampoClave id="repetida" etiqueta="Repite la nueva contraseña" autoComplete="new-password" value={repetida} error={errores.repetida} onChange={setRepetida} />
+        <CampoClave
+          id="repetida"
+          etiqueta="Repite la nueva contraseña"
+          etiquetaBoton="confirmación de contraseña"
+          autoComplete="new-password"
+          value={repetida}
+          error={errores.repetida}
+          onChange={setRepetida}
+        />
+
+        <ul className="reglas-clave" aria-label="Requisitos de la contraseña">
+          {reglas.map((regla) => (
+            <li key={regla.texto} className={regla.ok ? 'regla-clave ok' : 'regla-clave'}>
+              <span className="regla-clave-punto" aria-hidden="true">
+                <Icono nombre="check" tamano={13} />
+              </span>
+              <span>{regla.texto}</span>
+            </li>
+          ))}
+        </ul>
+
         <button className="principal" type="submit" disabled={enviando}>
           {enviando ? 'Guardando…' : textoBoton}
         </button>
@@ -150,6 +196,7 @@ function FormularioPassword({
 function CampoClave({
   id,
   etiqueta,
+  etiquetaBoton,
   autoComplete,
   value,
   error,
@@ -158,6 +205,7 @@ function CampoClave({
 }: {
   id: string;
   etiqueta: string;
+  etiquetaBoton?: string;
   autoComplete: string;
   value: string;
   error?: string;
@@ -166,6 +214,7 @@ function CampoClave({
 }) {
   const [visible, setVisible] = useState(false);
   const descripcion = error ? `${id}-error` : ayuda ? `${id}-ayuda` : undefined;
+  const objetivo = etiquetaBoton ?? etiqueta.toLowerCase();
   return (
     <div className="campo">
       <label htmlFor={id}>{etiqueta}</label>
@@ -183,7 +232,7 @@ function CampoClave({
         <button
           type="button"
           className="campo-entrada-accion"
-          aria-label={visible ? `Ocultar ${etiqueta.toLowerCase()}` : `Mostrar ${etiqueta.toLowerCase()}`}
+          aria-label={visible ? `Ocultar ${objetivo}` : `Mostrar ${objetivo}`}
           aria-pressed={visible}
           onClick={() => setVisible((v) => !v)}
         >

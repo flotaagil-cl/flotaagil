@@ -7,6 +7,7 @@ import { App as AppNativa } from '@capacitor/app';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { manejarAtras } from './atras';
 import type { MensajeChat } from './chat/canal';
+import { BarraInferior, type TabPrincipal } from './componentes/BarraInferior';
 import { Icono } from './componentes/Icono';
 import { alertar, pedirPermisoDeNotificaciones, sonarMensaje } from './conductor/alerta';
 import type { EstadoCanal } from './conductor/canal';
@@ -20,6 +21,8 @@ import type { Pago } from './pantallas/AvanceViaje';
 import { CambiarMiPassword, CambiarPassword } from './pantallas/CambiarPassword';
 import { Chat, type ConversacionChat } from './pantallas/Chat';
 import { Consentimiento } from './pantallas/Consentimiento';
+import { Cuenta } from './pantallas/Cuenta';
+import { GuiaBateria } from './pantallas/GuiaBateria';
 import { Inicio } from './pantallas/Inicio';
 import { Login } from './pantallas/Login';
 import { MiTurno, type ResumenDelTurno } from './pantallas/MiTurno';
@@ -38,10 +41,10 @@ export default function App() {
   const [envio, setEnvio] = useState<EstadoEnvio>(cola.estado);
   const [rastreo, setRastreo] = useState<EstadoRastreo>(rastreador.estado);
   const [enVivo, setEnVivo] = useState<EstadoCanal>(canal.estado);
-  const [enMiTurno, setEnMiTurno] = useState(false);
-  // HU-74 (DC-78): cambiar la contraseña desde el menú.
+  const [vista, setVista] = useState<TabPrincipal>('inicio');
+  // HU-74 (DC-78): cambiar la contraseña desde Cuenta.
   const [enPassword, setEnPassword] = useState(false);
-  const [enChat, setEnChat] = useState(false);
+  const [enBateria, setEnBateria] = useState(false);
   const [asignacionOculta, setAsignacionOculta] = useState<number | null>(null);
   const [noLeidos, setNoLeidos] = useState(0);
   const [avisoChat, setAvisoChat] = useState<MensajeChat | null>(null);
@@ -149,9 +152,9 @@ export default function App() {
       canalChat.alEvento((evento) => {
         if (evento.tipo !== 'mensaje' || evento.mensaje.propio) return;
         sonarMensaje();
-        if (!enChat) setAvisoChat(evento.mensaje);
+        if (vista !== 'chat') setAvisoChat(evento.mensaje);
       }),
-    [enChat],
+    [vista],
   );
 
   // Al asignarse un viaje (por WebSocket o al recargar perfil) se vuelve al Inicio.
@@ -160,9 +163,9 @@ export default function App() {
   const asignacionId = asignacion?.asignacion ?? null;
   useEffect(() => {
     if (asignacionId === null) return;
-    setEnMiTurno(false);
-    setEnChat(false);
+    setVista('inicio');
     setEnPassword(false);
+    setEnBateria(false);
   }, [asignacionId]);
 
   // Si llega un aviso por WebSocket, recarga el perfil para mantener estado/fila al día.
@@ -207,6 +210,12 @@ export default function App() {
     () => (reintentarRastreo(), Promise.all([cargarPerfil(), contarNoLeidos()])),
     [cargarPerfil, contarNoLeidos, reintentarRastreo],
   );
+
+  function irA(destino: TabPrincipal) {
+    if (vista === 'chat' && destino !== 'chat') void contarNoLeidos();
+    if (destino === 'chat') setAvisoChat(null);
+    setVista(destino);
+  }
 
   /** HU-13: Disponible (con el vehículo del turno) o No disponible. Devuelve el mensaje de error o null. */
   async function cambiarTurno(estado: 'DISPONIBLE' | 'NO_DISPONIBLE', vehiculo?: number): Promise<string | null> {
@@ -269,13 +278,13 @@ export default function App() {
   async function cerrarSesion() {
     canal.detener();
     canalChat.detener();
-    setEnChat(false);
+    setVista('inicio');
+    setEnPassword(false);
+    setEnBateria(false);
     await rastreador.detener();
     cola.vaciarSinEnviar();
     setPerfil(null);
     setViaje(null);
-    setEnMiTurno(false);
-    setEnPassword(false);
     await sesion.logout();
   }
 
@@ -323,16 +332,36 @@ export default function App() {
       />
     );
   }
-  if (enMiTurno) return <MiTurno cargar={cargarMiTurno} volver={() => setEnMiTurno(false)} />;
   if (enPassword) return <CambiarMiPassword sesion={sesion} volver={() => setEnPassword(false)} />;
-  if (enChat) {
+  if (enBateria) return <GuiaBateria abrirAjustes={() => void abrirAjustes()} volver={() => setEnBateria(false)} />;
+
+  const barraInferior = <BarraInferior activo={vista} noLeidos={noLeidos} irA={irA} />;
+
+  if (vista === 'mi_turno') {
+    return <MiTurno cargar={cargarMiTurno} volver={() => irA('inicio')} barraInferior={barraInferior} />;
+  }
+  if (vista === 'chat') {
     return (
       <Chat
         pedir={pedirChat}
         canal={canalChat}
         enViaje={viaje !== null}
         viajeId={viaje?.id ?? null}
-        volver={() => (setEnChat(false), void contarNoLeidos())}
+        volver={() => irA('inicio')}
+        barraInferior={barraInferior}
+      />
+    );
+  }
+  if (vista === 'cuenta') {
+    return (
+      <Cuenta
+        usuario={estado.usuario}
+        perfil={perfil}
+        volver={() => irA('inicio')}
+        verPassword={() => setEnPassword(true)}
+        verBateria={() => setEnBateria(true)}
+        cerrarSesion={() => void cerrarSesion()}
+        barraInferior={barraInferior}
       />
     );
   }
@@ -349,13 +378,11 @@ export default function App() {
       rastreo={rastreo}
       cambiarTurno={cambiarTurno}
       actualizar={actualizarTodo}
-      verMiTurno={() => setEnMiTurno(true)}
-      verPassword={() => setEnPassword(true)}
-      verChat={() => (setEnChat(true), setAvisoChat(null))}
-      noLeidos={noLeidos}
+      verChat={() => irA('chat')}
+      verBateria={() => setEnBateria(true)}
       avisoChat={avisoChat}
       abrirAjustes={() => void abrirAjustes()}
-      cerrarSesion={() => void cerrarSesion()}
+      barraInferior={barraInferior}
     />
   );
 }

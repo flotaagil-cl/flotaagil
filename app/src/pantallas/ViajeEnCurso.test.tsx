@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NavegarCon, ViajeActivo } from '../navegacion';
+import { AvanceViaje } from './AvanceViaje';
 import { ViajeEnCurso } from './ViajeEnCurso';
 
 const abrir = vi.hoisted(() => vi.fn<(opciones: { url: string }) => Promise<{ completed: boolean }>>(async () => ({ completed: true })));
@@ -72,5 +73,11 @@ describe('CC-23 · acompañantes del convenio', () => {
   it('sin acompañantes no muestra la fila', () => {
     render(<ViajeEnCurso viaje={viaje('DIRECCION')} />);
     expect(screen.queryByText('Acompañantes')).toBeNull();
+  });
+
+  it('al finalizar con pasajero a bordo muestra la tarifa informada como referencia', () => {
+    render(<AvanceViaje viaje={{ ...viaje('DIRECCION', 'PASAJERO_A_BORDO'), tarifa: 26000 }} avanzar={async () => null} />);
+    expect(screen.getByText('Tarifa informada')).toBeTruthy();
+    expect(screen.getByText('$26.000')).toBeTruthy();
   });
 });

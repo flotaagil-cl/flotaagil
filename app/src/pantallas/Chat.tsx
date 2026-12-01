@@ -9,6 +9,7 @@ import type { CanalChat, MensajeChat } from '../chat/canal';
 import { RAPIDAS } from '../chat/rapidas';
 import { DeslizarParaActualizar } from '../componentes/DeslizarParaActualizar';
 import { Icono } from '../componentes/Icono';
+import { vibrar } from '../haptica';
 import { fechaYHora } from '../hora';
 import { ErrorApi, SinRed } from '../sesion/sesion';
 
@@ -42,6 +43,7 @@ interface Props {
   volver: () => void;
   /** HU-66: el viaje en curso, para abrir el chat con su pasajero. */
   viajeId?: number | null;
+  barraInferior?: ReactNode;
 }
 
 const MAX_TEXTO = 1000;
@@ -95,7 +97,7 @@ function AvatarConversacion({ tipo, titulo }: { tipo: ConversacionChat['tipo']; 
 
 type Vista = { tipo: 'lista' } | { tipo: 'hilo'; conversacion: ConversacionChat } | { tipo: 'directo' } | { tipo: 'grupo' };
 
-export function Chat({ pedir, canal, enViaje, volver, viajeId }: Props) {
+export function Chat({ pedir, canal, enViaje, volver, viajeId, barraInferior }: Props) {
   const [vista, setVista] = useState<Vista>({ tipo: 'lista' });
   const abrir = (conversacion: ConversacionChat) => setVista({ tipo: 'hilo', conversacion });
   const aLista = () => setVista({ tipo: 'lista' });
@@ -109,7 +111,16 @@ export function Chat({ pedir, canal, enViaje, volver, viajeId }: Props) {
   return (
     <main className="app-pantalla">
       {vista.tipo === 'lista' && (
-        <Lista pedir={pedir} canal={canal} avisoManejo={avisoManejo} abrir={abrir} nuevo={(tipo) => setVista({ tipo })} volver={volver} viajeId={viajeId} />
+        <Lista
+          pedir={pedir}
+          canal={canal}
+          avisoManejo={avisoManejo}
+          abrir={abrir}
+          nuevo={(tipo) => setVista({ tipo })}
+          volver={volver}
+          viajeId={viajeId}
+          barraInferior={barraInferior}
+        />
       )}
       {vista.tipo === 'hilo' && <Hilo pedir={pedir} canal={canal} avisoManejo={avisoManejo} conversacion={vista.conversacion} volver={aLista} />}
       {(vista.tipo === 'directo' || vista.tipo === 'grupo') && (
@@ -127,7 +138,8 @@ function Lista({
   nuevo,
   volver,
   viajeId,
-}: Pick<Props, 'pedir' | 'canal' | 'volver' | 'viajeId'> & {
+  barraInferior,
+}: Pick<Props, 'pedir' | 'canal' | 'volver' | 'viajeId' | 'barraInferior'> & {
   avisoManejo: ReactNode;
   abrir: (c: ConversacionChat) => void;
   nuevo: (tipo: 'directo' | 'grupo') => void;
@@ -218,7 +230,7 @@ function Lista({
           )}
         </div>
 
-        <footer className="app-pie-barra">
+        <footer className={barraInferior ? 'app-pie-barra chat-lista-pie' : 'app-pie-barra'}>
           {viajeId && (
             <button type="button" className="principal pie-boton-principal" onClick={() => void conPasajero(viajeId)}>
               <Icono nombre="mensaje" tamano={18} />
@@ -236,6 +248,7 @@ function Lista({
             </button>
           </div>
         </footer>
+        {barraInferior}
       </div>
     </DeslizarParaActualizar>
   );
@@ -303,6 +316,7 @@ function Hilo({
   }
 
   async function enviar(cuerpo: { texto?: string; rapida?: string }) {
+    vibrar(10);
     setEnviando(true);
     setFalla(null);
     try {
