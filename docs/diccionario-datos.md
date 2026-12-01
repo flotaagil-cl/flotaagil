@@ -112,7 +112,10 @@ Con los cambios de DC-35 (HU-34): el link con token y la contraseña compartida 
 | destino_geo | GEOGRAPHY(Point,4326) | No |  | Coordenadas de destino | — | — | Ubicación |
 | recogida_en | TIMESTAMPTZ | No |  | Hora de recogida vigente | Ajustable por P2.2 | — |  |
 | estado | VARCHAR(20) | No |  | Estado del viaje (Anexo F) | Ver máquina de estados | PENDIENTE_CONFIRMACION |  |
-| tarifa | INTEGER | Sí |  | Tarifa acordada (CLP) | ≥ 0; definida por el cliente | NULL |  |
+| tarifa | INTEGER | Sí |  | Tarifa acordada (CLP) | ≥ 0; definida por el cliente. Con tarifa vigente es el espejo del total de COTIZACION_VIAJE (DC-95) | NULL |  |
+| km_estimados | NUMERIC(6,1) | Sí |  | Km de la ruta que ingresa el despachador (DC-89) | ≥ 0 | NULL |  |
+| minutos_estimados | SMALLINT | Sí |  | Minutos de la ruta que ingresa el despachador (DC-89) | 0 a 1440 | NULL |  |
+| categoria_pedida_id | BIGINT | Sí | FK | Categoría de vehículo pedida (DC-90) | → CATEGORIA_VEHICULO.id de la misma empresa; NULL = «Todos» | NULL |  |
 | motivo_cancelacion | VARCHAR(200) | Sí |  | Motivo de cancelación | Obligatorio si CANCELADO | NULL |  |
 | origen_cancelacion | VARCHAR(14) | Sí |  | Quién canceló | PASAJERO \| DESPACHADOR \| SUPERVISOR \| SISTEMA | NULL |  |
 | creado_en | TIMESTAMPTZ | No |  | Fecha de ingreso | UTC | now() |  |
@@ -446,6 +449,52 @@ Agregada por DC-92 (CC-28, HU-81). Los feriados nacionales vienen de la librerí
 | fecha | DATE | No |  | Día | Única por empresa | — |  |
 | nombre | VARCHAR(60) | No |  | Motivo | No vacío | — |  |
 
+## COTIZACION_VIAJE
+
+Agregada por DC-89, DC-95 y DC-97 (CC-28, HU-83). La foto del precio de un viaje: una vez fija no se recalcula aunque cambie la tarifa (RN-22). Copia la política de cobro vigente al fijarse, que es la que valida el pago al finalizar.
+
+| Columna | Tipo | Nulo | Clave | Descripción | Dominio / restricción | Defecto | Clasificación |
+|---|---|---|---|---|---|---|---|
+| id | BIGINT | No | PK | Identificador | Autoincremental | — |  |
+| viaje_id | BIGINT | No | FK, UK | Viaje | → VIAJE.id; se borra con él | — |  |
+| version_id | BIGINT | Sí | FK | Versión de la tarifa usada | → VERSION_TARIFA.id; NULL en un precio manual sin tarifa | NULL |  |
+| estado | VARCHAR(12) | No |  | Estado del precio | ESTIMADA \| FIJA \| POR_CALCULAR | — |  |
+| por_calcular | VARCHAR(200) | Sí |  | Qué falta para calcularlo | Por ejemplo, los km | NULL |  |
+| origen | VARCHAR(11) | Sí |  | De dónde sale el precio | PRECIO_FIJO \| REGLA \| GENERAL \| MANUAL | NULL |  |
+| referencia_id | BIGINT | Sí |  | Precio fijo o regla usada | Copia del id (no es FK) | NULL |  |
+| nombre, nombre_publico | VARCHAR(160) | No |  | Nombre interno y el que ve el pasajero | Copias | '' |  |
+| origen_comuna, destino_comuna | VARCHAR(5) | Sí |  | Comunas (código CUT) | — | NULL |  |
+| metros, minutos | INTEGER | Sí |  | Distancia y duración usadas | ≥ 0 | NULL |  |
+| fuente_km | VARCHAR(11) | Sí |  | De dónde salieron los km | GPS \| DESPACHADOR | NULL |  |
+| base, recargos, descuento, redondeo, subtotal, peajes | INTEGER | No |  | Desglose (CLP) | — | 0 |  |
+| total_calculado | INTEGER | No |  | Lo que debe cobrar el conductor (CLP) | ≥ 0 | 0 |  |
+| peajes_los_paga | VARCHAR(8) | No |  | Quién paga los peajes | PASAJERO \| EMPRESA | PASAJERO |  |
+| ajuste_conductor, tope_ajuste, espera_aprobacion_min, motivos_ajuste | — | No |  | Copia de POLITICA_COBRO al fijar | — | — |  |
+| calculada_en | TIMESTAMPTZ | No |  | Último cálculo | UTC | — |  |
+| fijada_en | TIMESTAMPTZ | Sí |  | Cuándo quedó fija | Obligatoria si y solo si FIJA | NULL |  |
+
+## LINEA_COBRO
+
+Agregada por DC-97, DC-98 y DC-100 (CC-28, HU-83). Una línea del desglose; el concepto se copia. Las líneas de un precio fijo no se editan: un ajuste o una corrección es una línea nueva y solo cambia el estado de un ajuste pendiente (RN-23).
+
+| Columna | Tipo | Nulo | Clave | Descripción | Dominio / restricción | Defecto | Clasificación |
+|---|---|---|---|---|---|---|---|
+| id | BIGINT | No | PK | Identificador | Autoincremental | — |  |
+| cotizacion_id | BIGINT | No | FK | Cotización | → COTIZACION_VIAJE.id; se borra con ella | — |  |
+| tipo | VARCHAR(9) | No |  | Tipo de línea | BASE \| RECARGO \| DESCUENTO \| REDONDEO \| PEAJE \| AJUSTE | — |  |
+| concepto | VARCHAR(160) | No |  | Texto de la línea | Copia | — |  |
+| cantidad | INTEGER | No |  | Unidades | — | 1 |  |
+| monto | INTEGER | No |  | Monto con signo (CLP) | — | — |  |
+| aplicado_por | VARCHAR(9) | No |  | Quién la agregó | SISTEMA \| DESPACHO \| PASAJERO \| CONDUCTOR | SISTEMA |  |
+| visible_pasajero | BOOLEAN | No |  | Se muestra al pasajero y al conductor | — | true |  |
+| motivo | VARCHAR(200) | Sí |  | Motivo del ajuste | Obligatorio si AJUSTE | NULL |  |
+| comprobante | VARCHAR(200) | Sí |  | Ruta de la foto del comprobante (DC-100) | JPG, PNG o WebP hasta 5 MB | NULL |  |
+| estado | VARCHAR(20) | No |  | Estado | APLICADO \| PENDIENTE_APROBACION \| RECHAZADO; un pendiente bloquea el cierre de caja (DC-98) | APLICADO |  |
+| resuelto_por_id | BIGINT | Sí | FK | Quién aprobó o rechazó | → USUARIO.id | NULL |  |
+| resuelto_en | TIMESTAMPTZ | Sí |  | Cuándo | UTC | NULL |  |
+| motivo_resolucion | VARCHAR(200) | Sí |  | Motivo del rechazo | Obligatorio al rechazar | NULL |  |
+| creado_en | TIMESTAMPTZ | No |  | Creación | UTC | now() |  |
+
 ## Relaciones
 
 | Origen | Destino | Cardinalidad |
@@ -467,6 +516,8 @@ Agregada por DC-92 (CC-28, HU-81). Los feriados nacionales vienen de la librerí
 | VIAJE | HISTORIAL_ESTADO | 1:N |
 | VIAJE | PAGO_VIAJE | 1:0..1 |
 | VIAJE | CALIFICACION | 1:0..1 |
+| VIAJE | COTIZACION_VIAJE | 1:0..1 |
+| COTIZACION_VIAJE | LINEA_COBRO | 1:N |
 | GEOCERCA | FILA_AEROPUERTO | 1:N |
 | CONDUCTOR | FILA_AEROPUERTO | 1:N |
 | CONDUCTOR | POSICION_GPS | 1:N |

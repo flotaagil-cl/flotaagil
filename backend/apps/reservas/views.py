@@ -44,7 +44,13 @@ class ViajeViewSet(
     viewsets.GenericViewSet,
 ):
     queryset = Viaje.objects.select_related(
-        "pasajero", "conductor__usuario", "vehiculo", "convenio", "vuelo", "empresa__configuracion"
+        "pasajero",
+        "conductor__usuario",
+        "vehiculo",
+        "convenio",
+        "vuelo",
+        "empresa__configuracion",
+        "cotizacion",  # CC-28 (HU-83)
     )
     # HU-75 (DC-79): módulo Reservas.
     permission_classes = [con_modulo(Modulo.RESERVAS)]

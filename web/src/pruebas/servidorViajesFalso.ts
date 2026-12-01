@@ -59,6 +59,10 @@ export function viajeDePrueba(cambios: Partial<ViajeDetalle> = {}): ViajeDetalle
     alerta_vuelo: null,
     en_aeropuerto_a_las: null,
     cierre_forzado: null,
+    km_estimados: null,
+    minutos_estimados: null,
+    categoria_pedida: null,
+    precio: null,
     historial: [
       { estado_anterior: null, estado_nuevo: 'SOLICITADO', actor: 'DESPACHADOR', usuario: 'Diego Despacho', creado_en: '2026-10-30T12:00:00Z' },
     ],

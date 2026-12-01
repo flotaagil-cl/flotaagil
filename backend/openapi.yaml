@@ -4,6 +4,23 @@ info:
   version: 0.1.0
   description: 'API de FlotaÁgil: panel web, portal del pasajero y app del conductor.'
 paths:
+  /api/ajustes-pendientes/:
+    get:
+      operationId: ajustes_pendientes_list
+      summary: Ajustes y peajes que esperan aprobación
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AjustePendiente'
+          description: ''
   /api/alertas/:
     get:
       operationId: alertas_list
@@ -343,6 +360,35 @@ paths:
           description: ''
         '409':
           description: '`estado_no_permitido`: el viaje no está en el estado previo.'
+  /api/app/viajes/{id}/comprobante/:
+    post:
+      operationId: app_viajes_comprobante_create
+      description: 'CC-28 (HU-83, DC-100): la foto del comprobante de un peaje o un
+        ajuste, antes de finalizar.'
+      summary: Subir la foto de un comprobante
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - app
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ComprobanteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComprobanteGuardado'
+          description: ''
   /api/app/viajes/{id}/en-camino/:
     post:
       operationId: app_viajes_en_camino_create
@@ -369,7 +415,10 @@ paths:
   /api/app/viajes/{id}/finalizar/:
     post:
       operationId: app_viajes_finalizar_create
-      description: Método y monto obligatorios. El conductor queda Disponible.
+      description: 'Método y monto obligatorios. El conductor queda Disponible. CC-28:
+        con tarifa, el monto se valida contra la política de cobro; un ajuste sobre
+        el tope responde 409 `ajuste_pendiente` hasta que el despacho lo resuelva
+        o venza la espera.'
       summary: Finalizar el viaje con el pago (RN-10)
       parameters:
       - in: path
@@ -401,7 +450,11 @@ paths:
                 $ref: '#/components/schemas/EstadoViaje'
           description: ''
         '409':
-          description: '`estado_no_permitido`: el viaje no está en el estado previo.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AjusteEnEsperaRespuesta'
+          description: ''
   /api/auth/app/logout/:
     post:
       operationId: auth_app_logout_create
@@ -5539,6 +5592,46 @@ paths:
           description: ''
         '409':
           description: La reserva no admite la operación en su estado actual
+  /api/viajes/{id}/ajustes/{linea}/:
+    post:
+      operationId: viajes_ajustes_create
+      description: 'DC-98: el despacho aprueba o rechaza (con motivo) el ajuste del
+        conductor que supera el tope.'
+      summary: Aprobar o rechazar un ajuste del conductor
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: linea
+        schema:
+          type: integer
+        required: true
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolverAjusteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResolverAjusteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResolverAjusteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaCotizacion'
+          description: ''
   /api/viajes/{id}/asignar/:
     post:
       operationId: viajes_asignar_create
@@ -5822,6 +5915,27 @@ paths:
           description: ''
         '409':
           description: La reserva no admite la operación en su estado actual
+  /api/viajes/{id}/cotizacion/:
+    get:
+      operationId: viajes_cotizacion_retrieve
+      summary: Precio del viaje con su desglose
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaCotizacion'
+          description: ''
   /api/viajes/{id}/descartar-recogida/:
     post:
       operationId: viajes_descartar_recogida_create
@@ -5899,6 +6013,68 @@ paths:
           description: ''
         '409':
           description: La reserva no admite la operación en su estado actual
+  /api/viajes/{id}/lineas/{linea}/comprobante/:
+    get:
+      operationId: viajes_lineas_comprobante_retrieve
+      summary: Foto del comprobante de una línea
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: linea
+        schema:
+          type: integer
+        required: true
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/viajes/{id}/precio-manual/:
+    post:
+      operationId: viajes_precio_manual_create
+      description: Si el precio ya estaba fijo, la diferencia queda como corrección.
+        Queda en auditoría.
+      summary: Fijar el precio a mano
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrecioManualRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PrecioManualRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PrecioManualRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaCotizacion'
+          description: ''
   /api/viajes/contingencia/:
     post:
       operationId: viajes_contingencia_create
@@ -6122,6 +6298,116 @@ components:
         * `NINGUNO` - No puede cambiar el monto
         * `CON_MOTIVO` - Lo ajusta con motivo
         * `LIBRE` - Lo escribe libre
+    AjusteEnEspera:
+      type: object
+      properties:
+        linea:
+          type: integer
+        monto:
+          type: integer
+        estado:
+          type: string
+          description: PENDIENTE_APROBACION o RECHAZADO
+        motivo_resolucion:
+          type: string
+          nullable: true
+        espera_hasta:
+          type: string
+          format: date-time
+      required:
+      - espera_hasta
+      - estado
+      - linea
+      - monto
+      - motivo_resolucion
+    AjusteEnEsperaRespuesta:
+      type: object
+      properties:
+        code:
+          type: string
+          description: '`ajuste_pendiente`'
+        detail:
+          type: string
+        linea:
+          type: integer
+        espera_hasta:
+          type: string
+          format: date-time
+          description: Desde esta hora se puede finalizar sin la aprobación
+      required:
+      - code
+      - detail
+      - espera_hasta
+      - linea
+    AjustePendiente:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        tipo:
+          $ref: '#/components/schemas/TipoLineaEnum'
+        concepto:
+          type: string
+          maxLength: 160
+        cantidad:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        monto:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          description: Con signo (CLP)
+        aplicado_por:
+          $ref: '#/components/schemas/AplicadoPorEnum'
+        visible_pasajero:
+          type: boolean
+        motivo:
+          type: string
+          nullable: true
+          maxLength: 200
+        estado:
+          $ref: '#/components/schemas/EstadoLineaEnum'
+        tiene_comprobante:
+          type: boolean
+          readOnly: true
+        resuelto_por:
+          type: string
+          readOnly: true
+          nullable: true
+        resuelto_en:
+          type: string
+          format: date-time
+          nullable: true
+        motivo_resolucion:
+          type: string
+          nullable: true
+          maxLength: 200
+        creado_en:
+          type: string
+          format: date-time
+          readOnly: true
+        viaje:
+          type: integer
+          readOnly: true
+        conductor:
+          type: string
+          readOnly: true
+        total_calculado:
+          type: integer
+          readOnly: true
+      required:
+      - concepto
+      - conductor
+      - creado_en
+      - id
+      - monto
+      - resuelto_por
+      - tiene_comprobante
+      - tipo
+      - total_calculado
+      - viaje
     AlertaVuelo:
       type: object
       properties:
@@ -6199,6 +6485,18 @@ components:
       type: string
       description: |-
         * `AUTOMATICO` - Automático
+        * `DESPACHO` - Despacho
+        * `PASAJERO` - Pasajero
+        * `CONDUCTOR` - Conductor
+    AplicadoPorEnum:
+      enum:
+      - SISTEMA
+      - DESPACHO
+      - PASAJERO
+      - CONDUCTOR
+      type: string
+      description: |-
+        * `SISTEMA` - Sistema
         * `DESPACHO` - Despacho
         * `PASAJERO` - Pasajero
         * `CONDUCTOR` - Conductor
@@ -6554,6 +6852,69 @@ components:
       required:
       - auth
       - p256dh
+    CobroParaLaApp:
+      type: object
+      description: 'CC-28 (HU-83): el precio como lo ve el conductor y lo que puede
+        cambiar al cobrar.'
+      properties:
+        estado:
+          type: string
+          description: ESTIMADA, FIJA o POR_CALCULAR
+        origen:
+          type: string
+          nullable: true
+        nombre:
+          type: string
+        fuente_km:
+          type: string
+          nullable: true
+        por_calcular:
+          type: string
+          nullable: true
+        total:
+          type: integer
+        cobro_esperado:
+          type: integer
+        lineas:
+          type: array
+          items:
+            $ref: '#/components/schemas/LineaParaLaApp'
+        ajuste_conductor:
+          type: string
+          description: NINGUNO, LIBRE o CON_MOTIVO
+        tope_ajuste:
+          type: integer
+        motivos_ajuste:
+          type: array
+          items:
+            type: string
+        recargos_conductor:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecargoParaLaApp'
+        peajes:
+          allOf:
+          - $ref: '#/components/schemas/PeajesParaLaApp'
+          nullable: true
+        ajuste_pendiente:
+          allOf:
+          - $ref: '#/components/schemas/AjusteEnEspera'
+          nullable: true
+      required:
+      - ajuste_conductor
+      - ajuste_pendiente
+      - cobro_esperado
+      - estado
+      - fuente_km
+      - lineas
+      - motivos_ajuste
+      - nombre
+      - origen
+      - peajes
+      - por_calcular
+      - recargos_conductor
+      - tope_ajuste
+      - total
     Columna:
       type: object
       properties:
@@ -6583,6 +6944,22 @@ components:
         * `fecha` - fecha
         * `fecha_hora` - fecha_hora
         * `porcentaje` - porcentaje
+    ComprobanteGuardado:
+      type: object
+      properties:
+        comprobante:
+          type: string
+      required:
+      - comprobante
+    ComprobanteRequest:
+      type: object
+      properties:
+        archivo:
+          type: string
+          format: binary
+          description: Foto JPG, PNG o WebP, hasta 5 MB
+      required:
+      - archivo
     Comuna:
       type: object
       properties:
@@ -7343,6 +7720,125 @@ components:
       - subtotal
       - total
       - version
+    CotizacionViaje:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        version:
+          type: integer
+          readOnly: true
+          nullable: true
+        lineas:
+          type: array
+          items:
+            $ref: '#/components/schemas/LineaCobro'
+          readOnly: true
+        cobro_esperado:
+          type: integer
+          readOnly: true
+          description: Total más recargos y peajes del conductor y ajustes aplicados
+        estado:
+          $ref: '#/components/schemas/EstadoCotizacionEnum'
+        por_calcular:
+          type: string
+          nullable: true
+          description: Motivo, si faltan datos
+          maxLength: 200
+        origen:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/OrigenEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        referencia_id:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        nombre:
+          type: string
+          maxLength: 160
+        nombre_publico:
+          type: string
+          maxLength: 160
+        origen_comuna:
+          type: string
+          nullable: true
+          maxLength: 5
+        destino_comuna:
+          type: string
+          nullable: true
+          maxLength: 5
+        metros:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        minutos:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        fuente_km:
+          type: string
+          nullable: true
+          maxLength: 11
+        base:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        recargos:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        descuento:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        redondeo:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        subtotal:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        peajes:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        total_calculado:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          description: Lo que debe cobrar el conductor (CLP)
+        peajes_los_paga:
+          type: string
+          maxLength: 8
+        ajuste_conductor:
+          type: string
+          maxLength: 10
+        tope_ajuste:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        calculada_en:
+          type: string
+          format: date-time
+        fijada_en:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - calculada_en
+      - cobro_esperado
+      - estado
+      - id
+      - lineas
+      - version
     CrearCuentaRequest:
       type: object
       description: 'HU-35: cuenta opcional del pasajero en la empresa del portal.'
@@ -7553,6 +8049,16 @@ components:
         * `APROBADO` - Aprobado
         * `RECHAZADO` - Rechazado
         * `INACTIVO` - Inactivo
+    EstadoCotizacionEnum:
+      enum:
+      - ESTIMADA
+      - FIJA
+      - POR_CALCULAR
+      type: string
+      description: |-
+        * `ESTIMADA` - Estimada
+        * `FIJA` - Fija
+        * `POR_CALCULAR` - Por calcular
     EstadoEntregaEnum:
       enum:
       - QUEUED
@@ -7567,6 +8073,16 @@ components:
         * `DELIVERED` - Entregado
         * `READ` - Leído
         * `FAILED` - Falló
+    EstadoLineaEnum:
+      enum:
+      - APLICADO
+      - PENDIENTE_APROBACION
+      - RECHAZADO
+      type: string
+      description: |-
+        * `APLICADO` - Aplicado
+        * `PENDIENTE_APROBACION` - Pendiente de aprobación
+        * `RECHAZADO` - Rechazado
     EstadoViaje:
       type: object
       properties:
@@ -7689,6 +8205,22 @@ components:
           maximum: 500000
           minimum: 0
           description: Monto cobrado en CLP
+        motivo:
+          type: string
+          maxLength: 200
+        recargos:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecargoConductorRequest'
+        peajes_reales:
+          type: integer
+          maximum: 500000
+          minimum: 0
+          nullable: true
+        comprobante:
+          type: string
+          nullable: true
+          maxLength: 200
       required:
       - metodo
       - monto
@@ -8043,6 +8575,79 @@ components:
       - monto
       - tipo
       - visible_pasajero
+    LineaCobro:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        tipo:
+          $ref: '#/components/schemas/TipoLineaEnum'
+        concepto:
+          type: string
+          maxLength: 160
+        cantidad:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+        monto:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          description: Con signo (CLP)
+        aplicado_por:
+          $ref: '#/components/schemas/AplicadoPorEnum'
+        visible_pasajero:
+          type: boolean
+        motivo:
+          type: string
+          nullable: true
+          maxLength: 200
+        estado:
+          $ref: '#/components/schemas/EstadoLineaEnum'
+        tiene_comprobante:
+          type: boolean
+          readOnly: true
+        resuelto_por:
+          type: string
+          readOnly: true
+          nullable: true
+        resuelto_en:
+          type: string
+          format: date-time
+          nullable: true
+        motivo_resolucion:
+          type: string
+          nullable: true
+          maxLength: 200
+        creado_en:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - concepto
+      - creado_en
+      - id
+      - monto
+      - resuelto_por
+      - tiene_comprobante
+      - tipo
+    LineaParaLaApp:
+      type: object
+      properties:
+        tipo:
+          type: string
+        concepto:
+          type: string
+        monto:
+          type: integer
+        estado:
+          type: string
+      required:
+      - concepto
+      - estado
+      - monto
+      - tipo
     LoginRequest:
       type: object
       properties:
@@ -8523,6 +9128,18 @@ components:
         * `SISTEMA` - Sistema
         * `NO_CONFIRMADA` - No confirmada
         * `CONVENIO` - Rechazada por el convenio
+    OrigenEnum:
+      enum:
+      - PRECIO_FIJO
+      - REGLA
+      - GENERAL
+      - MANUAL
+      type: string
+      description: |-
+        * `PRECIO_FIJO` - Precio fijo
+        * `REGLA` - Regla
+        * `GENERAL` - Regla general
+        * `MANUAL` - Manual
     PagaEnum:
       enum:
       - PASAJERO
@@ -9362,6 +9979,19 @@ components:
     PatchedViajeEditarRequest:
       type: object
       properties:
+        km_estimados:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          nullable: true
+        minutos_estimados:
+          type: integer
+          maximum: 1440
+          minimum: 0
+          nullable: true
+        categoria_pedida:
+          type: integer
+          nullable: true
         sentido:
           $ref: '#/components/schemas/SentidoEnum'
         origen_dir:
@@ -9429,6 +10059,19 @@ components:
         geocerca:
           type: integer
           nullable: true
+    PeajesParaLaApp:
+      type: object
+      properties:
+        modo:
+          type: string
+        paga:
+          type: string
+        requiere_comprobante:
+          type: boolean
+      required:
+      - modo
+      - paga
+      - requiere_comprobante
     PedidoRecibido:
       type: object
       description: 'HU-42: con cuenta, la respuesta trae el número de la reserva (el
@@ -9860,6 +10503,42 @@ components:
             type: integer
       required:
       - precio
+    PrecioManualRequest:
+      type: object
+      properties:
+        monto:
+          type: integer
+          maximum: 500000
+          minimum: 0
+        motivo:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+      - monto
+      - motivo
+    PrecioResumen:
+      type: object
+      properties:
+        estado:
+          type: string
+          description: ESTIMADA, FIJA o POR_CALCULAR
+        origen:
+          type: string
+          nullable: true
+        nombre:
+          type: string
+        por_calcular:
+          type: string
+          nullable: true
+        total:
+          type: integer
+      required:
+      - estado
+      - nombre
+      - origen
+      - por_calcular
+      - total
     PrivacidadAceptada:
       type: object
       properties:
@@ -9983,6 +10662,20 @@ components:
       - id
       - nombre
       - tipo
+    RecargoConductorRequest:
+      type: object
+      properties:
+        recargo:
+          type: integer
+        cantidad:
+          type: integer
+          minimum: 0
+        monto:
+          type: integer
+          maximum: 500000
+          minimum: 0
+      required:
+      - recargo
     RecargoManualRequest:
       type: object
       properties:
@@ -9996,6 +10689,22 @@ components:
           minimum: 0
       required:
       - recargo
+    RecargoParaLaApp:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        tipo:
+          type: string
+        valor:
+          type: integer
+      required:
+      - id
+      - nombre
+      - tipo
+      - valor
     RecargoRequest:
       type: object
       description: Los serializadores de contenido reciben la versión en el contexto
@@ -10649,6 +11358,16 @@ components:
       required:
       - cantidad
       - estado
+    ResolverAjusteRequest:
+      type: object
+      properties:
+        aprobar:
+          type: boolean
+        motivo:
+          type: string
+          maxLength: 200
+      required:
+      - aprobar
     RespuestaAsignacion:
       type: object
       properties:
@@ -10665,6 +11384,16 @@ components:
       - estado_viaje
       - resultado
       - viaje
+    RespuestaCotizacion:
+      type: object
+      properties:
+        cotizacion:
+          allOf:
+          - $ref: '#/components/schemas/CotizacionViaje'
+          nullable: true
+          description: null si se tomó sin tarifa vigente
+      required:
+      - cotizacion
     RespuestaSugerencias:
       type: object
       properties:
@@ -11293,6 +12022,22 @@ components:
         * `VUELO_CANCELADO` - Vuelo cancelado
         * `VUELO_DESVIADO` - Vuelo desviado
         * `SIN_DATOS` - Sin datos de la API
+    TipoLineaEnum:
+      enum:
+      - BASE
+      - RECARGO
+      - DESCUENTO
+      - REDONDEO
+      - PEAJE
+      - AJUSTE
+      type: string
+      description: |-
+        * `BASE` - Precio base
+        * `RECARGO` - Recargo
+        * `DESCUENTO` - Descuento
+        * `REDONDEO` - Redondeo
+        * `PEAJE` - Peaje
+        * `AJUSTE` - Ajuste
     TipoReservaEnum:
       enum:
       - NORMAL
@@ -12157,6 +12902,24 @@ components:
           type: string
           format: uuid
           nullable: true
+        km_estimados:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          nullable: true
+        minutos_estimados:
+          type: integer
+          maximum: 1440
+          minimum: 0
+          nullable: true
+        categoria_pedida:
+          type: integer
+          nullable: true
+        precio:
+          allOf:
+          - $ref: '#/components/schemas/PrecioResumen'
+          nullable: true
+          readOnly: true
       required:
       - acompanantes
       - alerta_vuelo
@@ -12171,6 +12934,7 @@ components:
       - id
       - origen
       - pasajero
+      - precio
       - recogida_en
       - sin_confirmar
       - vehiculo
@@ -12216,6 +12980,11 @@ components:
           type: integer
           nullable: true
           description: Tarifa acordada (CLP), si la hay
+        cobro:
+          allOf:
+          - $ref: '#/components/schemas/CobroParaLaApp'
+          nullable: true
+          description: 'CC-28: null si la empresa no usa tarifas'
         convenio:
           type: boolean
           description: El viaje pertenece a un convenio
@@ -12234,6 +13003,7 @@ components:
             * `DIRECCION` - DIRECCION
       required:
       - acompanantes
+      - cobro
       - convenio
       - destino
       - detalle_vuelo
@@ -12250,6 +13020,19 @@ components:
     ViajeCrearRequest:
       type: object
       properties:
+        km_estimados:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          nullable: true
+        minutos_estimados:
+          type: integer
+          maximum: 1440
+          minimum: 0
+          nullable: true
+        categoria_pedida:
+          type: integer
+          nullable: true
         pasajero:
           $ref: '#/components/schemas/PasajeroEntradaRequest'
         canal:
@@ -12507,6 +13290,24 @@ components:
           type: string
           format: uuid
           nullable: true
+        km_estimados:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          nullable: true
+        minutos_estimados:
+          type: integer
+          maximum: 1440
+          minimum: 0
+          nullable: true
+        categoria_pedida:
+          type: integer
+          nullable: true
+        precio:
+          allOf:
+          - $ref: '#/components/schemas/PrecioResumen'
+          nullable: true
+          readOnly: true
         historial:
           type: array
           items:
@@ -12540,6 +13341,7 @@ components:
       - id
       - origen
       - pasajero
+      - precio
       - recogida_en
       - sin_confirmar
       - vehiculo
