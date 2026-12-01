@@ -19,3 +19,5 @@ channels-redis==4.3.0
 celery[redis]==5.5.3
 # CC-28 (HU-81, DC-96): importar y exportar Excel (.xlsx). Puro Python, sirve en ARM64.
 openpyxl==3.1.5
+# CC-28 (HU-82, DC-92): feriados de Chile para las reglas de la tarifa (licencia MIT).
+holidays==0.105

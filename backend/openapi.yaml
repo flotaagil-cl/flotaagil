@@ -4083,6 +4083,49 @@ paths:
               schema:
                 $ref: '#/components/schemas/InformeExcel'
           description: ''
+  /api/tarifas/programada/cancelar/:
+    post:
+      operationId: tarifas_programada_cancelar_create
+      summary: Cancelar la versión programada (auditado)
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumenTarifas'
+          description: ''
+  /api/tarifas/publicar/:
+    post:
+      operationId: tarifas_publicar_create
+      description: Responde 400 con `errores` y `avisos` si la tarifa tiene errores.
+        Los viajes con precio fijado no cambian.
+      summary: Publicar el borrador de inmediato o programado (auditado)
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicarRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PublicarRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PublicarRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumenTarifas'
+          description: ''
   /api/tarifas/recargos/:
     get:
       operationId: tarifas_recargos_list
@@ -4429,6 +4472,33 @@ paths:
                 items:
                   $ref: '#/components/schemas/Regla'
           description: ''
+  /api/tarifas/simular/:
+    post:
+      operationId: tarifas_simular_create
+      summary: Probar un viaje contra el borrador o la vigente
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimularRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SimularRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SimularRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cotizacion'
+          description: ''
   /api/tarifas/tramos-peaje/:
     get:
       operationId: tarifas_tramos_peaje_list
@@ -4590,6 +4660,21 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/tarifas/validar/:
+    get:
+      operationId: tarifas_validar_retrieve
+      summary: Errores, avisos y cambios del borrador antes de publicar
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Revision'
+          description: ''
   /api/tarifas/versiones/:
     get:
       operationId: tarifas_versiones_list
@@ -6194,6 +6279,51 @@ components:
       required:
       - password_actual
       - password_nueva
+    Cambios:
+      type: object
+      properties:
+        precios_fijos:
+          $ref: '#/components/schemas/CambiosTipo'
+        reglas:
+          $ref: '#/components/schemas/CambiosTipo'
+        recargos:
+          $ref: '#/components/schemas/CambiosTipo'
+        zonas:
+          $ref: '#/components/schemas/CambiosTipo'
+        porticos:
+          $ref: '#/components/schemas/CambiosTipo'
+      required:
+      - porticos
+      - precios_fijos
+      - recargos
+      - reglas
+      - zonas
+    CambiosTipo:
+      type: object
+      properties:
+        agregados:
+          type: integer
+        quitados:
+          type: integer
+        cambiados:
+          type: integer
+      required:
+      - agregados
+      - cambiados
+      - quitados
+    CambiosTipoVersion:
+      type: object
+      properties:
+        agregados:
+          type: integer
+        quitados:
+          type: integer
+        cambiados:
+          type: integer
+      required:
+      - agregados
+      - cambiados
+      - quitados
     CanalEnum:
       enum:
       - WEB
@@ -7142,6 +7272,77 @@ components:
       required:
       - lat
       - lon
+    Cotizacion:
+      type: object
+      properties:
+        version:
+          type: integer
+          description: Número de la versión usada
+        origen_precio:
+          type: string
+          nullable: true
+          description: PRECIO_FIJO | REGLA | GENERAL
+        nombre:
+          type: string
+        nombre_publico:
+          type: string
+        lineas:
+          type: array
+          items:
+            $ref: '#/components/schemas/Linea'
+        base:
+          type: integer
+        recargos:
+          type: integer
+        descuento:
+          type: integer
+        redondeo:
+          type: integer
+        subtotal:
+          type: integer
+        peajes:
+          type: integer
+        total:
+          type: integer
+          description: Lo que cobra el conductor
+        por_calcular:
+          type: string
+          nullable: true
+        origen_comuna:
+          type: string
+          nullable: true
+        destino_comuna:
+          type: string
+          nullable: true
+        origen_zonas:
+          type: array
+          items:
+            type: string
+        destino_zonas:
+          type: array
+          items:
+            type: string
+        feriado:
+          type: boolean
+      required:
+      - base
+      - descuento
+      - destino_comuna
+      - destino_zonas
+      - feriado
+      - lineas
+      - nombre
+      - nombre_publico
+      - origen_comuna
+      - origen_precio
+      - origen_zonas
+      - peajes
+      - por_calcular
+      - recargos
+      - redondeo
+      - subtotal
+      - total
+      - version
     CrearCuentaRequest:
       type: object
       description: 'HU-35: cuenta opcional del pasajero en la empresa del portal.'
@@ -7792,6 +7993,16 @@ components:
           type: integer
       required:
       - usuario
+    ItemRevision:
+      type: object
+      properties:
+        donde:
+          type: string
+        mensaje:
+          type: string
+      required:
+      - donde
+      - mensaje
     LeidoRequest:
       type: object
       properties:
@@ -7810,6 +8021,28 @@ components:
         * `A1` - A1
         * `A2` - A2
         * `A3` - A3
+    Linea:
+      type: object
+      properties:
+        tipo:
+          type: string
+        concepto:
+          type: string
+        cantidad:
+          type: integer
+        monto:
+          type: integer
+        aplicado_por:
+          type: string
+        visible_pasajero:
+          type: boolean
+      required:
+      - aplicado_por
+      - cantidad
+      - concepto
+      - monto
+      - tipo
+      - visible_pasajero
     LoginRequest:
       type: object
       properties:
@@ -7881,6 +8114,27 @@ components:
       - posicion
       - total
       - zona
+    LugarSimuladoRequest:
+      type: object
+      description: Un punto (lat y lon), una comuna (código CUT) o una zona de la
+        tarifa (nombre).
+      properties:
+        lat:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+        lon:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+        comuna:
+          type: string
+          minLength: 1
+        zona:
+          type: string
+          minLength: 1
     Mensaje:
       type: object
       properties:
@@ -9617,6 +9871,17 @@ components:
       required:
       - aceptada_en
       - version
+    PublicarRequest:
+      type: object
+      properties:
+        vigente_desde:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'Vacío: de inmediato'
+        nota:
+          type: string
+          maxLength: 200
     Punto:
       type: object
       properties:
@@ -9718,6 +9983,19 @@ components:
       - id
       - nombre
       - tipo
+    RecargoManualRequest:
+      type: object
+      properties:
+        recargo:
+          type: integer
+        cantidad:
+          type: integer
+          minimum: 0
+        monto:
+          type: integer
+          minimum: 0
+      required:
+      - recargo
     RecargoRequest:
       type: object
       description: Los serializadores de contenido reciben la versión en el contexto
@@ -10493,6 +10771,28 @@ components:
       - id
       - numero
       - vigente_desde
+    Revision:
+      type: object
+      properties:
+        errores:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemRevision'
+        avisos:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemRevision'
+        cambios:
+          allOf:
+          - $ref: '#/components/schemas/Cambios'
+          description: Contra la versión vigente
+        puede_publicar:
+          type: boolean
+      required:
+      - avisos
+      - cambios
+      - errores
+      - puede_publicar
     RolEnum:
       enum:
       - ADMINISTRADOR
@@ -10548,6 +10848,73 @@ components:
       required:
       - access
       - usuario
+    SimularRequest:
+      type: object
+      properties:
+        version:
+          $ref: '#/components/schemas/VersionEnum'
+        origen:
+          $ref: '#/components/schemas/LugarSimuladoRequest'
+        destino:
+          $ref: '#/components/schemas/LugarSimuladoRequest'
+        fecha_hora:
+          type: string
+          format: date-time
+        km:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          nullable: true
+        minutos:
+          type: integer
+          minimum: 0
+          nullable: true
+        categoria:
+          type: integer
+          nullable: true
+        pasajeros:
+          type: integer
+          maximum: 7
+          minimum: 1
+          default: 1
+        maletas:
+          type: integer
+          maximum: 20
+          minimum: 0
+          default: 0
+        convenio:
+          type: integer
+          nullable: true
+        canal:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/CanalEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        tipo_reserva:
+          allOf:
+          - $ref: '#/components/schemas/TipoReservaEnum'
+          default: NORMAL
+        horas:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,1})?$
+          nullable: true
+        espera_min:
+          type: integer
+          minimum: 0
+          nullable: true
+        peajes_reales:
+          type: integer
+          minimum: 0
+          nullable: true
+        recargos:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecargoManualRequest'
+      required:
+      - destino
+      - fecha_hora
+      - origen
     SolicitudConvenioPublicaRequest:
       type: object
       description: 'HU-53 (CC-22): solicitud pública de convenio, sin cuenta.'
@@ -10926,6 +11293,14 @@ components:
         * `VUELO_CANCELADO` - Vuelo cancelado
         * `VUELO_DESVIADO` - Vuelo desviado
         * `SIN_DATOS` - Sin datos de la API
+    TipoReservaEnum:
+      enum:
+      - NORMAL
+      - POR_HORA
+      type: string
+      description: |-
+        * `NORMAL` - NORMAL
+        * `POR_HORA` - POR_HORA
     TipoVueloEnum:
       enum:
       - NACIONAL
@@ -11577,7 +11952,14 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        cambios:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/CambiosTipoVersion'
+          readOnly: true
+          description: Contra la versión anterior
       required:
+      - cambios
       - creada_en
       - creada_por
       - estado
@@ -11588,6 +11970,14 @@ components:
       - publicada_por
       - usar_precios_fijos
       - vigente_desde
+    VersionEnum:
+      enum:
+      - borrador
+      - vigente
+      type: string
+      description: |-
+        * `borrador` - borrador
+        * `vigente` - vigente
     VersionEstadoEnum:
       enum:
       - BORRADOR

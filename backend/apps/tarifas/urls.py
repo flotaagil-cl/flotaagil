@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
-from . import views
+from . import simulacion, views
 
 router = SimpleRouter()
 router.register("zonas", views.ZonaViewSet, basename="tarifa-zona")
@@ -18,6 +18,14 @@ urlpatterns = [
     path("borrador/", views.BorradorView.as_view(), name="tarifas-borrador"),
     path("versiones/", views.VersionesView.as_view(), name="tarifas-versiones"),
     path("comunas/", views.ComunasView.as_view(), name="tarifas-comunas"),
+    path("validar/", simulacion.ValidarView.as_view(), name="tarifas-validar"),
+    path("simular/", simulacion.SimularView.as_view(), name="tarifas-simular"),
+    path("publicar/", simulacion.PublicarView.as_view(), name="tarifas-publicar"),
+    path(
+        "programada/cancelar/",
+        simulacion.CancelarProgramadaView.as_view(),
+        name="tarifas-cancelar-programada",
+    ),
     path("politica-peajes/", views.PoliticaPeajesView.as_view(), name="tarifas-politica-peajes"),
     path("politica-cobro/", views.PoliticaCobroView.as_view(), name="tarifas-politica-cobro"),
     *router.urls,

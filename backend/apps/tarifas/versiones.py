@@ -38,6 +38,10 @@ def vigente(empresa_id: int) -> VersionTarifa | None:
     return VersionTarifa.objects.filter(empresa_id=empresa_id, estado=EstadoVersion.VIGENTE).first()
 
 
+def programada(empresa_id: int) -> VersionTarifa | None:
+    return VersionTarifa.objects.filter(empresa_id=empresa_id, estado=EstadoVersion.PROGRAMADA).first()
+
+
 def borrador(empresa_id: int) -> VersionTarifa | None:
     return VersionTarifa.objects.filter(empresa_id=empresa_id, estado=EstadoVersion.BORRADOR).first()
 
@@ -85,7 +89,8 @@ def obtener_borrador(usuario) -> VersionTarifa:
         nuevo = VersionTarifa.objects.create(
             empresa_id=usuario.empresa_id, numero=ultimo + 1, creada_por=usuario
         )
-        base = vigente(usuario.empresa_id)
+        # Si hay una versión programada, se parte de ella: es la que regirá después.
+        base = programada(usuario.empresa_id) or vigente(usuario.empresa_id)
         if base:
             copiar(base, nuevo)
         else:

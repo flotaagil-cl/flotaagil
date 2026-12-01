@@ -2207,6 +2207,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tarifas/programada/cancelar/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancelar la versión programada (auditado) */
+        post: operations["tarifas_programada_cancelar_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/publicar/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publicar el borrador de inmediato o programado (auditado)
+         * @description Responde 400 con `errores` y `avisos` si la tarifa tiene errores. Los viajes con precio fijado no cambian.
+         */
+        post: operations["tarifas_publicar_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tarifas/recargos/": {
         parameters: {
             query?: never;
@@ -2303,6 +2340,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tarifas/simular/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Probar un viaje contra el borrador o la vigente */
+        post: operations["tarifas_simular_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tarifas/tramos-peaje/": {
         parameters: {
             query?: never;
@@ -2339,6 +2393,23 @@ export interface paths {
         head?: never;
         /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
         patch: operations["tarifas_tramos_peaje_partial_update"];
+        trace?: never;
+    };
+    "/api/tarifas/validar/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Errores, avisos y cambios del borrador antes de publicar */
+        get: operations["tarifas_validar_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/tarifas/versiones/": {
@@ -3044,6 +3115,23 @@ export interface components {
             password_actual: string;
             password_nueva: string;
         };
+        Cambios: {
+            precios_fijos: components["schemas"]["CambiosTipo"];
+            reglas: components["schemas"]["CambiosTipo"];
+            recargos: components["schemas"]["CambiosTipo"];
+            zonas: components["schemas"]["CambiosTipo"];
+            porticos: components["schemas"]["CambiosTipo"];
+        };
+        CambiosTipo: {
+            agregados: number;
+            quitados: number;
+            cambiados: number;
+        };
+        CambiosTipoVersion: {
+            agregados: number;
+            quitados: number;
+            cambiados: number;
+        };
         /**
          * @description * `WEB` - Portal web
          *     * `WHATSAPP` - WhatsApp
@@ -3407,6 +3495,29 @@ export interface components {
             /** Format: double */
             lon: number;
         };
+        Cotizacion: {
+            /** @description Número de la versión usada */
+            version: number;
+            /** @description PRECIO_FIJO | REGLA | GENERAL */
+            origen_precio: string | null;
+            nombre: string;
+            nombre_publico: string;
+            lineas: components["schemas"]["Linea"][];
+            base: number;
+            recargos: number;
+            descuento: number;
+            redondeo: number;
+            subtotal: number;
+            peajes: number;
+            /** @description Lo que cobra el conductor */
+            total: number;
+            por_calcular: string | null;
+            origen_comuna: string | null;
+            destino_comuna: string | null;
+            origen_zonas: string[];
+            destino_zonas: string[];
+            feriado: boolean;
+        };
         /** @description HU-35: cuenta opcional del pasajero en la empresa del portal. */
         CrearCuentaRequest: {
             nombre: string;
@@ -3707,6 +3818,10 @@ export interface components {
         IntegranteRequest: {
             usuario: number;
         };
+        ItemRevision: {
+            donde: string;
+            mensaje: string;
+        };
         LeidoRequest: {
             hasta: number;
         };
@@ -3717,6 +3832,14 @@ export interface components {
          * @enum {string}
          */
         LicenciaClaseEnum: "A1" | "A2" | "A3";
+        Linea: {
+            tipo: string;
+            concepto: string;
+            cantidad: number;
+            monto: number;
+            aplicado_por: string;
+            visible_pasajero: boolean;
+        };
         LoginRequest: {
             /** Format: email */
             email: string;
@@ -3746,6 +3869,15 @@ export interface components {
             zona: string;
             /** Format: date-time */
             ingreso_en: string;
+        };
+        /** @description Un punto (lat y lon), una comuna (código CUT) o una zona de la tarifa (nombre). */
+        LugarSimuladoRequest: {
+            /** Format: double */
+            lat?: number;
+            /** Format: double */
+            lon?: number;
+            comuna?: string;
+            zona?: string;
         };
         Mensaje: {
             readonly id: number;
@@ -4502,6 +4634,14 @@ export interface components {
             aceptada_en: string;
             version: string;
         };
+        PublicarRequest: {
+            /**
+             * Format: date-time
+             * @description Vacío: de inmediato
+             */
+            vigente_desde?: string | null;
+            nota?: string;
+        };
         Punto: {
             direccion: string;
             /** Format: double */
@@ -4546,6 +4686,11 @@ export interface components {
             requiere_comprobante?: boolean;
             activo?: boolean;
             orden?: number;
+        };
+        RecargoManualRequest: {
+            recargo: number;
+            cantidad?: number;
+            monto?: number;
         };
         /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
         RecargoRequest: {
@@ -4864,6 +5009,13 @@ export interface components {
             /** Format: date-time */
             vigente_desde: string | null;
         };
+        Revision: {
+            errores: components["schemas"]["ItemRevision"][];
+            avisos: components["schemas"]["ItemRevision"][];
+            /** @description Contra la versión vigente */
+            cambios: components["schemas"]["Cambios"];
+            puede_publicar: boolean;
+        };
         /**
          * @description * `ADMINISTRADOR` - Administrador
          *     * `DESPACHADOR` - Despachador
@@ -4894,6 +5046,30 @@ export interface components {
         SesionPanel: {
             access: string;
             usuario: components["schemas"]["UsuarioSesion"];
+        };
+        SimularRequest: {
+            version?: components["schemas"]["VersionEnum"];
+            origen: components["schemas"]["LugarSimuladoRequest"];
+            destino: components["schemas"]["LugarSimuladoRequest"];
+            /** Format: date-time */
+            fecha_hora: string;
+            /** Format: decimal */
+            km?: string | null;
+            minutos?: number | null;
+            categoria?: number | null;
+            /** @default 1 */
+            pasajeros: number;
+            /** @default 0 */
+            maletas: number;
+            convenio?: number | null;
+            canal?: (components["schemas"]["CanalEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** @default NORMAL */
+            tipo_reserva: components["schemas"]["TipoReservaEnum"];
+            /** Format: decimal */
+            horas?: string | null;
+            espera_min?: number | null;
+            peajes_reales?: number | null;
+            recargos?: components["schemas"]["RecargoManualRequest"][];
         };
         /** @description HU-53 (CC-22): solicitud pública de convenio, sin cuenta. */
         SolicitudConvenioPublicaRequest: {
@@ -5068,6 +5244,12 @@ export interface components {
          * @enum {string}
          */
         TipoAlertaVueloEnum: "ETA_CAMBIADA" | "VUELO_CANCELADO" | "VUELO_DESVIADO" | "SIN_DATOS";
+        /**
+         * @description * `NORMAL` - NORMAL
+         *     * `POR_HORA` - POR_HORA
+         * @enum {string}
+         */
+        TipoReservaEnum: "NORMAL" | "POR_HORA";
         /**
          * @description * `NACIONAL` - Nacional
          *     * `INTERNACIONAL` - Internacional
@@ -5303,7 +5485,17 @@ export interface components {
             readonly publicada_por: string;
             /** Format: date-time */
             readonly publicada_en: string | null;
+            /** @description Contra la versión anterior */
+            readonly cambios: {
+                [key: string]: components["schemas"]["CambiosTipoVersion"];
+            };
         };
+        /**
+         * @description * `borrador` - borrador
+         *     * `vigente` - vigente
+         * @enum {string}
+         */
+        VersionEnum: "borrador" | "vigente";
         /**
          * @description * `BORRADOR` - Borrador
          *     * `PROGRAMADA` - Programada
@@ -9656,6 +9848,50 @@ export interface operations {
             };
         };
     };
+    tarifas_programada_cancelar_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumenTarifas"];
+                };
+            };
+        };
+    };
+    tarifas_publicar_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PublicarRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PublicarRequest"];
+                "multipart/form-data": components["schemas"]["PublicarRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumenTarifas"];
+                };
+            };
+        };
+    };
     tarifas_recargos_list: {
         parameters: {
             query?: {
@@ -9973,6 +10209,31 @@ export interface operations {
             };
         };
     };
+    tarifas_simular_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimularRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SimularRequest"];
+                "multipart/form-data": components["schemas"]["SimularRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cotizacion"];
+                };
+            };
+        };
+    };
     tarifas_tramos_peaje_list: {
         parameters: {
             query?: {
@@ -10115,6 +10376,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TramoPeaje"];
+                };
+            };
+        };
+    };
+    tarifas_validar_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revision"];
                 };
             };
         };

@@ -164,9 +164,16 @@ class VersionesView(APIView):
 
     @extend_schema(summary="Historial de versiones", responses=VersionSerializer(many=True))
     def get(self, request):
-        lista = VersionTarifa.objects.filter(empresa_id=request.user.empresa_id).select_related(
-            "creada_por", "publicada_por"
+        from .validacion import diferencias
+
+        lista = list(
+            VersionTarifa.objects.filter(empresa_id=request.user.empresa_id).select_related(
+                "creada_por", "publicada_por"
+            )
         )
+        # Ordenadas de la más nueva a la más antigua: cada una contra la que le sigue.
+        for version, anterior in zip(lista, [*lista[1:], None], strict=True):
+            version.cambios = diferencias(anterior, version)
         return Response(VersionSerializer(lista, many=True).data)
 
 
