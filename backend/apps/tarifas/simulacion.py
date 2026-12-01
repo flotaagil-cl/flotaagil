@@ -1,0 +1,267 @@
+"""CC-28 (HU-82): simulador y API de revisión y publicación (`/api/tarifas/validar|simular|publicar/`)."""
+
+from django.contrib.gis.geos import Point
+from django.utils import timezone
+from drf_spectacular.utils import extend_schema
+from rest_framework import serializers, status
+from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.reservas.models import Canal
+
+from . import calculo, publicacion, servicios, validacion, versiones
+from .models import Comuna, Zona
+from .serializers import ResumenTarifasSerializer
+from .views import CON_TARIFAS, ETIQUETA, puede_publicar, resumen
+
+
+class LugarSimuladoSerializer(serializers.Serializer):
+    """Un punto (lat y lon), una comuna (código CUT) o una zona de la tarifa (nombre)."""
+
+    lat = serializers.FloatField(required=False, min_value=-90, max_value=90)
+    lon = serializers.FloatField(required=False, min_value=-180, max_value=180)
+    comuna = serializers.CharField(required=False)
+    zona = serializers.CharField(required=False)
+
+    def validate(self, datos):
+        punto = "lat" in datos and "lon" in datos
+        if sum((punto, "comuna" in datos, "zona" in datos)) != 1:
+            raise serializers.ValidationError("Indica un punto (lat y lon), una comuna o una zona.")
+        if "comuna" in datos and not Comuna.objects.filter(codigo=datos["comuna"]).exists():
+            raise serializers.ValidationError({"comuna": ["Comuna desconocida."]})
+        return datos
+
+
+class RecargoManualSerializer(serializers.Serializer):
+    recargo = serializers.IntegerField()
+    cantidad = serializers.IntegerField(required=False, min_value=0)
+    monto = serializers.IntegerField(required=False, min_value=0)
+
+
+class SimularSerializer(serializers.Serializer):
+    version = serializers.ChoiceField(choices=["borrador", "vigente"], required=False)
+    origen = LugarSimuladoSerializer()
+    destino = LugarSimuladoSerializer()
+    fecha_hora = serializers.DateTimeField()
+    km = serializers.DecimalField(
+        max_digits=6, decimal_places=1, min_value=0, required=False, allow_null=True
+    )
+    minutos = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+    categoria = serializers.IntegerField(required=False, allow_null=True)
+    pasajeros = serializers.IntegerField(min_value=1, max_value=7, default=1)
+    maletas = serializers.IntegerField(min_value=0, max_value=20, default=0)
+    convenio = serializers.IntegerField(required=False, allow_null=True)
+    canal = serializers.ChoiceField(choices=Canal.choices, required=False, allow_null=True)
+    tipo_reserva = serializers.ChoiceField(choices=["NORMAL", "POR_HORA"], default="NORMAL")
+    horas = serializers.DecimalField(
+        max_digits=4, decimal_places=1, min_value=0, required=False, allow_null=True
+    )
+    espera_min = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+    peajes_reales = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+    recargos = RecargoManualSerializer(many=True, required=False)
+
+
+class LineaSerializer(serializers.Serializer):
+    tipo = serializers.CharField()
+    concepto = serializers.CharField()
+    cantidad = serializers.IntegerField()
+    monto = serializers.IntegerField()
+    aplicado_por = serializers.CharField()
+    visible_pasajero = serializers.BooleanField()
+
+
+class CotizacionSerializer(serializers.Serializer):
+    version = serializers.IntegerField(help_text="Número de la versión usada")
+    origen_precio = serializers.CharField(allow_null=True, help_text="PRECIO_FIJO | REGLA | GENERAL")
+    nombre = serializers.CharField()
+    nombre_publico = serializers.CharField()
+    lineas = LineaSerializer(many=True)
+    base = serializers.IntegerField()
+    recargos = serializers.IntegerField()
+    descuento = serializers.IntegerField()
+    redondeo = serializers.IntegerField()
+    subtotal = serializers.IntegerField()
+    peajes = serializers.IntegerField()
+    total = serializers.IntegerField(help_text="Lo que cobra el conductor")
+    por_calcular = serializers.CharField(allow_null=True)
+    origen_comuna = serializers.CharField(allow_null=True)
+    destino_comuna = serializers.CharField(allow_null=True)
+    origen_zonas = serializers.ListField(child=serializers.CharField())
+    destino_zonas = serializers.ListField(child=serializers.CharField())
+    feriado = serializers.BooleanField()
+
+
+def _ubicar(lugar: dict, version) -> tuple[str | None, frozenset]:
+    if "zona" in lugar:
+        if not Zona.objects.filter(version=version, nombre=lugar["zona"]).exists():
+            raise serializers.ValidationError({"zona": [f"La zona «{lugar['zona']}» no está en la tarifa."]})
+        return None, frozenset({lugar["zona"]})
+    punto = Point(lugar["lon"], lugar["lat"], srid=4326) if "lat" in lugar else None
+    comuna = lugar.get("comuna") or (servicios.comuna_de(punto) if punto else None)
+    return comuna, servicios.zonas_de(version, comuna, punto)
+
+
+def cotizacion_a_dict(cotizacion: calculo.Cotizacion, version, extra: dict) -> dict:
+    return {
+        "version": version.numero,
+        "origen_precio": cotizacion.origen,
+        "nombre": cotizacion.nombre,
+        "nombre_publico": cotizacion.nombre_publico,
+        "lineas": [linea.__dict__ for linea in cotizacion.lineas],
+        "base": cotizacion.base,
+        "recargos": cotizacion.recargos,
+        "descuento": cotizacion.descuento,
+        "redondeo": cotizacion.redondeo,
+        "subtotal": cotizacion.subtotal,
+        "peajes": cotizacion.peajes,
+        "total": cotizacion.total,
+        "por_calcular": cotizacion.por_calcular,
+        **extra,
+    }
+
+
+@extend_schema(tags=ETIQUETA)
+class SimularView(APIView):
+    permission_classes = CON_TARIFAS
+
+    @extend_schema(
+        summary="Probar un viaje contra el borrador o la vigente",
+        request=SimularSerializer,
+        responses=CotizacionSerializer,
+    )
+    def post(self, request):
+        entrada = SimularSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        d = entrada.validated_data
+        empresa_id = request.user.empresa_id
+        version = (
+            versiones.vigente(empresa_id)
+            if d.get("version") == "vigente"
+            else versiones.para_leer(empresa_id)
+        )
+        if version is None:
+            raise NotFound("Aún no hay una tarifa.")
+        origen_comuna, origen_zonas = _ubicar(d["origen"], version)
+        destino_comuna, destino_zonas = _ubicar(d["destino"], version)
+        momento = d["fecha_hora"]
+        feriado = servicios.es_feriado(empresa_id, timezone.localtime(momento).date())
+        datos = calculo.DatosViaje(
+            momento=momento,
+            origen_comuna=origen_comuna,
+            destino_comuna=destino_comuna,
+            origen_zonas=origen_zonas,
+            destino_zonas=destino_zonas,
+            metros=None if d.get("km") is None else int(d["km"] * 1000),
+            minutos=d.get("minutos"),
+            convenio_id=d.get("convenio"),
+            canal=d.get("canal"),
+            categoria_id=d.get("categoria"),
+            pasajeros=d["pasajeros"],
+            maletas=d["maletas"],
+            tipo_reserva=d["tipo_reserva"],
+            minutos_contratados=None if d.get("horas") is None else int(d["horas"] * 60),
+            espera_min=d.get("espera_min"),
+            feriado=feriado,
+            manuales=tuple(
+                calculo.RecargoManual(r["recargo"], r.get("cantidad"), r.get("monto"))
+                for r in d.get("recargos", [])
+            ),
+            peajes_reales=d.get("peajes_reales"),
+        )
+        cotizacion = calculo.cotizar(datos, servicios.cargar(version))
+        extra = {
+            "origen_comuna": origen_comuna,
+            "destino_comuna": destino_comuna,
+            "origen_zonas": sorted(origen_zonas),
+            "destino_zonas": sorted(destino_zonas),
+            "feriado": feriado,
+        }
+        return Response(cotizacion_a_dict(cotizacion, version, extra))
+
+
+class ItemRevisionSerializer(serializers.Serializer):
+    donde = serializers.CharField()
+    mensaje = serializers.CharField()
+
+
+class CambiosTipoSerializer(serializers.Serializer):
+    agregados = serializers.IntegerField()
+    quitados = serializers.IntegerField()
+    cambiados = serializers.IntegerField()
+
+
+class CambiosSerializer(serializers.Serializer):
+    precios_fijos = CambiosTipoSerializer()
+    reglas = CambiosTipoSerializer()
+    recargos = CambiosTipoSerializer()
+    zonas = CambiosTipoSerializer()
+    porticos = CambiosTipoSerializer()
+
+
+class RevisionSerializer(serializers.Serializer):
+    errores = ItemRevisionSerializer(many=True)
+    avisos = ItemRevisionSerializer(many=True)
+    cambios = CambiosSerializer(help_text="Contra la versión vigente")
+    puede_publicar = serializers.BooleanField()
+
+
+@extend_schema(tags=ETIQUETA)
+class ValidarView(APIView):
+    permission_classes = CON_TARIFAS
+
+    @extend_schema(
+        summary="Errores, avisos y cambios del borrador antes de publicar", responses=RevisionSerializer
+    )
+    def get(self, request):
+        borrador = versiones.borrador(request.user.empresa_id)
+        if borrador is None:
+            raise NotFound("No hay un borrador.")
+        revision = validacion.revisar(borrador)
+        cambios = validacion.diferencias(versiones.vigente(request.user.empresa_id), borrador)
+        return Response({**revision, "cambios": cambios, "puede_publicar": puede_publicar(request.user)})
+
+
+class PublicarSerializer(serializers.Serializer):
+    vigente_desde = serializers.DateTimeField(
+        required=False, allow_null=True, help_text="Vacío: de inmediato"
+    )
+    nota = serializers.CharField(max_length=200, required=False, allow_blank=True)
+
+
+@extend_schema(tags=ETIQUETA)
+class PublicarView(APIView):
+    permission_classes = CON_TARIFAS
+
+    @extend_schema(
+        summary="Publicar el borrador de inmediato o programado (auditado)",
+        description="Responde 400 con `errores` y `avisos` si la tarifa tiene errores. Los viajes con precio "
+        "fijado no cambian.",
+        request=PublicarSerializer,
+        responses={200: ResumenTarifasSerializer},
+    )
+    def post(self, request):
+        if not puede_publicar(request.user):
+            raise PermissionDenied("No tienes permiso para publicar la tarifa.")
+        entrada = PublicarSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        publicacion.publicar(
+            request.user,
+            vigente_desde=entrada.validated_data.get("vigente_desde"),
+            nota=entrada.validated_data.get("nota"),
+        )
+        return Response(resumen(request.user))
+
+
+@extend_schema(tags=ETIQUETA)
+class CancelarProgramadaView(APIView):
+    permission_classes = CON_TARIFAS
+
+    @extend_schema(
+        summary="Cancelar la versión programada (auditado)", request=None, responses=ResumenTarifasSerializer
+    )
+    def post(self, request):
+        if not puede_publicar(request.user):
+            raise PermissionDenied("No tienes permiso para publicar la tarifa.")
+        publicacion.cancelar_programada(request.user)
+        return Response(resumen(request.user), status=status.HTTP_200_OK)

@@ -199,6 +199,12 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(hour=3, minute=37),
         "options": {"expires": 3600},
     },
+    # CC-28 (HU-82): activa las tarifas programadas cuando llega su hora.
+    "activar-tarifas-cc28": {
+        "task": "apps.tarifas.tareas.activar_programadas",
+        "schedule": timedelta(seconds=60),
+        "options": {"expires": 60},
+    },
     "expirar-asignaciones-rn04": {
         "task": "apps.reservas.tareas.expirar_asignaciones",
         "schedule": timedelta(seconds=5),

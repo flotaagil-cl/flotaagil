@@ -399,7 +399,19 @@ class PoliticaCobroSerializer(_DeLaVersion):
         return limpios
 
 
+class CambiosTipoVersionSerializer(serializers.Serializer):
+    agregados = serializers.IntegerField()
+    quitados = serializers.IntegerField()
+    cambiados = serializers.IntegerField()
+
+
 class VersionSerializer(serializers.ModelSerializer):
+    cambios = serializers.DictField(
+        child=CambiosTipoVersionSerializer(),
+        read_only=True,
+        required=False,
+        help_text="Contra la versión anterior",
+    )
     publicada_por = serializers.CharField(source="publicada_por.nombre", default=None, read_only=True)
     creada_por = serializers.CharField(source="creada_por.nombre", default=None, read_only=True)
 
@@ -416,6 +428,7 @@ class VersionSerializer(serializers.ModelSerializer):
             "creada_en",
             "publicada_por",
             "publicada_en",
+            "cambios",
         ]
         read_only_fields = fields
 
