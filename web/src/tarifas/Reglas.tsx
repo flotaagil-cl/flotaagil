@@ -96,7 +96,7 @@ function TarjetaRegla({
               disabled={primera || moviendo}
               onClick={() => mover(regla.id, -1)}
             >
-              <Icono nombre="subir" />
+              <Icono nombre="arriba" />
             </button>
             <button
               type="button"

@@ -271,7 +271,7 @@
   display: grid;
   grid-template-columns: minmax(10rem, 1.2fr) minmax(8rem, 1fr) minmax(10rem, 1.6fr) auto;
   gap: var(--espacio-2);
-  align-items: end;
+  align-items: start;
 }
 
 @media (max-width: 44.99rem) {
@@ -445,4 +445,19 @@
   padding: var(--espacio-4);
   max-height: 70vh;
   overflow-y: auto;
+}
+
+/* Seis pestañas: en el celular se desplazan en horizontal (el diseño base reparte pocas en el ancho). */
+@media (max-width: 599px) {
+  .conPestanas [role='tablist'] {
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .conPestanas [role='tab'] {
+    flex: 0 0 auto;
+    margin-right: 12px;
+    padding: 8px 6px;
+    white-space: nowrap;
+  }
 }

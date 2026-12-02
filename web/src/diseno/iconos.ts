@@ -12,6 +12,7 @@ export const ICONOS = {
   derecha: 'm9 6 6 6-6 6',
   atras: 'm15 6-6 6 6 6',
   abajo: 'm6 9 6 6 6-6',
+  arriba: 'm6 15 6-6 6 6',
   mensaje: 'M4 5h16v11H9l-5 4V5Z',
   check: 'm5 12.5 4.5 4.5L19 7.5',
   cerrar: 'M6 6l12 12M18 6 6 18',

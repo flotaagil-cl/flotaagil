@@ -1,6 +1,6 @@
 /** CC-28 (HU-84): nombres en castellano y frases de reglas, condiciones y recargos (precios siempre como $20.000). */
 
-import { escribirPared, formatearFechaHora, formatearPared, paredDe } from '../hora/hora';
+import { escribirPared, formatearFecha, formatearFechaHora, formatearPared, hoy, paredDe } from '../hora/hora';
 import type { Condicion, Formula, Recargo, Regla } from './api';
 
 const formatoPesos = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
@@ -276,14 +276,14 @@ export function ajustar(precio: number, porcentaje: number, subir: boolean, redo
   return redondeo > 0 ? Math.ceil(nuevo / redondeo) * redondeo : nuevo;
 }
 
-export function estadoRegla(regla: Pick<Regla, 'activa' | 'vigente_desde' | 'vigente_hasta'>, ahora = Date.now()) {
+export function estadoRegla(regla: Pick<Regla, 'activa' | 'vigente_desde' | 'vigente_hasta'>, hoyEnSantiago = hoy()) {
   if (!regla.activa) return { texto: 'Desactivada', tono: 'neutra' as const };
-  if (regla.vigente_hasta && Date.parse(regla.vigente_hasta) < ahora) return { texto: 'Vencida', tono: 'neutra' as const };
-  if (regla.vigente_desde && Date.parse(regla.vigente_desde) > ahora) {
-    const hasta = regla.vigente_hasta ? ` al ${fechaCorta(regla.vigente_hasta)}` : '';
-    return { texto: `Programada del ${fechaCorta(regla.vigente_desde)}${hasta}`, tono: 'revision' as const };
+  if (regla.vigente_hasta && regla.vigente_hasta < hoyEnSantiago) return { texto: 'Vencida', tono: 'neutra' as const };
+  if (regla.vigente_desde && regla.vigente_desde > hoyEnSantiago) {
+    const hasta = regla.vigente_hasta ? ` al ${formatearFecha(regla.vigente_hasta)}` : '';
+    return { texto: `Programada del ${formatearFecha(regla.vigente_desde)}${hasta}`, tono: 'revision' as const };
   }
-  return { texto: regla.vigente_hasta ? `Activa hasta el ${fechaCorta(regla.vigente_hasta)}` : 'Activa', tono: 'ok' as const };
+  return { texto: regla.vigente_hasta ? `Activa hasta el ${formatearFecha(regla.vigente_hasta)}` : 'Activa', tono: 'ok' as const };
 }
 
 /** Valor inicial al cambiar de dato u operador. */

@@ -1,6 +1,6 @@
 /** CC-28 (HU-84): panel «Tarifas». Encabezado con la vigente y el borrador, y las seis pestañas. */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Aviso } from '../componentes/Aviso';
 import { Boton } from '../diseno/Boton';
@@ -46,6 +46,12 @@ export function Tarifas() {
   const Contenido = CONTENIDO[activa];
   const datos = resumen.data;
 
+  // En el celular las pestañas se desplazan: la activa queda a la vista.
+  useEffect(() => {
+    const pestana = document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (typeof pestana?.scrollIntoView === 'function') pestana.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activa]);
+
   return (
     <section>
       <div className={t.encabezado}>
@@ -83,6 +89,7 @@ export function Tarifas() {
       {datos?.borrador && !datos.puede_publicar && <Aviso>Puedes editar el borrador; publicarlo lo hace el administrador.</Aviso>}
       {resumen.isError && <Aviso tipo="error">{mensajeDeError(resumen.error)}</Aviso>}
 
+      <div className={t.conPestanas}>
       <Pestanas
         etiqueta="Secciones de la tarifa"
         pestanas={PESTANAS}
@@ -91,6 +98,7 @@ export function Tarifas() {
       >
         <Contenido />
       </Pestanas>
+      </div>
 
       <DialogoPublicar abierto={dialogo === 'publicar'} onCerrar={() => setDialogo(null)} />
       <DialogoHistorial abierto={dialogo === 'historial'} onCerrar={() => setDialogo(null)} resumen={datos} />

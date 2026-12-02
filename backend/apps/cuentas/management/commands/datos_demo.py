@@ -23,6 +23,7 @@ from apps.cuentas import demo_apariencia
 from apps.cuentas.models import Empresa, Plan, Rol, Usuario
 from apps.flota import demo as demo_flota
 from apps.reservas import demo as demo_reservas
+from apps.tarifas import demo as demo_tarifas
 
 SEMILLA = 2026
 
@@ -118,6 +119,7 @@ class Command(BaseCommand):
                 demo_chat.cargar(empresa, conductores)
                 demo_chat.historial_whatsapp(empresa)
                 demo_apariencia.cargar(empresa)  # CC-27: paleta y logo sintético en Transportes Andes
+                demo_tarifas.cargar(empresa)  # CC-28: tarifa vigente y un borrador en Transportes Andes
 
         self.stdout.write(
             self.style.SUCCESS(

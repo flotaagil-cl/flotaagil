@@ -139,7 +139,10 @@ export function Zonas() {
   return (
     <div className={t.columna}>
       <div className={t.barra}>
-        <p className={t.ayuda}>Agrupa comunas (por ejemplo «Oriente») o usa una geocerca (por ejemplo, el aeropuerto) para nombrar lugares en precios y reglas.</p>
+        <p className={t.ayuda}>
+          Agrupa comunas (por ejemplo «Oriente») o usa una geocerca (por ejemplo, el aeropuerto) para nombrar lugares en precios y reglas.
+          Límites comunales: Biblioteca del Congreso Nacional de Chile (referenciales).
+        </p>
         <Boton variante="secundario" onClick={() => setEditando({ tipo: 'AREA' })}>
           <Icono nombre="mapa" /> Zona desde una geocerca
         </Boton>

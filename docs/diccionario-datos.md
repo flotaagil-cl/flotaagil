@@ -336,7 +336,7 @@ Agregada por DC-97 (CC-28, HU-81).
 
 ## COMUNA
 
-Agregada por DC-88 (CC-28, HU-81). Catálogo compartido entre empresas.
+Agregada por DC-88 (CC-28, HU-81). Catálogo compartido entre empresas. Fuente: Biblioteca del Congreso Nacional de Chile, capa «División comunal» (DC-102); solo la Región Metropolitana.
 
 | Columna | Tipo | Nulo | Clave | Descripción | Dominio / restricción | Defecto | Clasificación |
 |---|---|---|---|---|---|---|---|

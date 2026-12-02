@@ -9,9 +9,7 @@ import { Casilla } from '../diseno/Campo';
 import { Icono } from '../diseno/Icono';
 import { enfocarPrimerError } from '../diseno/enfocarError';
 import { Esqueleto } from '../flota/componentes/comunes';
-import { CampoFechaHora } from '../formularios/CampoFechaHora';
 import { Campo } from '../formularios/Campo';
-import { aIso, campoDeInstante, instanteDeCampo, type ValorFechaHora } from '../hora/hora';
 import { useCategorias, useComunas, useGuardar, useLista, useRevision, type Condicion, type Formula, type Regla } from './api';
 import { EditorCondiciones } from './EditorCondiciones';
 import { erroresDeCampos } from './errores';
@@ -112,8 +110,9 @@ function Formulario({ regla }: { regla?: Regla }) {
   const [minimo, setMinimo] = useState(texto(regla?.minimo));
   const [maximo, setMaximo] = useState(texto(regla?.maximo));
   const [redondeo, setRedondeo] = useState(texto(regla?.redondeo));
-  const [desde, setDesde] = useState<ValorFechaHora>(regla?.vigente_desde ? campoDeInstante(regla.vigente_desde) : { pared: '', ocurrencia: 'primera' });
-  const [hasta, setHasta] = useState<ValorFechaHora>(regla?.vigente_hasta ? campoDeInstante(regla.vigente_hasta) : { pared: '', ocurrencia: 'primera' });
+  // La vigencia de una regla son fechas (días completos), no horas.
+  const [desde, setDesde] = useState(regla?.vigente_desde ?? '');
+  const [hasta, setHasta] = useState(regla?.vigente_hasta ?? '');
   const [descuentoTipo, setDescuentoTipo] = useState(regla?.descuento_tipo ?? '');
   const [descuentoValor, setDescuentoValor] = useState(texto(regla?.descuento_valor));
   const [conRecargos, setConRecargos] = useState<number[]>(regla?.recargos ?? []);
@@ -144,16 +143,6 @@ function Formulario({ regla }: { regla?: Regla }) {
     return resultado;
   }
 
-  function fecha(valor: ValorFechaHora, campo: string, locales: Texto): string | null {
-    if (!valor.pared) return null;
-    const instante = instanteDeCampo(valor);
-    if (!instante.ok) {
-      locales[campo] = instante.mensaje;
-      return null;
-    }
-    return aIso(instante.instante);
-  }
-
   const borrador = {
     formula,
     parametros: armarParametros(),
@@ -166,8 +155,9 @@ function Formulario({ regla }: { regla?: Regla }) {
     evento.preventDefault();
     const locales: Texto = {};
     if (!general && !nombre.trim()) locales.nombre = 'Indica el nombre.';
-    const vigenteDesde = fecha(desde, 'vigente_desde', locales);
-    const vigenteHasta = fecha(hasta, 'vigente_hasta', locales);
+    const vigenteDesde = desde || null;
+    const vigenteHasta = hasta || null;
+    if (vigenteDesde && vigenteHasta && vigenteHasta < vigenteDesde) locales.vigente_hasta = '«Hasta» no puede ser antes de «desde».';
     setErrores(locales);
     setGenerales([]);
     if (Object.keys(locales).length) return enfocarPrimerError(formulario.current);
@@ -372,8 +362,12 @@ function Formulario({ regla }: { regla?: Regla }) {
           </div>
           {!general && (
             <div className={t.grilla}>
-              <CampoFechaHora etiqueta="Rige desde (opcional)" nombre="vigente_desde" valor={desde} alCambiar={setDesde} error={errores.vigente_desde} />
-              <CampoFechaHora etiqueta="Rige hasta (opcional)" nombre="vigente_hasta" valor={hasta} alCambiar={setHasta} error={errores.vigente_hasta} />
+              <Campo etiqueta="Rige desde (opcional)" error={errores.vigente_desde}>
+                {(control) => <input {...control} type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />}
+              </Campo>
+              <Campo etiqueta="Rige hasta (opcional)" error={errores.vigente_hasta} ayuda="Incluye ese día.">
+                {(control) => <input {...control} type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />}
+              </Campo>
             </div>
           )}
           {(recargos.data ?? []).length > 0 && (
@@ -409,7 +403,7 @@ function Formulario({ regla }: { regla?: Regla }) {
       <aside className={t.lateral} aria-labelledby="asi-queda">
         <h2 id="asi-queda">Así queda</h2>
         <p className={t.frase}>
-          {general ? 'Cuando ninguna otra regla calza' : condiciones.length ? `Si ${condiciones.map((c) => condicionEnTexto(c, nombres).toLowerCase()).join(' y ')}` : 'En todos los viajes'}
+          {general ? 'Cuando ninguna otra regla calza' : condiciones.length ? `Cuando se cumple «${condiciones.map((c) => condicionEnTexto(c, nombres)).join('» y «')}»` : 'En todos los viajes'}
           {!general && pasaSobre ? ', aunque haya precio fijo' : ''}, cobra <strong>{cobraEnTexto(borrador)}</strong>.
         </p>
         {ejemplo !== null && (

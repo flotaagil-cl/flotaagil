@@ -35,7 +35,9 @@ describe('textos', () => {
     expect(ajustar(20000, 3, false, 0)).toBe(19400);
     expect(leerMonto('$20.000')).toBe(20000);
     expect(leerMonto('20,5')).toBeNull();
-    expect(estadoRegla({ activa: true, vigente_desde: '2099-01-01T00:00:00Z', vigente_hasta: null }).tono).toBe('revision');
+    expect(estadoRegla({ activa: true, vigente_desde: '2099-01-01', vigente_hasta: null }).tono).toBe('revision');
+    expect(estadoRegla({ activa: true, vigente_desde: '2026-01-01', vigente_hasta: '2026-03-31' }, '2026-04-01').texto).toBe('Vencida');
+    expect(estadoRegla({ activa: true, vigente_desde: null, vigente_hasta: '2026-03-31' }, '2026-03-31').texto).toBe('Activa hasta el 31-03-2026');
     expect(estadoRegla({ activa: false, vigente_desde: null, vigente_hasta: null }).texto).toBe('Desactivada');
   });
 });
@@ -159,7 +161,7 @@ describe('editar regla', () => {
     await userEvent.clear(precio);
     await userEvent.type(precio, '26000');
     const asiQueda = screen.getByRole('complementary', { name: 'Así queda' });
-    expect(within(asiQueda).getByText(/zona de origen es aeropuerto/)).toBeInTheDocument();
+    expect(within(asiQueda).getByText(/Zona de origen es Aeropuerto/)).toBeInTheDocument();
     expect(within(asiQueda).getAllByText('$26.000').length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole('button', { name: 'Guardar en el borrador' }));
     await waitFor(() => expect(router.state.location.search).toBe('?pestana=reglas'));
