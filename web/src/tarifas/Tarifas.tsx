@@ -200,7 +200,7 @@ function RevisionDelBorrador() {
       )}
       {intencionales > 0 && (
         <p className={t.ayuda}>
-          {intencionales} {intencionales === 1 ? 'aviso marcado' : 'avisos marcados'} como intencionales en esta versión.
+          {intencionales} {intencionales === 1 ? 'aviso marcado como intencional' : 'avisos marcados como intencionales'} en esta versión.
         </p>
       )}
     </div>

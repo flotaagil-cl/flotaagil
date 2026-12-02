@@ -33,6 +33,8 @@ function useOpciones(dato: Dato | undefined): Opcion[] {
   }
 }
 
+const INICIALES_DIAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+
 function numerico(dato: Dato) {
   return dato.tipo === 'categoria' || dato.tipo === 'dias';
 }
@@ -87,7 +89,30 @@ function ValorCondicion({ dato, condicion, onCambiar, error }: { dato: Dato; con
       </Campo>
     );
   }
-  if (varios || dato.tipo === 'dias') {
+  if (dato.tipo === 'dias') {
+    const elegidos = new Set((Array.isArray(condicion.valor) ? condicion.valor : []).map(Number));
+    const alternar = (i: number) =>
+      onCambiar((elegidos.has(i) ? [...elegidos].filter((x) => x !== i) : [...elegidos, i]).sort((x, y) => x - y));
+    return (
+      <fieldset className={t.seccion} aria-describedby={error ? `${id}-error` : undefined}>
+        <legend>Días</legend>
+        <div className={t.dias}>
+          {DIAS.map((dia, i) => (
+            <button key={dia} type="button" className={t.dia} aria-pressed={elegidos.has(i)} aria-label={dia} title={dia} onClick={() => alternar(i)}>
+              {INICIALES_DIAS[i]}
+            </button>
+          ))}
+        </div>
+        {error && (
+          <p id={`${id}-error`} className={t.errores} role="alert">
+            {error}
+          </p>
+        )}
+      </fieldset>
+    );
+  }
+
+  if (varios) {
     const elegidos = new Set((Array.isArray(condicion.valor) ? condicion.valor : []).map(String));
     const visibles = opciones.filter((o) => !filtro || o.texto.toLowerCase().includes(filtro.toLowerCase()));
     return (

@@ -1,18 +1,20 @@
-/** CC-28 (HU-84): pestaña «Recargos» y los feriados propios de la empresa (los nacionales vienen solos). */
+/** CC-28 (HU-84, pulido): pestaña «Recargos». Los feriados de la empresa están en Reglas › Calendario. */
 
 import { useRef, useState, type FormEvent } from 'react';
 import panel from '../componentes/panel.module.css';
 import { Aviso } from '../componentes/Aviso';
 import { Boton } from '../diseno/Boton';
+import { CampoMonto } from '../diseno/CampoMonto';
 import { Casilla } from '../diseno/Campo';
+import { Interruptor } from '../diseno/Interruptor';
 import { Dialogo } from '../diseno/Dialogo';
 import { Icono } from '../diseno/Icono';
 import { Insignia } from '../diseno/Tarjeta';
 import { enfocarPrimerError } from '../diseno/enfocarError';
 import { Celda, Esqueleto } from '../flota/componentes/comunes';
 import { Campo } from '../formularios/Campo';
-import { formatearFecha } from '../hora/hora';
 import { useBorrar, useGuardar, useLista, type Condicion, type Recargo } from './api';
+import { useAutoguardado } from './autoguardado';
 import { EditorCondiciones } from './EditorCondiciones';
 import { erroresDeCampos, mensajeDeError } from './errores';
 import { condicionEnTexto, condiciones, QUIEN_APLICA, TIPOS_RECARGO, valorRecargo } from './textos';
@@ -37,12 +39,12 @@ function FormularioRecargo({ recargo, onCerrar }: { recargo?: Recargo; onCerrar:
   const formulario = useRef<HTMLFormElement>(null);
   const [nombre, setNombre] = useState(recargo?.nombre ?? '');
   const [tipo, setTipo] = useState<Recargo['tipo']>(recargo?.tipo ?? 'FIJO');
-  const [valor, setValor] = useState(String(recargo?.valor ?? ''));
+  const [valor, setValor] = useState<number | null>(recargo?.valor ?? null);
   const [unidad, setUnidad] = useState(recargo?.unidad ?? 'MALETAS');
   const [incluida, setIncluida] = useState(String(recargo?.cantidad_incluida ?? 0));
   const [aplica, setAplica] = useState<Recargo['aplica']>(recargo?.aplica ?? 'AUTOMATICO');
   const [lista, setLista] = useState<Condicion[]>(condiciones(recargo?.condiciones));
-  const [tope, setTope] = useState(recargo?.tope ? String(recargo.tope) : '');
+  const [tope, setTope] = useState<number | null>(recargo?.tope ?? null);
   const [visible, setVisible] = useState(recargo?.visible_pasajero ?? true);
   const [comprobante, setComprobante] = useState(recargo?.requiere_comprobante ?? false);
   const [errores, setErrores] = useState<Record<string, string>>({});
@@ -52,7 +54,7 @@ function FormularioRecargo({ recargo, onCerrar }: { recargo?: Recargo; onCerrar:
     evento.preventDefault();
     const locales: Record<string, string> = {};
     if (!nombre.trim()) locales.nombre = 'Indica el nombre.';
-    if (tipo !== 'COSTO_REAL' && entero(valor) === null) locales.valor = 'Indica el valor.';
+    if (tipo !== 'COSTO_REAL' && valor === null) locales.valor = 'Indica el valor.';
     setErrores(locales);
     setGenerales([]);
     if (Object.keys(locales).length) return enfocarPrimerError(formulario.current);
@@ -61,12 +63,12 @@ function FormularioRecargo({ recargo, onCerrar }: { recargo?: Recargo; onCerrar:
         ...(recargo ? { id: recargo.id } : {}),
         nombre: nombre.trim(),
         tipo,
-        valor: tipo === 'COSTO_REAL' ? 0 : (entero(valor) ?? 0),
+        valor: tipo === 'COSTO_REAL' ? 0 : (valor ?? 0),
         unidad: tipo === 'POR_UNIDAD' ? unidad : null,
         cantidad_incluida: tipo === 'POR_UNIDAD' ? (entero(incluida) ?? 0) : 0,
         aplica,
         condiciones: aplica === 'AUTOMATICO' ? lista : [],
-        tope: entero(tope),
+        tope,
         visible_pasajero: visible,
         requiere_comprobante: comprobante,
       } as Partial<Recargo> & { id?: number },
@@ -100,10 +102,14 @@ function FormularioRecargo({ recargo, onCerrar }: { recargo?: Recargo; onCerrar:
               </select>
             )}
           </Campo>
-          {tipo !== 'COSTO_REAL' && (
-            <Campo etiqueta={tipo === 'PORCENTAJE' ? 'Porcentaje' : 'Valor'} error={errores.valor}>
-              {(control) => <input {...control} inputMode="numeric" value={valor} onChange={(e) => setValor(e.target.value)} />}
+          {tipo === 'PORCENTAJE' ? (
+            <Campo etiqueta="Porcentaje" error={errores.valor}>
+              {(control) => (
+                <input {...control} inputMode="numeric" value={valor ?? ''} onChange={(e) => setValor(entero(e.target.value.replace(/\D/g, '')))} />
+              )}
             </Campo>
+          ) : (
+            tipo !== 'COSTO_REAL' && <CampoMonto etiqueta="Valor" valor={valor} onCambiar={setValor} error={errores.valor} />
           )}
           {tipo === 'POR_UNIDAD' && (
             <>
@@ -120,9 +126,7 @@ function FormularioRecargo({ recargo, onCerrar }: { recargo?: Recargo; onCerrar:
               </Campo>
             </>
           )}
-          <Campo etiqueta="Tope (opcional)" error={errores.tope}>
-            {(control) => <input {...control} inputMode="numeric" value={tope} onChange={(e) => setTope(e.target.value)} />}
-          </Campo>
+          <CampoMonto etiqueta="Tope" valor={tope} onCambiar={setTope} placeholder="Sin tope" error={errores.tope} />
           <Campo etiqueta="Lo aplica" error={errores.aplica}>
             {(control) => (
               <select {...control} value={aplica} onChange={(e) => setAplica(e.target.value as Recargo['aplica'])}>
@@ -154,69 +158,10 @@ function FormularioRecargo({ recargo, onCerrar }: { recargo?: Recargo; onCerrar:
           Cancelar
         </Boton>
         <Boton type="submit" cargando={guardar.isPending}>
-          Guardar
+          {recargo ? 'Aplicar cambios' : 'Agregar recargo'}
         </Boton>
       </div>
     </form>
-  );
-}
-
-function Feriados() {
-  const lista = useLista('feriados');
-  const guardar = useGuardar('feriados');
-  const borrar = useBorrar('feriados');
-  const [fecha, setFecha] = useState('');
-  const [nombre, setNombre] = useState('');
-  const [errores, setErrores] = useState<Record<string, string>>({});
-
-  function agregar(evento: FormEvent) {
-    evento.preventDefault();
-    const locales: Record<string, string> = {};
-    if (!fecha) locales.fecha = 'Indica la fecha.';
-    if (!nombre.trim()) locales.nombre = 'Indica el motivo.';
-    setErrores(locales);
-    if (Object.keys(locales).length) return;
-    guardar.mutate(
-      { fecha, nombre: nombre.trim() },
-      {
-        onSuccess: () => {
-          setFecha('');
-          setNombre('');
-        },
-        onError: (error) => setErrores(erroresDeCampos(error, ['fecha', 'nombre']).campos),
-      },
-    );
-  }
-
-  return (
-    <section className={t.seccion} aria-labelledby="feriados-titulo">
-      <h2 id="feriados-titulo">Feriados de la empresa</h2>
-      <p className={t.ayuda}>Los feriados nacionales ya están incluidos. Agrega aquí los propios (por ejemplo, un aniversario de la ciudad).</p>
-      <form onSubmit={agregar} className={`${t.barra} ${t.barraFeriados}`} noValidate>
-        <Campo etiqueta="Fecha" error={errores.fecha}>
-          {(control) => <input {...control} type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />}
-        </Campo>
-        <Campo etiqueta="Motivo" error={errores.nombre}>
-          {(control) => <input {...control} maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} />}
-        </Campo>
-        <Boton type="submit" variante="secundario" cargando={guardar.isPending}>
-          Agregar feriado
-        </Boton>
-      </form>
-      {(lista.data ?? []).length > 0 && (
-        <ul className={t.chips} aria-label="Feriados de la empresa">
-          {lista.data!.map((f) => (
-            <li key={f.id} className={t.chip}>
-              {formatearFecha(f.fecha)} · {f.nombre}
-              <button type="button" className={t.botonIcono} aria-label={`Quitar el feriado ${f.nombre}`} onClick={() => borrar.mutate(f.id)}>
-                <Icono nombre="cerrar" tamano={16} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {borrar.isError && <Aviso tipo="error">{mensajeDeError(borrar.error)}</Aviso>}
-    </section>
   );
 }
 
@@ -226,11 +171,21 @@ export function Recargos() {
   const borrar = useBorrar('recargos');
   const [editando, setEditando] = useState<Recargo | 'nuevo' | null>(null);
   const [porBorrar, setPorBorrar] = useState<Recargo | null>(null);
+  const autoguardado = useAutoguardado();
+  const reglas = useLista('reglas');
+  const rutas = useLista('precios-fijos');
+  // Dónde se usa el recargo que se va a quitar (reglas y precios por ruta que lo suman).
+  const usos = porBorrar
+    ? [
+        ...(reglas.data ?? []).filter((r) => (r.recargos ?? []).includes(porBorrar.id)).map((r) => `la regla «${r.nombre}»`),
+        ...((rutas.data ?? []).some((p) => (p.recargos ?? []).includes(porBorrar.id)) ? ['precios por ruta'] : []),
+      ]
+    : [];
 
   return (
     <div className={t.columna}>
       <div className={t.barra}>
-        <p className={t.ayuda}>Los automáticos se suman solos cuando calzan; los demás los agrega quien se indica.</p>
+        <p className={t.ayuda}>Los automáticos se suman solos cuando aplican; los demás los agrega quien se indica (despacho, pasajero o conductor).</p>
         <Boton onClick={() => setEditando('nuevo')}>
           <Icono nombre="mas" /> Agregar recargo
         </Boton>
@@ -276,11 +231,10 @@ export function Recargos() {
                       <Insignia tono={TONO_APLICA[r.aplica]}>{QUIEN_APLICA.find((q) => q.valor === r.aplica)?.texto}</Insignia>
                     </Celda>
                     <Celda titulo="Activo">
-                      <input
-                        type="checkbox"
-                        aria-label={`${r.nombre} activo`}
-                        checked={r.activo ?? true}
-                        onChange={(e) => guardar.mutate({ id: r.id, activo: e.target.checked })}
+                      <Interruptor
+                        etiqueta={`Recargo ${r.nombre}`}
+                        activo={r.activo ?? true}
+                        onCambiar={(activo) => void autoguardado.guardar(() => guardar.mutateAsync({ id: r.id, activo }))}
                       />
                     </Celda>
                     <Celda titulo="Acciones">
@@ -300,11 +254,11 @@ export function Recargos() {
           </table>
         </div>
       )}
-      <Feriados />
       <DialogoRecargo recargo={editando} onCerrar={() => setEditando(null)} />
       <Dialogo abierto={porBorrar !== null} titulo="Quitar recargo" onCerrar={() => setPorBorrar(null)}>
         <div className={t.cuerpoDialogo}>
-          <p>¿Quitar «{porBorrar?.nombre}» del borrador? Las reglas y precios que lo suman dejarán de sumarlo.</p>
+          <p>¿Quitar «{porBorrar?.nombre}» del borrador?</p>
+          <p>{usos.length ? `Lo suman: ${usos.join(', ')}. Dejarán de sumarlo.` : 'Ninguna regla ni precio por ruta lo suma.'}</p>
         </div>
         <div className={t.pieDialogo}>
           <Boton variante="secundario" onClick={() => setPorBorrar(null)}>

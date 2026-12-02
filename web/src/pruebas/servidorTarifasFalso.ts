@@ -230,6 +230,13 @@ export class ServidorTarifasFalso {
       return { estado: 200, cuerpo: this.resumen };
     }
     if (ruta === '/api/tarifas/simular/') return { estado: 200, cuerpo: this.cotizacion };
+    if (ruta === '/api/tarifas/reglas/ejemplo/') {
+      // El motor de verdad está en el backend; aquí basta un total coherente para la pantalla.
+      const { formula, parametros } = cuerpo as { formula: string; parametros: Record<string, number> };
+      const total = formula === 'FIJO' ? parametros.precio : (parametros.banderazo ?? 0) + 15 * (parametros.por_km ?? 0) + 25 * (parametros.por_minuto ?? 0);
+      return { estado: 200, cuerpo: { total: Number.isFinite(total) ? total : null, km: '15.0', minutos: 25, horas: '2.0' } };
+    }
+    if (/^\/api\/tarifas\/zonas\/\d+\/forma\/$/.test(ruta)) return { estado: 200, cuerpo: { geometria: null } };
     if (ruta === '/api/tarifas/borrador/') {
       if (metodo === 'DELETE') {
         this.resumen = { ...this.resumen, borrador: null };

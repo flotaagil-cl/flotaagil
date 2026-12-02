@@ -97,3 +97,40 @@ class TestPlantillaAeropuerto:
         assert admin.post(reverse("tarifas-plantilla")).status_code == 400
         publicacion.publicar(administrador)
         assert admin.post(reverse("tarifas-plantilla")).status_code == 400
+
+
+class TestEjemploDeRegla:
+    def test_calcula_con_el_motor_minimo_descuento_y_redondeo(self, admin):
+        cuerpo = {
+            "formula": "KM_TIEMPO",
+            "parametros": {"banderazo": 2000, "por_km": 800, "por_minuto": 150},
+            "minimo": 7000,
+            "redondeo": 1000,
+            "descuento_tipo": "PORCENTAJE",
+            "descuento_valor": 10,
+        }
+        datos = admin.post(reverse("tarifas-regla-ejemplo"), cuerpo, format="json").data
+        # 2.000 + 15 km por 800 + 25 min por 150 = 17.750; menos 10 % = 15.975; redondeado a 16.000.
+        assert (datos["total"], datos["minutos"]) == (16000, 25)
+
+    def test_parametros_incompletos_no_tienen_ejemplo(self, admin):
+        cuerpo = {"formula": "KM", "parametros": {"banderazo": 2000}}
+        assert admin.post(reverse("tarifas-regla-ejemplo"), cuerpo, format="json").data["total"] is None
+
+    def test_la_que_corresponda_no_tiene_ejemplo_aislado(self, admin):
+        cuerpo = {"formula": "HEREDADA", "parametros": {"porcentaje": 10}}
+        assert admin.post(reverse("tarifas-regla-ejemplo"), cuerpo, format="json").status_code == 400
+
+
+class TestFormaDeZona:
+    def test_area_y_comunas(self, admin, administrador, comunas, empresa):
+        borrador = tarifa_lista(administrador, comunas, empresa)
+        area = Zona.objects.get(version=borrador, nombre="Aeropuerto")
+        forma = admin.get(reverse("tarifa-zona-forma", args=[area.pk])).data["geometria"]
+        assert forma["type"] == "Polygon"
+        por_comunas = Zona.objects.create(version=borrador, nombre="Centro", tipo="COMUNAS")
+        por_comunas.comunas.set([comunas["13101"], comunas["13123"]])
+        forma = admin.get(reverse("tarifa-zona-forma", args=[por_comunas.pk])).data["geometria"]
+        assert forma["type"] in {"Polygon", "MultiPolygon"}
+        vacia = Zona.objects.create(version=borrador, nombre="Vacía", tipo="COMUNAS")
+        assert admin.get(reverse("tarifa-zona-forma", args=[vacia.pk])).data["geometria"] is None

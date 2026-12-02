@@ -4637,6 +4637,37 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/tarifas/reglas/ejemplo/:
+    post:
+      operationId: tarifas_reglas_ejemplo_create
+      description: |-
+        Lo que cobra una regla (aún sin guardar) en un viaje de ejemplo, con el motor: base, mínimo, máximo,
+        descuento y redondeo. Sin recargos ni peajes. «La que corresponda» y «Tabla» dependen de otras reglas o
+        rutas: no tienen un ejemplo aislado.
+      summary: Ejemplo en pesos de una regla
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EjemploReglaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EjemploReglaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EjemploReglaRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaEjemplo'
+          description: ''
   /api/tarifas/reglas/reordenar/:
     post:
       operationId: tarifas_reglas_reordenar_create
@@ -5048,6 +5079,30 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/tarifas/zonas/{id}/forma/:
+    get:
+      operationId: tarifas_zonas_forma_retrieve
+      description: 'Pulido de Tarifas: el área dibujada o la unión de sus comunas,
+        simplificada (~100 m).'
+      summary: Forma de la zona para el mapa pequeño de su tarjeta
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este zona.
+        required: true
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormaZona'
+          description: ''
   /api/turnos/:
     get:
       operationId: turnos_list
@@ -8168,14 +8223,6 @@ components:
       description: |-
         * `autorizar` - autorizar
         * `rechazar` - rechazar
-    DescuentoTipoEnum:
-      enum:
-      - PORCENTAJE
-      - MONTO
-      type: string
-      description: |-
-        * `PORCENTAJE` - Porcentaje
-        * `MONTO` - Monto
     DireccionMensajeEnum:
       enum:
       - ENTRANTE
@@ -8184,6 +8231,60 @@ components:
       description: |-
         * `ENTRANTE` - Entrante
         * `SALIENTE` - Saliente
+    EjemploReglaDescuentoTipoEnum:
+      enum:
+      - PORCENTAJE
+      - MONTO
+      type: string
+      description: |-
+        * `PORCENTAJE` - PORCENTAJE
+        * `MONTO` - MONTO
+    EjemploReglaRequest:
+      type: object
+      properties:
+        formula:
+          $ref: '#/components/schemas/FormulaEjemploEnum'
+        parametros:
+          type: object
+          additionalProperties: {}
+        minimo:
+          type: integer
+          minimum: 0
+          nullable: true
+        maximo:
+          type: integer
+          minimum: 0
+          nullable: true
+        redondeo:
+          type: integer
+          minimum: 0
+          nullable: true
+        descuento_tipo:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/EjemploReglaDescuentoTipoEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        descuento_valor:
+          type: integer
+          minimum: 0
+          nullable: true
+        km:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          default: '15.0'
+        minutos:
+          type: integer
+          minimum: 0
+          default: 25
+        horas:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,1})?$
+          default: '2.0'
+      required:
+      - formula
+      - parametros
     EmpresaPublica:
       type: object
       properties:
@@ -8494,6 +8595,30 @@ components:
       required:
       - metodo
       - monto
+    FormaZona:
+      type: object
+      properties:
+        geometria:
+          nullable: true
+          description: GeoJSON (WGS 84), simplificado; null sin forma
+      required:
+      - geometria
+    FormulaEjemploEnum:
+      enum:
+      - FIJO
+      - KM
+      - TIEMPO
+      - KM_TIEMPO
+      - TRAMOS
+      - POR_HORA
+      type: string
+      description: |-
+        * `FIJO` - FIJO
+        * `KM` - KM
+        * `TIEMPO` - TIEMPO
+        * `KM_TIEMPO` - KM_TIEMPO
+        * `TRAMOS` - TRAMOS
+        * `POR_HORA` - POR_HORA
     FormulaEnum:
       enum:
       - FIJO
@@ -8820,6 +8945,11 @@ components:
           default: false
           description: Aviso marcado «Es intencional» en el borrador (los errores,
             nunca)
+        comunas:
+          type: array
+          items:
+            type: string
+          description: Códigos CUT, en el aviso de comunas sin precio
       required:
       - clave
       - donde
@@ -10251,7 +10381,7 @@ components:
         descuento_tipo:
           nullable: true
           oneOf:
-          - $ref: '#/components/schemas/DescuentoTipoEnum'
+          - $ref: '#/components/schemas/ReglaDescuentoTipoEnum'
           - $ref: '#/components/schemas/BlankEnum'
           - $ref: '#/components/schemas/NullEnum'
         descuento_valor:
@@ -11340,7 +11470,7 @@ components:
         descuento_tipo:
           nullable: true
           oneOf:
-          - $ref: '#/components/schemas/DescuentoTipoEnum'
+          - $ref: '#/components/schemas/ReglaDescuentoTipoEnum'
           - $ref: '#/components/schemas/BlankEnum'
           - $ref: '#/components/schemas/NullEnum'
         descuento_valor:
@@ -11358,6 +11488,14 @@ components:
       - id
       - nombre
       - orden
+    ReglaDescuentoTipoEnum:
+      enum:
+      - PORCENTAJE
+      - MONTO
+      type: string
+      description: |-
+        * `PORCENTAJE` - Porcentaje
+        * `MONTO` - Monto
     ReglaRequest:
       type: object
       description: Los serializadores de contenido reciben la versión en el contexto
@@ -11404,7 +11542,7 @@ components:
         descuento_tipo:
           nullable: true
           oneOf:
-          - $ref: '#/components/schemas/DescuentoTipoEnum'
+          - $ref: '#/components/schemas/ReglaDescuentoTipoEnum'
           - $ref: '#/components/schemas/BlankEnum'
           - $ref: '#/components/schemas/NullEnum'
         descuento_valor:
@@ -11814,6 +11952,28 @@ components:
           description: null si se tomó sin tarifa vigente
       required:
       - cotizacion
+    RespuestaEjemplo:
+      type: object
+      properties:
+        total:
+          type: integer
+          nullable: true
+          description: Null si los parámetros están incompletos
+        km:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+        minutos:
+          type: integer
+        horas:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,1})?$
+      required:
+      - horas
+      - km
+      - minutos
+      - total
     RespuestaSugerencias:
       type: object
       properties:

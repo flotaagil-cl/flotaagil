@@ -22,6 +22,7 @@ urlpatterns = [
     path("validar/", simulacion.ValidarView.as_view(), name="tarifas-validar"),
     path("avisos/aceptar/", simulacion.AceptarAvisoView.as_view(), name="tarifas-aceptar-aviso"),
     path("plantilla/", plantillas.PlantillaView.as_view(), name="tarifas-plantilla"),
+    path("reglas/ejemplo/", simulacion.EjemploReglaView.as_view(), name="tarifas-regla-ejemplo"),
     path("simular/", simulacion.SimularView.as_view(), name="tarifas-simular"),
     path("publicar/", simulacion.PublicarView.as_view(), name="tarifas-publicar"),
     path(

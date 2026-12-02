@@ -146,13 +146,13 @@ def _comunas_sin_precio(version) -> list[dict]:
     if not filas:
         return []
     lista = ", ".join(f"{nombre} ({n})" for _, nombre, n in filas[:10])
-    return [
-        _item(
-            "Precios por ruta",
-            f"Comunas con reservas en los últimos {DIAS_RESERVAS} días sin precio por ruta "
-            f"(caerán en las reglas): {lista}.",
-        )
-    ]
+    aviso = _item(
+        "Precios por ruta",
+        f"Comunas con reservas en los últimos {DIAS_RESERVAS} días sin precio por ruta "
+        f"(caerán en las reglas): {lista}.",
+    )
+    # Pulido (DC-106): los códigos, para «Agregar estas rutas» sin leer el texto.
+    return [{**aviso, "comunas": [codigo for codigo, _, _ in filas[:10]]}]
 
 
 def revisar(version: VersionTarifa) -> dict:

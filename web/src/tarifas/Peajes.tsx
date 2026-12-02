@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import panel from '../componentes/panel.module.css';
 import { Aviso } from '../componentes/Aviso';
 import { Boton } from '../diseno/Boton';
+import { CampoMonto } from '../diseno/CampoMonto';
 import { Casilla } from '../diseno/Campo';
 import { Dialogo } from '../diseno/Dialogo';
 import { Icono } from '../diseno/Icono';
@@ -23,6 +24,8 @@ import {
   type PoliticaPeajes,
   type Portico,
 } from './api';
+import { useAutoguardado } from './autoguardado';
+import { DialogoQuitar } from './DialogoQuitar';
 import { erroresDeCampos, mensajeDeError } from './errores';
 import { DIAS, DIAS_CORTOS, leerMonto, pesos } from './textos';
 import t from './tarifas.module.css';
@@ -37,6 +40,11 @@ const MODOS: { valor: NonNullable<PoliticaPeajes['modo']>; titulo: string; texto
 function FilaPortico({ portico }: { portico: Portico }) {
   const guardar = useGuardar('porticos');
   const borrar = useBorrar('porticos');
+  const tramos = useLista('tramos-peaje');
+  const zonas = useLista('zonas');
+  const [quitando, setQuitando] = useState(false);
+  const nombreZona = new Map((zonas.data ?? []).map((z) => [z.id, z.nombre]));
+  const usos = (tramos.data ?? []).filter((tr) => tr.porticos.includes(portico.id)).map((tr) => `${nombreZona.get(tr.zona_a)} ↔ ${nombreZona.get(tr.zona_b)}`);
   const [valores, setValores] = useState({
     valor_normal: String(portico.valor_normal),
     valor_punta: String(portico.valor_punta),
@@ -79,9 +87,17 @@ function FilaPortico({ portico }: { portico: Portico }) {
         </Celda>
       ))}
       <Celda titulo="Acciones">
-        <button type="button" className={t.botonIcono} aria-label={`Quitar ${portico.nombre}`} onClick={() => borrar.mutate(portico.id)}>
+        <button type="button" className={t.botonIcono} aria-label={`Quitar ${portico.nombre}`} onClick={() => setQuitando(true)}>
           <Icono nombre="basurero" />
         </button>
+        <DialogoQuitar
+          que={quitando ? `el pórtico «${portico.nombre}»` : null}
+          usos={usos.length ? `Lo cruzan ${usos.length === 1 ? 'el tramo' : 'los tramos'} ${usos.join(', ')}: dejarán de sumarlo.` : 'Ningún tramo lo cruza.'}
+          cargando={borrar.isPending}
+          error={borrar.error}
+          onCerrar={() => setQuitando(false)}
+          onConfirmar={() => borrar.mutate(portico.id, { onSuccess: () => setQuitando(false) })}
+        />
       </Celda>
     </tr>
   );
@@ -108,6 +124,7 @@ function Porticos() {
   return (
     <section className={t.seccion} aria-labelledby="porticos-titulo">
       <h2 id="porticos-titulo">Pórticos</h2>
+      <p className={t.ayuda}>Un pórtico es un punto de cobro de una autopista (el TAG), con su valor en horario normal, punta y saturación.</p>
       <div className={t.barra}>
         <form onSubmit={agregar} className={t.barra} noValidate>
           <Campo etiqueta="Nuevo pórtico" error={error}>
@@ -211,6 +228,7 @@ function Tramos() {
   const porticos = useLista('porticos');
   const guardar = useGuardar('tramos-peaje');
   const borrar = useBorrar('tramos-peaje');
+  const [porQuitar, setPorQuitar] = useState<{ id: number; nombre: string } | null>(null);
   const [zonaA, setZonaA] = useState('');
   const [zonaB, setZonaB] = useState('');
   const [elegidos, setElegidos] = useState<number[]>([]);
@@ -249,7 +267,18 @@ function Tramos() {
   return (
     <section className={t.seccion} aria-labelledby="tramos-titulo">
       <h2 id="tramos-titulo">Tramos</h2>
-      <p className={t.ayuda}>Qué pórticos cruza un viaje entre dos zonas (vale en ambos sentidos).</p>
+      <DialogoQuitar
+        que={porQuitar ? `el tramo ${porQuitar.nombre}` : null}
+        usos="Los viajes entre esas zonas dejarán de sumar peajes estimados."
+        cargando={borrar.isPending}
+        error={borrar.error}
+        onCerrar={() => setPorQuitar(null)}
+        onConfirmar={() => borrar.mutate(porQuitar!.id, { onSuccess: () => setPorQuitar(null) })}
+      />
+      <p className={t.ayuda}>
+        Un tramo es el camino entre dos zonas y los pórticos que cruza (vale en los dos sentidos). Por ejemplo, Aeropuerto ↔ Oriente
+        cruza los pórticos de Costanera Norte.
+      </p>
       {(tramos.data ?? []).length > 0 && (
         <ul className={t.lista} aria-label="Tramos">
           {tramos.data!.map((tramo) => {
@@ -262,7 +291,7 @@ function Tramos() {
                   </strong>
                   : {tramo.porticos.map((id) => nombrePortico.get(id)?.nombre).join(', ')} ({pesos(total)} en horario normal)
                 </span>
-                <button type="button" className={t.botonIcono} aria-label={`Quitar el tramo ${nombreZona.get(tramo.zona_a)} ↔ ${nombreZona.get(tramo.zona_b)}`} onClick={() => borrar.mutate(tramo.id)}>
+                <button type="button" className={t.botonIcono} aria-label={`Quitar el tramo ${nombreZona.get(tramo.zona_a)} ↔ ${nombreZona.get(tramo.zona_b)}`} onClick={() => setPorQuitar({ id: tramo.id, nombre: `${nombreZona.get(tramo.zona_a)} ↔ ${nombreZona.get(tramo.zona_b)}` })}>
                   <Icono nombre="basurero" />
                 </button>
               </li>
@@ -303,6 +332,7 @@ function Franjas() {
   const franjas = useLista('franjas-peaje');
   const guardar = useGuardar('franjas-peaje');
   const borrar = useBorrar('franjas-peaje');
+  const [porQuitar, setPorQuitar] = useState<{ id: number; nombre: string } | null>(null);
   const [dias, setDias] = useState<number[]>([0, 1, 2, 3, 4]);
   const [desde, setDesde] = useState('07:00');
   const [hasta, setHasta] = useState('10:00');
@@ -320,12 +350,20 @@ function Franjas() {
     <section className={t.seccion} aria-labelledby="franjas-titulo">
       <h2 id="franjas-titulo">Horarios punta y saturación</h2>
       <p className={t.ayuda}>Fuera de estas franjas rige el valor normal.</p>
+      <DialogoQuitar
+        que={porQuitar?.nombre ?? null}
+        usos="En ese horario los pórticos pasarán a cobrar su valor normal."
+        cargando={borrar.isPending}
+        error={borrar.error}
+        onCerrar={() => setPorQuitar(null)}
+        onConfirmar={() => borrar.mutate(porQuitar!.id, { onSuccess: () => setPorQuitar(null) })}
+      />
       {(franjas.data ?? []).length > 0 && (
         <ul className={t.chips} aria-label="Franjas">
           {franjas.data!.map((f) => (
             <li key={f.id} className={t.chip}>
               {f.tipo === 'PUNTA' ? 'Punta' : 'Saturación'}: {f.dias.map((d) => DIAS_CORTOS[d]).join(', ')} {f.desde.slice(0, 5)}–{f.hasta.slice(0, 5)}
-              <button type="button" className={t.botonIcono} aria-label={`Quitar la franja ${f.tipo === 'PUNTA' ? 'punta' : 'saturación'} de ${f.desde.slice(0, 5)}`} onClick={() => borrar.mutate(f.id)}>
+              <button type="button" className={t.botonIcono} aria-label={`Quitar la franja ${f.tipo === 'PUNTA' ? 'punta' : 'saturación'} de ${f.desde.slice(0, 5)}`} onClick={() => setPorQuitar({ id: f.id, nombre: `la franja ${f.tipo === 'PUNTA' ? 'punta' : 'saturación'} de ${f.desde.slice(0, 5)} a ${f.hasta.slice(0, 5)}` })}>
                 <Icono nombre="cerrar" tamano={16} />
               </button>
             </li>
@@ -368,48 +406,27 @@ function Franjas() {
 }
 
 function FormularioPolitica({ politica }: { politica: PoliticaPeajes }) {
-  const guardar = useGuardarPoliticaPeajes();
-  const [modo, setModo] = useState(politica.modo ?? 'INCLUIDOS');
-  const [montoFijo, setMontoFijo] = useState(politica.monto_fijo ? String(politica.monto_fijo) : '');
-  const [paga, setPaga] = useState(politica.paga ?? 'PASAJERO');
-  const [reembolso, setReembolso] = useState(politica.reembolso ?? 'DESCUENTO_EN_CAJA');
-  const [tope, setTope] = useState(politica.tope_sin_aprobacion ? String(politica.tope_sin_aprobacion) : '');
-  const [comprobante, setComprobante] = useState(politica.requiere_comprobante ?? false);
-  const [errores, setErrores] = useState<Record<string, string>>({});
-  const [listo, setListo] = useState(false);
-
-  function enviar(evento: FormEvent) {
-    evento.preventDefault();
-    setListo(false);
-    guardar.mutate(
-      {
-        modo,
-        monto_fijo: modo === 'FIJO' ? leerMonto(montoFijo) : null,
-        paga,
-        reembolso,
-        tope_sin_aprobacion: modo === 'COSTO_REAL' ? leerMonto(tope) : null,
-        requiere_comprobante: modo === 'COSTO_REAL' ? comprobante : false,
-      },
-      {
-        onSuccess: () => {
-          setErrores({});
-          setListo(true);
-        },
-        onError: (e) => {
-          const r = erroresDeCampos(e, ['modo', 'monto_fijo', 'tope_sin_aprobacion', 'paga', 'reembolso']);
-          setErrores({ ...r.campos, general: r.generales.join(' ') });
-        },
-      },
-    );
-  }
+  const guardarPolitica = useGuardarPoliticaPeajes();
+  const { guardar, pendiente } = useAutoguardado();
+  const [montoFijo, setMontoFijo] = useState<number | null>(politica.monto_fijo ?? null);
+  const [tope, setTope] = useState<number | null>(politica.tope_sin_aprobacion ?? null);
+  const modo = politica.modo ?? 'INCLUIDOS';
+  const paga = politica.paga ?? 'PASAJERO';
+  const enviar = (cambio: Partial<PoliticaPeajes>) => void guardar(() => guardarPolitica.mutateAsync(cambio));
 
   return (
-    <form onSubmit={enviar} className={t.columna} noValidate>
-      <fieldset className={t.modos}>
+    <div className={t.columna}>
+      <fieldset className={t.modosAnchos}>
         <legend className="solo-lector">Cómo se cobran los peajes</legend>
         {MODOS.map((m) => (
           <label key={m.valor} className={t.modo}>
-            <input type="radio" name="modo-peajes" value={m.valor} checked={modo === m.valor} onChange={() => setModo(m.valor)} />
+            <input
+              type="radio"
+              name="modo-peajes"
+              value={m.valor}
+              checked={modo === m.valor}
+              onChange={() => enviar({ modo: m.valor, ...(m.valor === 'FIJO' ? { monto_fijo: montoFijo ?? 2000 } : {}) })}
+            />
             <div>
               <strong>{m.titulo}</strong>
               <span>{m.texto}</span>
@@ -418,16 +435,30 @@ function FormularioPolitica({ politica }: { politica: PoliticaPeajes }) {
         ))}
       </fieldset>
       {modo === 'FIJO' && (
-        <Campo etiqueta="Monto por viaje" error={errores.monto_fijo}>
-          {(control) => <input {...control} inputMode="numeric" value={montoFijo} onChange={(e) => setMontoFijo(e.target.value)} />}
-        </Campo>
+        <CampoMonto
+          etiqueta="Monto por viaje"
+          valor={montoFijo}
+          onCambiar={(v) => {
+            setMontoFijo(v);
+            pendiente(true);
+          }}
+          onBlur={() => (montoFijo !== null && montoFijo !== politica.monto_fijo ? enviar({ monto_fijo: montoFijo }) : pendiente(false))}
+        />
       )}
       {modo === 'COSTO_REAL' && (
         <div className={t.grilla}>
-          <Campo etiqueta="Sin aprobación hasta" error={errores.tope_sin_aprobacion} ayuda="Sobre este monto, el despacho lo aprueba.">
-            {(control) => <input {...control} inputMode="numeric" value={tope} onChange={(e) => setTope(e.target.value)} />}
-          </Campo>
-          <Casilla checked={comprobante} onChange={(e) => setComprobante(e.target.checked)}>
+          <CampoMonto
+            etiqueta="Sin aprobación hasta"
+            valor={tope}
+            placeholder="Sin tope"
+            ayuda="Sobre este monto, el despacho lo aprueba."
+            onCambiar={(v) => {
+              setTope(v);
+              pendiente(true);
+            }}
+            onBlur={() => (tope !== politica.tope_sin_aprobacion ? enviar({ tope_sin_aprobacion: tope }) : pendiente(false))}
+          />
+          <Casilla checked={politica.requiere_comprobante ?? false} onChange={(e) => enviar({ requiere_comprobante: e.target.checked })}>
             Pide la foto del comprobante
           </Casilla>
         </div>
@@ -437,7 +468,7 @@ function FormularioPolitica({ politica }: { politica: PoliticaPeajes }) {
           <Segmentado
             etiqueta="¿Quién los paga?"
             valor={paga}
-            onCambiar={setPaga}
+            onCambiar={(valor) => enviar({ paga: valor })}
             opciones={[
               { valor: 'PASAJERO', texto: 'El pasajero' },
               { valor: 'EMPRESA', texto: 'La empresa' },
@@ -446,8 +477,8 @@ function FormularioPolitica({ politica }: { politica: PoliticaPeajes }) {
           {paga === 'EMPRESA' && (
             <Segmentado
               etiqueta="Cómo se le devuelven al conductor"
-              valor={reembolso}
-              onCambiar={setReembolso}
+              valor={politica.reembolso ?? 'DESCUENTO_EN_CAJA'}
+              onCambiar={(valor) => enviar({ reembolso: valor })}
               opciones={[
                 { valor: 'DESCUENTO_EN_CAJA', texto: 'Se descuentan en la caja' },
                 { valor: 'PAGO_APARTE', texto: 'Se pagan aparte' },
@@ -456,14 +487,48 @@ function FormularioPolitica({ politica }: { politica: PoliticaPeajes }) {
           )}
         </>
       )}
-      {errores.general && <Aviso tipo="error">{errores.general}</Aviso>}
-      {listo && <Aviso>Política de peajes guardada en el borrador.</Aviso>}
-      <div>
-        <Boton type="submit" cargando={guardar.isPending}>
-          Guardar política
-        </Boton>
-      </div>
-    </form>
+      {guardarPolitica.isError && <Aviso tipo="error">{mensajeDeError(guardarPolitica.error)}</Aviso>}
+    </div>
+  );
+}
+
+/** «En un viaje»: el efecto de la opción elegida, en pesos, sobre un viaje de ejemplo de $25.000. */
+function EjemploPeajes({ politica }: { politica: PoliticaPeajes | undefined }) {
+  const porticos = useLista('porticos');
+  const precio = 25000;
+  const modo = politica?.modo ?? 'INCLUIDOS';
+  const empresa = politica?.paga === 'EMPRESA';
+  const peaje =
+    modo === 'FIJO'
+      ? (politica?.monto_fijo ?? 0)
+      : modo === 'ESTIMADOS'
+        ? (porticos.data ?? []).slice(0, 2).reduce((suma, p) => suma + p.valor_normal, 0) || 3200
+        : modo === 'COSTO_REAL'
+          ? 3200
+          : 0;
+  const cobro = modo === 'INCLUIDOS' || empresa ? precio : precio + peaje;
+  const como =
+    modo === 'ESTIMADOS'
+      ? `cruza ${Math.min((porticos.data ?? []).length, 2) || 2} pórticos (${pesos(peaje)} en horario normal)`
+      : modo === 'COSTO_REAL'
+        ? `el conductor paga ${pesos(peaje)} en peajes`
+        : modo === 'FIJO'
+          ? `se suma el monto fijo de ${pesos(peaje)}`
+          : 'los peajes van dentro del precio';
+  return (
+    <aside className={t.lateral} aria-labelledby="en-un-viaje">
+      <h2 id="en-un-viaje">En un viaje</h2>
+      <p>
+        Viaje de {pesos(precio)} donde {como}: el pasajero paga <strong>{pesos(cobro)}</strong>.
+      </p>
+      {modo !== 'INCLUIDOS' && empresa && (
+        <p className={t.ayuda}>
+          Los paga la empresa: al conductor se le devuelven {pesos(peaje)}{' '}
+          {politica?.reembolso === 'PAGO_APARTE' ? 'aparte (se informa en el cierre de caja).' : 'descontándolos de lo que rinde en la caja.'}
+        </p>
+      )}
+      {modo === 'INCLUIDOS' && <p className={t.ayuda}>El total no cambia y no hay nada que rendir aparte.</p>}
+    </aside>
   );
 }
 
@@ -474,9 +539,9 @@ export function Peajes() {
     <div className={t.conLateral}>
       <div className={t.columna}>
         {politica.isPending ? (
-          <p>Cargando la política de peajes…</p>
+          <p>Cargando la configuración de peajes…</p>
         ) : politica.isError ? (
-          <Aviso tipo="error">{mensajeDeError(politica.error, 'la política de peajes')}</Aviso>
+          <Aviso tipo="error">{mensajeDeError(politica.error, 'la configuración de peajes')}</Aviso>
         ) : (
           <FormularioPolitica politica={politica.data} />
         )}
@@ -488,16 +553,7 @@ export function Peajes() {
           </>
         )}
       </div>
-      <aside className={t.lateral} aria-labelledby="en-un-viaje">
-        <h2 id="en-un-viaje">En un viaje</h2>
-        <p className={t.ayuda}>
-          {modo === 'INCLUIDOS'
-            ? 'El precio ya incluye los peajes: el total no cambia y no hay nada que rendir aparte.'
-            : politica.data?.paga === 'EMPRESA'
-              ? 'Los peajes no se suman al cobro del pasajero. En el cierre de caja se muestran aparte para devolvérselos al conductor.'
-              : 'Los peajes se suman al total que cobra el conductor y aparecen en el desglose.'}
-        </p>
-      </aside>
+      <EjemploPeajes politica={politica.data} />
     </div>
   );
 }

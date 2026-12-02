@@ -187,6 +187,11 @@ class ItemRevisionSerializer(serializers.Serializer):
     aceptado = serializers.BooleanField(
         default=False, help_text="Aviso marcado «Es intencional» en el borrador (los errores, nunca)"
     )
+    comunas = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+        help_text="Códigos CUT, en el aviso de comunas sin precio",
+    )
 
 
 class CambiosTipoSerializer(serializers.Serializer):
@@ -313,3 +318,69 @@ class CancelarProgramadaView(APIView):
             raise PermissionDenied("No tienes permiso para publicar la tarifa.")
         publicacion.cancelar_programada(request.user)
         return Response(resumen(request.user), status=status.HTTP_200_OK)
+
+
+# --- Pulido de Tarifas: «Así queda» con un ejemplo en pesos ------------------------------------------------
+
+
+class EjemploReglaSerializer(serializers.Serializer):
+    formula = serializers.ChoiceField(choices=["FIJO", "KM", "TIEMPO", "KM_TIEMPO", "TRAMOS", "POR_HORA"])
+    parametros = serializers.DictField()
+    minimo = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+    maximo = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+    redondeo = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+    descuento_tipo = serializers.ChoiceField(choices=["PORCENTAJE", "MONTO"], required=False, allow_null=True)
+    descuento_valor = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+    km = serializers.DecimalField(max_digits=6, decimal_places=1, min_value=0, default=15)
+    minutos = serializers.IntegerField(min_value=0, default=25)
+    horas = serializers.DecimalField(max_digits=4, decimal_places=1, min_value=0, default=2)
+
+
+class RespuestaEjemploSerializer(serializers.Serializer):
+    total = serializers.IntegerField(allow_null=True, help_text="Null si los parámetros están incompletos")
+    km = serializers.DecimalField(max_digits=6, decimal_places=1)
+    minutos = serializers.IntegerField()
+    horas = serializers.DecimalField(max_digits=4, decimal_places=1)
+
+
+@extend_schema(tags=ETIQUETA)
+class EjemploReglaView(APIView):
+    """Lo que cobra una regla (aún sin guardar) en un viaje de ejemplo, con el motor: base, mínimo, máximo,
+    descuento y redondeo. Sin recargos ni peajes. «La que corresponda» y «Tabla» dependen de otras reglas o
+    rutas: no tienen un ejemplo aislado."""
+
+    permission_classes = CON_TARIFAS
+
+    @extend_schema(
+        summary="Ejemplo en pesos de una regla",
+        request=EjemploReglaSerializer,
+        responses=RespuestaEjemploSerializer,
+    )
+    def post(self, request):
+        entrada = EjemploReglaSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        d = entrada.validated_data
+        regla = calculo.Regla(
+            id=0,
+            nombre="Ejemplo",
+            formula=d["formula"],
+            parametros=d["parametros"],
+            minimo=d.get("minimo"),
+            maximo=d.get("maximo"),
+            redondeo=d.get("redondeo"),
+            descuento_tipo=d.get("descuento_tipo"),
+            descuento_valor=d.get("descuento_valor") or 0,
+        )
+        datos = calculo.DatosViaje(
+            momento=timezone.now(),
+            metros=int(d["km"] * 1000),
+            minutos=d["minutos"],
+            tipo_reserva="POR_HORA" if d["formula"] == "POR_HORA" else "NORMAL",
+            minutos_contratados=int(d["horas"] * 60),
+        )
+        try:
+            base, _ = calculo._base_ajustada(regla, None, datos)
+            total = calculo.redondear(base, d.get("redondeo") or 0)
+        except (KeyError, TypeError, ValueError, calculo.SinDatos):
+            total = None
+        return Response({"total": total, "km": d["km"], "minutos": d["minutos"], "horas": d["horas"]})

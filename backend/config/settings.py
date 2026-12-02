@@ -301,6 +301,9 @@ SPECTACULAR_SETTINGS = {
         "TipoLineaEnum": "apps.reservas.models.TipoLinea",
         "EstadoLineaEnum": "apps.reservas.models.EstadoLinea",
         "EstadoCotizacionEnum": "apps.reservas.models.EstadoCotizacion",
+        "FormulaEnum": "apps.tarifas.models.Formula",
+        # Pulido de Tarifas (DC-106): las fórmulas con un ejemplo aislado en pesos.
+        "FormulaEjemploEnum": ["FIJO", "KM", "TIEMPO", "KM_TIEMPO", "TRAMOS", "POR_HORA"],
     },
 }
 

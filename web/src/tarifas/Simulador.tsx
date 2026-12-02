@@ -1,15 +1,19 @@
-/** CC-28 (HU-84): «Prueba un viaje». Simula contra el borrador (o la vigente) y muestra de dónde sale el precio. */
+/**
+ * CC-28 (HU-84, pulido): «Prueba un viaje». Los ejemplos y «Probar este viaje» llenan el formulario a la vista;
+ * el resultado va en una línea y, si hay vigente y borrador, compara «Hoy cobra $X → borrador $Y».
+ */
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Aviso } from '../componentes/Aviso';
 import { Boton } from '../diseno/Boton';
-import { Segmentado } from '../diseno/Segmentado';
+import { montoConSigno, textoMonto } from '../diseno/monto';
 import { CampoFechaHora } from '../formularios/CampoFechaHora';
 import { Campo } from '../formularios/Campo';
 import { aIso, campoDeInstante, instanteDeCampo, type ValorFechaHora } from '../hora/hora';
-import { useCategorias, useComunas, useLista, useResumen, useSimular, type Cotizacion, type PrecioFijo, type Simulacion } from './api';
+import { useCategorias, useComunas, useLista, useResumen, useSimular, type Cotizacion, type Simulacion } from './api';
 import { mensajeDeError } from './errores';
 import { pesos } from './textos';
+import { viajeDeRuta, type Lugar, type Prueba } from './viajeDePrueba';
 import t from './tarifas.module.css';
 
 const ORIGENES: Record<string, string> = {
@@ -19,38 +23,21 @@ const ORIGENES: Record<string, string> = {
   MANUAL: 'Precio manual',
 };
 
-/** «z:Aeropuerto» o «c:13123». */
-type Lugar = string;
-
 function lugar(valor: Lugar): Simulacion['origen'] {
   return valor.startsWith('z:') ? { zona: valor.slice(2) } : { comuna: valor.slice(2) };
 }
 
-interface Ejemplo {
-  texto: string;
-  origen: Lugar;
-  destino: Lugar;
-  km?: string;
-  minutos?: string;
-}
+type Calculo = { borrador?: Cotizacion; vigente?: Cotizacion };
 
-function ejemplos(precios: PrecioFijo[], zonas: Map<number, string>, primeraComuna?: string): Ejemplo[] {
-  const lista: Ejemplo[] = precios.slice(0, 3).map((p) => ({
-    texto: `${p.origen_nombre} → ${p.destino_nombre}`,
-    origen: p.origen_zona ? `z:${zonas.get(p.origen_zona) ?? ''}` : `c:${p.origen_comuna ?? ''}`,
-    destino: p.destino_zona ? `z:${zonas.get(p.destino_zona) ?? ''}` : `c:${p.destino_comuna ?? ''}`,
-  }));
-  if (primeraComuna) lista.push({ texto: '10 km y 20 min', origen: `c:${primeraComuna}`, destino: `c:${primeraComuna}`, km: '10', minutos: '20' });
-  return lista;
-}
-
-export function Simulador({ titulo = 'Prueba un viaje' }: { titulo?: string }) {
+export function Simulador({ titulo = 'Prueba un viaje', prueba }: { titulo?: string; prueba?: Prueba | null }) {
   const resumen = useResumen();
   const comunas = useComunas();
   const zonas = useLista('zonas');
   const precios = useLista('precios-fijos');
   const categorias = useCategorias();
-  const simular = useSimular();
+  const simularBorrador = useSimular();
+  const simularVigente = useSimular();
+  const caja = useRef<HTMLElement>(null);
 
   const [origen, setOrigen] = useState<Lugar>('');
   const [destino, setDestino] = useState<Lugar>('');
@@ -60,49 +47,85 @@ export function Simulador({ titulo = 'Prueba un viaje' }: { titulo?: string }) {
   const [categoria, setCategoria] = useState('');
   const [pasajeros, setPasajeros] = useState('1');
   const [maletas, setMaletas] = useState('0');
-  const [version, setVersion] = useState<'borrador' | 'vigente'>('borrador');
   const [error, setError] = useState<string>();
+  const [calculo, setCalculo] = useState<Calculo | null>(null);
+  const [cargando, setCargando] = useState(false);
+  const [llenado, setLlenado] = useState<string | null>(null);
 
   const hayBorrador = Boolean(resumen.data?.borrador);
   const hayVigente = Boolean(resumen.data?.vigente);
-  const contra = hayBorrador && hayVigente ? version : hayBorrador ? 'borrador' : 'vigente';
-
   const nombresZonas = useMemo(() => new Map((zonas.data ?? []).map((z) => [z.id, z.nombre])), [zonas.data]);
-  const listaEjemplos = useMemo(
-    () => ejemplos(precios.data ?? [], nombresZonas, comunas.data?.[0]?.codigo),
-    [precios.data, nombresZonas, comunas.data],
-  );
+  const ejemplos = useMemo(() => {
+    const lista: Prueba[] = (precios.data ?? []).slice(0, 3).map((p, i) => viajeDeRuta(p, nombresZonas, -i - 1));
+    const comuna = comunas.data?.[0]?.codigo;
+    if (comuna) lista.push({ clave: -9, texto: '10 km y 20 min', origen: `c:${comuna}`, destino: `c:${comuna}`, km: '10', minutos: '20' });
+    return lista;
+  }, [precios.data, nombresZonas, comunas.data]);
 
-  function enviar(evento?: FormEvent, datos?: Partial<Ejemplo>) {
-    evento?.preventDefault();
-    const o = datos?.origen ?? origen;
-    const d = datos?.destino ?? destino;
-    const instante = instanteDeCampo(fecha);
+  async function calcular(valores: Omit<Prueba, 'clave' | 'texto'> = {}) {
+    const o = valores.origen ?? origen;
+    const d = valores.destino ?? destino;
+    const instante = instanteDeCampo(valores.fecha ?? fecha);
     if (!o || !d) return setError('Elige el origen y el destino.');
     if (!instante.ok) return setError(instante.mensaje);
     setError(undefined);
-    const kmTexto = datos?.km ?? km;
-    const minTexto = datos?.minutos ?? minutos;
-    simular.mutate({
-      version: contra,
+    const kmTexto = valores.km ?? km;
+    const minTexto = valores.minutos ?? minutos;
+    const cat = valores.categoria ?? categoria;
+    const cuerpo: Simulacion = {
       origen: lugar(o),
       destino: lugar(d),
       fecha_hora: aIso(instante.instante),
       km: kmTexto ? kmTexto.replace(',', '.') : null,
       minutos: minTexto ? Number(minTexto) : null,
-      categoria: categoria ? Number(categoria) : null,
-      pasajeros: Number(pasajeros) || 1,
-      maletas: Number(maletas) || 0,
+      categoria: cat ? Number(cat) : null,
+      pasajeros: Number(valores.pasajeros ?? pasajeros) || 1,
+      maletas: Number(valores.maletas ?? maletas) || 0,
       tipo_reserva: 'NORMAL',
+    };
+    setCargando(true);
+    const [b, v] = await Promise.allSettled([
+      hayBorrador ? simularBorrador.mutateAsync({ ...cuerpo, version: 'borrador' }) : Promise.resolve(undefined),
+      hayVigente ? simularVigente.mutateAsync({ ...cuerpo, version: 'vigente' }) : Promise.resolve(undefined),
+    ]);
+    setCargando(false);
+    setCalculo({
+      borrador: b.status === 'fulfilled' ? b.value : undefined,
+      vigente: v.status === 'fulfilled' ? v.value : undefined,
     });
   }
 
-  function usarEjemplo(ejemplo: Ejemplo) {
-    setOrigen(ejemplo.origen);
-    setDestino(ejemplo.destino);
-    setKm(ejemplo.km ?? '');
-    setMinutos(ejemplo.minutos ?? '');
-    enviar(undefined, ejemplo);
+  /** Llena el formulario a la vista (con un resaltado breve) y calcula. */
+  function usar(entrada: Prueba) {
+    // Si la regla no pide un lugar, el viaje parte y termina en uno cualquiera de la tarifa.
+    const cualquiera = zonas.data?.[0] ? `z:${zonas.data[0].nombre}` : comunas.data?.[0] ? `c:${comunas.data[0].codigo}` : '';
+    const prueba = { ...entrada, origen: entrada.origen ?? cualquiera, destino: entrada.destino ?? cualquiera };
+    setOrigen(prueba.origen);
+    setDestino(prueba.destino);
+    setKm(prueba.km ?? '');
+    setMinutos(prueba.minutos ?? '');
+    if (prueba.pasajeros) setPasajeros(prueba.pasajeros);
+    if (prueba.maletas) setMaletas(prueba.maletas);
+    setCategoria(prueba.categoria ?? '');
+    if (prueba.fecha) setFecha(prueba.fecha);
+    setLlenado(prueba.texto);
+    void calcular(prueba);
+  }
+
+  // «Probar este viaje» desde una regla o una ruta.
+  const ultima = useRef<number | null>(null);
+  useEffect(() => {
+    if (!prueba || prueba.clave === ultima.current) return;
+    ultima.current = prueba.clave;
+    usar(prueba);
+    caja.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prueba]);
+
+  function enviar(evento: FormEvent) {
+    evento.preventDefault();
+    setLlenado(null);
+    void calcular();
   }
 
   if (!hayBorrador && !hayVigente && !resumen.isPending) {
@@ -136,29 +159,24 @@ export function Simulador({ titulo = 'Prueba un viaje' }: { titulo?: string }) {
     </>
   );
 
+  const falla = simularBorrador.error ?? simularVigente.error;
   return (
-    <aside className={t.lateral} aria-labelledby="simulador-titulo">
+    <aside ref={caja} className={t.lateral} aria-labelledby="simulador-titulo">
       <h2 id="simulador-titulo">{titulo}</h2>
-      {listaEjemplos.length > 0 && (
+      {ejemplos.length > 0 && (
         <div className={t.ejemplos} role="group" aria-label="Viajes de ejemplo">
-          {listaEjemplos.map((e) => (
-            <Boton key={e.texto} variante="secundario" onClick={() => usarEjemplo(e)}>
+          {ejemplos.map((e) => (
+            <Boton key={e.texto} variante="secundario" onClick={() => usar(e)}>
               {e.texto}
             </Boton>
           ))}
         </div>
       )}
-      <form onSubmit={enviar} className={t.columna} noValidate>
-        {hayBorrador && hayVigente && (
-          <Segmentado
-            etiqueta="Calcular con"
-            valor={version}
-            onCambiar={setVersion}
-            opciones={[
-              { valor: 'borrador', texto: 'Borrador' },
-              { valor: 'vigente', texto: 'Vigente' },
-            ]}
-          />
+      <form onSubmit={enviar} className={t.columna} data-llenado={llenado ? true : undefined} noValidate key={llenado ?? 'manual'}>
+        {llenado && (
+          <p className={t.ayuda} role="status">
+            Formulario llenado con: {llenado}
+          </p>
         )}
         <Campo etiqueta="Desde">
           {(control) => (
@@ -204,30 +222,40 @@ export function Simulador({ titulo = 'Prueba un viaje' }: { titulo?: string }) {
           </Campo>
         )}
         {error && <Aviso tipo="error">{error}</Aviso>}
-        <Boton type="submit" cargando={simular.isPending}>
+        <Boton type="submit" cargando={cargando}>
           Calcular
         </Boton>
       </form>
-      {simular.isError && <Aviso tipo="error">{mensajeDeError(simular.error)}</Aviso>}
-      {simular.data && <Resultado cotizacion={simular.data} />}
+      {falla && !calculo?.borrador && !calculo?.vigente && <Aviso tipo="error">{mensajeDeError(falla)}</Aviso>}
+      {calculo && <Resultado calculo={calculo} />}
     </aside>
   );
 }
 
-export function Resultado({ cotizacion }: { cotizacion: Cotizacion }) {
+function lineaResultado(c: Cotizacion): string {
+  if (c.por_calcular) return `Precio por calcular: ${c.por_calcular}`;
+  return `${textoMonto(c.total)} · ${ORIGENES[c.origen_precio ?? ''] ?? '—'} «${c.nombre}»${c.feriado ? ' · día feriado' : ''}`;
+}
+
+function Resultado({ calculo }: { calculo: Calculo }) {
+  const principal = calculo.borrador ?? calculo.vigente!;
+  const { borrador, vigente } = calculo;
+  const compara = borrador && vigente && !borrador.por_calcular && !vigente.por_calcular;
   return (
     <section aria-live="polite" aria-labelledby="resultado-titulo" className={t.columna}>
       <h3 id="resultado-titulo">Resultado</h3>
-      {cotizacion.por_calcular ? (
-        <Aviso>Precio por calcular: {cotizacion.por_calcular}</Aviso>
-      ) : (
-        <>
-          <p className={t.ayuda}>
-            Sale de: <strong>{ORIGENES[cotizacion.origen_precio ?? ''] ?? '—'}</strong> «{cotizacion.nombre}»
-            {cotizacion.feriado ? ' · día feriado' : ''}
-          </p>
+      <p className={t.lineaResultado}>{lineaResultado(principal)}</p>
+      {compara && (
+        <p className={t.comparacion}>
+          Hoy cobra {textoMonto(vigente.total)} → borrador {textoMonto(borrador.total)}
+          {borrador.total !== vigente.total ? ` (${montoConSigno(borrador.total - vigente.total)})` : ' (sin cambio)'}
+        </p>
+      )}
+      {!principal.por_calcular && (
+        <details>
+          <summary>Ver desglose</summary>
           <dl className={t.desglose}>
-            {cotizacion.lineas.map((linea, i) => (
+            {principal.lineas.map((linea, i) => (
               <div key={i}>
                 <dt>
                   {linea.concepto}
@@ -238,10 +266,10 @@ export function Resultado({ cotizacion }: { cotizacion: Cotizacion }) {
             ))}
             <div className={t.total}>
               <dt>Total</dt>
-              <dd>{pesos(cotizacion.total)}</dd>
+              <dd>{textoMonto(principal.total)}</dd>
             </div>
           </dl>
-        </>
+        </details>
       )}
     </section>
   );

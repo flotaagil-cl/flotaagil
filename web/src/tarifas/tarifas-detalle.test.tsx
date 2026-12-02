@@ -104,20 +104,29 @@ describe('peajes estimados', () => {
     await waitFor(() => expect(tarifas.recibidos('POST /api/tarifas/franjas-peaje/')).toEqual([{ dias: [0, 1, 2, 3, 4], desde: '07:00', hasta: '10:00', tipo: 'PUNTA' }]));
     expect(await within(franjas).findByText(/Punta: lun, mar, mié, jue, vie 07:00–10:00/)).toBeInTheDocument();
     await userEvent.click(within(franjas).getByRole('button', { name: /Quitar la franja punta/ }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Quitar del borrador' })).getByRole('button', { name: 'Quitar' }));
     await waitFor(() => expect(within(franjas).queryByText(/Punta: lun/)).not.toBeInTheDocument());
   });
 
   it('monto fijo pagado por la empresa, con el reembolso al conductor', async () => {
     const { tarifas } = montar('/tarifas?pestana=peajes');
     await userEvent.click(await screen.findByRole('radio', { name: /Monto fijo por viaje/ }));
-    await userEvent.type(screen.getByLabelText('Monto por viaje'), '2500');
+    const monto = await screen.findByLabelText('Monto por viaje');
+    await userEvent.clear(monto);
+    await userEvent.type(monto, '2500');
+    await userEvent.tab();
     await userEvent.click(screen.getByRole('radio', { name: 'La empresa' }));
     await userEvent.click(screen.getByRole('radio', { name: 'Se pagan aparte' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar política' }));
     await waitFor(() =>
-      expect(tarifas.recibidos('PATCH /api/tarifas/politica-peajes/')[0]).toMatchObject({ modo: 'FIJO', monto_fijo: 2500, paga: 'EMPRESA', reembolso: 'PAGO_APARTE' }),
+      expect(tarifas.recibidos('PATCH /api/tarifas/politica-peajes/')).toEqual([
+        { modo: 'FIJO', monto_fijo: 2000 },
+        { monto_fijo: 2500 },
+        { paga: 'EMPRESA' },
+        { reembolso: 'PAGO_APARTE' },
+      ]),
     );
-    expect(await screen.findByText(/no se suman al cobro del pasajero/)).toBeInTheDocument();
+    expect(await screen.findByText(/al conductor se le devuelven \$2\.500 aparte/)).toBeInTheDocument();
+    expect(screen.getByText(/el pasajero paga/)).toHaveTextContent('el pasajero paga $25.000');
   });
 
   it('importa pórticos desde Excel en dos pasos', async () => {
@@ -143,7 +152,7 @@ describe('condiciones de una regla', () => {
     const fila = (n: number) => screen.getByRole('group', { name: `Condición ${n}` });
 
     await userEvent.selectOptions(within(fila(1)).getByLabelText('Dato'), 'dia_semana');
-    await userEvent.click(within(fila(1)).getByRole('checkbox', { name: 'Viernes' }));
+    await userEvent.click(within(fila(1)).getByRole('button', { name: 'Viernes' }));
 
     await userEvent.selectOptions(within(fila(2)).getByLabelText('Dato'), 'origen_comuna');
     await userEvent.selectOptions(within(fila(2)).getByLabelText('Operador'), 'en');
@@ -165,7 +174,7 @@ describe('condiciones de una regla', () => {
     await userEvent.selectOptions(screen.getByLabelText('Fórmula'), 'TRAMOS');
     await userEvent.type(screen.getAllByLabelText('Por km')[0], '900');
     await userEvent.click(screen.getByRole('button', { name: /Agregar tramo/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar en el borrador' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(tarifas.recibidos('POST /api/tarifas/reglas/')).toHaveLength(1));
     expect(tarifas.recibidos('POST /api/tarifas/reglas/')[0]).toMatchObject({
       nombre: 'Fin de semana',
@@ -202,18 +211,20 @@ describe('encabezado, recargos y feriados', () => {
       { id: 3, numero: 3, estado: 'PROGRAMADA', vigente_desde: '2026-12-10T03:00:00Z', usar_precios_fijos: true, nota: 'Alza', creada_por: 'Ana Admin', creada_en: '', publicada_por: 'Ana Admin', publicada_en: '', cambios: {} },
       { id: 1, numero: 1, estado: 'VIGENTE', vigente_desde: '2026-11-20T12:00:00Z', usar_precios_fijos: true, nota: '', creada_por: 'Ana Admin', creada_en: '', publicada_por: 'Ana Admin', publicada_en: '', cambios: { precios_fijos: { agregados: 1, quitados: 0, cambiados: 0 } } },
     ];
-    await userEvent.click(await screen.findByRole('button', { name: 'Historial de versiones' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Más/ }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Historial de versiones' }));
     const dialogo = screen.getByRole('dialog', { name: 'Historial de versiones' });
-    expect(await within(dialogo).findByText('Precios fijos: 1 nuevo')).toBeInTheDocument();
+    expect(await within(dialogo).findByText('Precios por ruta: 1 nuevo')).toBeInTheDocument();
     await userEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar la programación' }));
     await waitFor(() => expect(tarifas.recibidos('POST /api/tarifas/programada/cancelar/')).toHaveLength(1));
   });
 
   it('descartar el borrador pide confirmación', async () => {
     const { tarifas } = montar();
-    await userEvent.click(await screen.findByRole('button', { name: 'Descartar borrador' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Más/ }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Descartar borrador…' }));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Descartar el borrador' })).getByRole('button', { name: 'Descartar' }));
-    await waitFor(() => expect(screen.queryByText(/sin publicar/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/Borrador con/)).not.toBeInTheDocument());
     expect(tarifas.recibidos('DELETE /api/tarifas/borrador/')).toHaveLength(1);
   });
 
@@ -224,25 +235,28 @@ describe('encabezado, recargos y feriados', () => {
     expect(within(dialogo).getByText('Horario')).toBeInTheDocument();
     await userEvent.clear(within(dialogo).getByLabelText('Porcentaje'));
     await userEvent.type(within(dialogo).getByLabelText('Porcentaje'), '25');
-    await userEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Aplicar cambios' }));
     await waitFor(() => expect(tarifas.recibidos('PATCH /api/tarifas/recargos/{id}/')[0]).toMatchObject({ valor: 25, aplica: 'AUTOMATICO' }));
 
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Nocturno activo' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Recargo Nocturno' }));
     await waitFor(() => expect(tarifas.recibidos('PATCH /api/tarifas/recargos/{id}/')[1]).toEqual({ activo: false }));
 
-    const feriados = screen.getByRole('region', { name: 'Feriados de la empresa' });
+    await userEvent.click(screen.getByRole('button', { name: `Quitar ${RECARGO_NOCTURNO.nombre}` }));
+    const quitar = screen.getByRole('dialog', { name: 'Quitar recargo' });
+    expect(within(quitar).getByText('Ninguna regla ni precio por ruta lo suma.')).toBeInTheDocument();
+    await userEvent.click(within(quitar).getByRole('button', { name: 'Quitar' }));
+    expect(await screen.findByText(/Aún no hay recargos/)).toBeInTheDocument();
+  });
+
+  it('el calendario (feriados) está en Reglas', async () => {
+    montar('/tarifas?pestana=reglas');
+    const feriados = await screen.findByRole('region', { name: 'Calendario' });
     await userEvent.click(within(feriados).getByRole('button', { name: 'Agregar feriado' }));
     expect(within(feriados).getByText('Indica la fecha.')).toBeInTheDocument();
     await userEvent.type(within(feriados).getByLabelText('Fecha'), '2026-12-24');
     await userEvent.type(within(feriados).getByLabelText('Motivo'), 'Aniversario');
     await userEvent.click(within(feriados).getByRole('button', { name: 'Agregar feriado' }));
     expect(await within(feriados).findByText('24-12-2026 · Aniversario')).toBeInTheDocument();
-    await userEvent.click(within(feriados).getByRole('button', { name: 'Quitar el feriado Aniversario' }));
-    await waitFor(() => expect(within(feriados).queryByText(/Aniversario/)).not.toBeInTheDocument());
-
-    await userEvent.click(screen.getByRole('button', { name: `Quitar ${RECARGO_NOCTURNO.nombre}` }));
-    await userEvent.click(within(screen.getByRole('dialog', { name: 'Quitar recargo' })).getByRole('button', { name: 'Quitar' }));
-    expect(await screen.findByText(/Aún no hay recargos/)).toBeInTheDocument();
   });
 
   it('importa precios fijos con errores por fila', async () => {
@@ -251,7 +265,9 @@ describe('encabezado, recargos y feriados', () => {
       estado: 400,
       cuerpo: { filas: [{ fila: 3, datos: {}, errores: ['Comuna desconocida: Narnia.'] }], validas: 0, con_errores: 1, guardadas: 0 },
     });
-    await userEvent.click(await screen.findByRole('button', { name: /Importar desde Excel/ }));
+    await userEvent.click(await screen.findByRole('tab', { name: 'Precios por ruta' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Excel y ajustes/ }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Importar desde Excel' }));
     const dialogo = screen.getByRole('dialog', { name: 'Importar precios desde Excel' });
     await userEvent.upload(within(dialogo).getByLabelText('Planilla (.xlsx)'), new File(['x'], 'precios.xlsx', { type: XLSX }));
     await userEvent.click(within(dialogo).getByRole('button', { name: 'Revisar planilla' }));
@@ -261,18 +277,18 @@ describe('encabezado, recargos y feriados', () => {
 
   it('una zona desde una geocerca', async () => {
     const { tarifas } = montar('/tarifas?pestana=zonas');
-    await userEvent.click(await screen.findByRole('button', { name: /Zona desde una geocerca/ }));
-    const dialogo = screen.getByRole('dialog', { name: 'Zona desde una geocerca' });
-    await userEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Zona dibujada en el mapa/ }));
+    const dialogo = screen.getByRole('dialog', { name: 'Zona dibujada en el mapa' });
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Agregar zona' }));
     expect(within(dialogo).getByText('Indica el nombre.')).toBeInTheDocument();
     await userEvent.type(within(dialogo).getByLabelText(/^Nombre/), 'Terminal');
-    await userEvent.selectOptions(within(dialogo).getByLabelText(/^Geocerca/), 'SCL');
-    await userEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+    await userEvent.selectOptions(within(dialogo).getByLabelText(/^Área dibujada en el mapa/), 'SCL');
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Agregar zona' }));
     await waitFor(() => expect(tarifas.recibidos('POST /api/tarifas/zonas/')).toEqual([{ nombre: 'Terminal', tipo: 'AREA', comunas: [], geocerca: 9 }]));
   });
 
   it('si la API falla, lo dice', async () => {
-    const { tarifas } = montar();
+    const { tarifas } = montar('/tarifas?pestana=rutas');
     tarifas.siguiente('GET /api/tarifas/precios-fijos/', { estado: 500, cuerpo: {} });
     expect(await screen.findByText(/servidor/i)).toBeInTheDocument();
   });
