@@ -111,6 +111,18 @@ PASAJEROS_EXTRA = (
 )
 
 
+def despachador_demo(empresa) -> Usuario:
+    """El despachador que firman los datos demo: despacho@<empresa>.example y, si no existe, el despachador
+    activo más antiguo. Una empresa puede tener varios despachadores (el producto lo permite), así que no se
+    busca «el» despachador por rol. No crea ni cambia usuarios."""
+    despachadores = empresa.usuarios.filter(rol=Rol.DESPACHADOR)
+    elegido = despachadores.filter(email__iexact=f"despacho@{empresa.slug}.example").first()
+    elegido = elegido or despachadores.filter(activo=True).order_by("id").first()
+    if elegido is None:
+        raise Usuario.DoesNotExist(f"La empresa {empresa.slug} no tiene un despachador activo.")
+    return elegido
+
+
 def _limites_locales(ahora):
     """Devuelve (hoy_local, inicio_hoy, fin_hoy, inicio_mes, inicio_mes_siguiente) en zona horaria local."""
     local = timezone.localtime(ahora)
@@ -369,7 +381,7 @@ def asegurar_pasajero(empresa, numero_empresa: int, password: str) -> CuentaPasa
     )
     conductor = Conductor.objects.filter(usuario__empresa=empresa).order_by("id").first()
     if conductor is not None:
-        despachador = empresa.usuarios.get(rol=Rol.DESPACHADOR)
+        despachador = despachador_demo(empresa)
         recogida_pasada = ahora - timedelta(days=2)
         _crear_viaje_finalizado(
             empresa=empresa,
@@ -400,7 +412,7 @@ def asegurar_viajes_convenio_demo(empresa, conductores: list[Conductor]) -> int:
     if not convenios or not conductores:
         return 0
 
-    despachador = empresa.usuarios.get(rol=Rol.DESPACHADOR)
+    despachador = despachador_demo(empresa)
     ahora = timezone.now().replace(second=0, microsecond=0)
     hoy_local, inicio_hoy, fin_hoy, inicio_mes, inicio_mes_siguiente = _limites_locales(ahora)
     geocodificador = GeocodificadorDesarrollo()
@@ -560,7 +572,7 @@ def asegurar_viajes_reportes_y_caja_demo(empresa, conductores: list[Conductor]) 
     if not conductores:
         return 0
 
-    despachador = empresa.usuarios.get(rol=Rol.DESPACHADOR)
+    despachador = despachador_demo(empresa)
     administrador = empresa.usuarios.filter(rol=Rol.ADMINISTRADOR).first() or despachador
     convenio = Convenio.objects.filter(empresa=empresa, estado=EstadoConvenio.APROBADO).order_by("id").first()
     ahora = timezone.now().replace(second=0, microsecond=0)
@@ -746,7 +758,7 @@ def cargar(empresa, numero_empresa: int, conductores, faker, password: str) -> i
     """Crea los viajes de la empresa si todavía no tiene. Devuelve cuántos creó."""
     if Viaje.objects.filter(empresa=empresa).exists():
         return 0
-    despachador = empresa.usuarios.get(rol=Rol.DESPACHADOR)
+    despachador = despachador_demo(empresa)
     convenio = asegurar_convenio(empresa, numero_empresa, password)
     pasajeros = [
         {"nombre": faker.name(), "telefono": f"+5690001{numero_empresa}{i:03d}"} for i in range(1, 9)
