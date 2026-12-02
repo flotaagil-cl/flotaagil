@@ -1,3 +1,4 @@
+import type { Cobro } from './conductor/cobro';
 import type { VueloApp } from './vuelo';
 
 /**
@@ -48,6 +49,8 @@ export interface ViajeActivo {
   /** HU-69: en las salidas, la hora a la que el pasajero debe estar en el aeropuerto. */
   en_aeropuerto_a_las?: string | null;
   tarifa: number | null;
+  /** CC-28 (HU-86): el precio con su desglose y la política de cobro (null sin tarifa). */
+  cobro?: Cobro | null;
   convenio: boolean;
   hacia: Punto;
   navegar_con: NavegarCon;

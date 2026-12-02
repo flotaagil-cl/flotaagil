@@ -887,6 +887,29 @@ const PANTALLAS = {
     { nombre: 'tarifas-precio-al-pasajero', ruta: '/tarifas?pestana=cobro', sesion: 'admin', destino: /^\/tarifas$/ },
     { nombre: 'tu-viaje-con-precio', ruta: '/mis-viajes/9', sesion: 'pasajero' },
   ],
+  // CC-28 (HU-86): la app con el cobro al finalizar (viaje demo a bordo con precio fijo) y «Mi turno». Con
+  // CAPTURAS_URL en el servidor de la app (puerto 5174).
+  'HU-86': [
+    {
+      nombre: 'app-cobro-al-finalizar',
+      ruta: '/',
+      sesion: null,
+      accion: async (pagina) => {
+        await ingresarApp(pagina);
+        await pagina.getByRole('heading', { name: 'A cobrar' }).waitFor();
+      },
+    },
+    {
+      nombre: 'app-mi-turno-con-tarifa',
+      ruta: '/',
+      sesion: null,
+      accion: async (pagina) => {
+        await ingresarApp(pagina);
+        await pagina.getByRole('button', { name: 'Mi turno' }).click();
+        await pagina.getByText('Según la tarifa').waitFor();
+      },
+    },
+  ],
   // DC-68 (validación de CC-19): configuración de la empresa, solo el administrador.
   'DC-68': [{ nombre: 'panel-configuracion-empresa', ruta: '/configuracion', sesion: 'admin' }],
   // HU-76 (CC-26): el pasajero con cuenta pide para otra persona y con acompañantes, sin paso nuevo.

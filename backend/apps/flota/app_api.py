@@ -371,6 +371,10 @@ class ViajeDelTurnoSerializer(serializers.Serializer):
     monto = serializers.IntegerField()
     metodo = serializers.ChoiceField(choices=MetodoPago.choices)
     cerrado_por_central = serializers.BooleanField(help_text="Cierre forzado desde el panel (HU-05)")
+    # CC-28 (HU-86): lo que debía cobrarse según la tarifa (null sin tarifa o por calcular) y los ajustes.
+    debia = serializers.IntegerField(allow_null=True)
+    ajustes = serializers.IntegerField(help_text="Ajustes del conductor aplicados o en espera (con signo)")
+    ajuste_pendiente = serializers.BooleanField(help_text="Un ajuste espera la aprobación del despacho")
 
 
 class TotalPorMetodoSerializer(serializers.Serializer):
@@ -386,6 +390,10 @@ class MiTurnoSerializer(serializers.Serializer):
     viajes = ViajeDelTurnoSerializer(many=True)
     totales = TotalPorMetodoSerializer(many=True, help_text="Para rendir caja, solo los métodos usados")
     total = serializers.IntegerField()
+    total_debia = serializers.IntegerField(
+        allow_null=True, help_text="CC-28: suma de lo que debía cobrarse; null si ningún viaje tiene tarifa"
+    )
+    total_ajustes = serializers.IntegerField()
 
 
 def _turno_a_mostrar(conductor: Conductor) -> Turno | None:
@@ -431,6 +439,10 @@ class MiTurnoView(_VistaApp):
         conductor = Conductor.objects.get(usuario=request.user)
         turno = _turno_a_mostrar(conductor)
         viajes = _viajes_del_turno(turno)
+        from apps.reservas.cotizacion import del_turno
+
+        cobros = {v.pk: del_turno(v) for v in viajes}  # CC-28 (HU-86)
+        debia = [c["debia"] for c in cobros.values() if c["debia"] is not None]
         totales = {
             metodo: {
                 "metodo": metodo,
@@ -453,11 +465,14 @@ class MiTurnoView(_VistaApp):
                         "monto": v.pago.monto,
                         "metodo": v.pago.metodo,
                         "cerrado_por_central": v.cerrado_por_central,
+                        **cobros[v.pk],
                     }
                     for v in viajes
                 ],
                 "totales": [t for t in totales.values() if t["viajes"]],
                 "total": sum(v.pago.monto for v in viajes),
+                "total_debia": sum(debia) if debia else None,
+                "total_ajustes": sum(c["ajustes"] for c in cobros.values()),
             }
         )
 
@@ -514,6 +529,8 @@ class CobroParaLaAppSerializer(serializers.Serializer):
     nombre = serializers.CharField()
     fuente_km = serializers.CharField(allow_null=True)
     por_calcular = serializers.CharField(allow_null=True)
+    al_terminar = serializers.BooleanField(help_text="HU-86: el precio se fija al llegar, con los km del GPS")
+    tarifa = serializers.CharField(allow_null=True, help_text="La tarifa en palabras mientras no está fijo")
     total = serializers.IntegerField()
     cobro_esperado = serializers.IntegerField()
     lineas = LineaParaLaAppSerializer(many=True)

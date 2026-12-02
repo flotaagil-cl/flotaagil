@@ -29,6 +29,8 @@ import { MiTurno, type ResumenDelTurno } from './pantallas/MiTurno';
 import { modoDeRastreo, type Perfil } from './perfil';
 import { api, canal, canalChat, cola, rastreador, sesion } from './servicios';
 import { ErrorApi, SinRed, type EstadoSesion } from './sesion/sesion';
+import type { Cobro } from './conductor/cobro';
+import type { ServicioCobro } from './conductor/cobro';
 
 /** HU-69: cada cuánto se relee el viaje mientras tenga un vuelo de llegada (el monitoreo consulta cada 5–15 min). */
 const VUELO_REFRESCO_MS = 60_000;
@@ -275,6 +277,33 @@ export default function App() {
     }
   }
 
+  /** CC-28 (HU-86): precio final con los km del GPS y foto del comprobante de un peaje o un ajuste. */
+  const servicioCobro: ServicioCobro = {
+    async calcularPrecioFinal() {
+      if (!viaje) return null;
+      try {
+        const respuesta = await api.pedir<{ cobro: Cobro | null }>('POST', `/api/app/viajes/${viaje.id}/precio-final/`);
+        return respuesta.cobro;
+      } catch (error) {
+        if (error instanceof SinRed) return 'No se pudo conectar con el servidor. Intenta de nuevo.';
+        return 'No se pudo calcular el precio. Intenta de nuevo.';
+      }
+    },
+    async subirFoto(archivo: File) {
+      if (!viaje) throw new Error('No hay un viaje en curso.');
+      const formulario = new FormData();
+      formulario.append('archivo', archivo);
+      try {
+        const respuesta = await api.subir<{ comprobante: string }>(`/api/app/viajes/${viaje.id}/comprobante/`, formulario);
+        return respuesta.comprobante;
+      } catch (error) {
+        if (error instanceof SinRed) throw new Error('No se pudo conectar con el servidor. Intenta de nuevo.');
+        const detalle = error instanceof ErrorApi ? (error.cuerpo?.archivo as string[] | undefined)?.[0] : undefined;
+        throw new Error(detalle ?? 'No se pudo subir la foto.');
+      }
+    },
+  };
+
   async function cerrarSesion() {
     canal.detener();
     canalChat.detener();
@@ -371,6 +400,7 @@ export default function App() {
       perfil={perfil}
       viaje={viaje}
       avanzar={avanzarViaje}
+      servicioCobro={servicioCobro}
       asignacion={asignacion}
       responder={responderAsignacion}
       ocultarAsignacion={ocultarAsignacion}

@@ -181,6 +181,8 @@ def datos_para_la_app(asignacion: Asignacion) -> dict:
     aeropuerto."""
     from apps.aeropuerto.informacion import en_aeropuerto_a_las
 
+    from .cotizacion import para_la_app
+
     def _iso(hora):
         return hora.isoformat() if hora else None
 
@@ -205,6 +207,8 @@ def datos_para_la_app(asignacion: Asignacion) -> dict:
         },
         "en_aeropuerto_a_las": _iso(en_aeropuerto_a_las(viaje, viaje.empresa.configuracion)),  # HU-69
         "vence_en": vence.isoformat(),
+        # CC-28 (HU-86): el precio y su origen desde que recibe el viaje (null sin tarifa).
+        "cobro": para_la_app(viaje),
     }
 
 

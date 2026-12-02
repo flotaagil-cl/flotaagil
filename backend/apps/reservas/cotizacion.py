@@ -327,6 +327,43 @@ def _extras_del_conductor(viaje, cotizacion, extras: list[Extra], peajes_reales,
         )
 
 
+def fijar_al_terminar(viaje, cotizacion: CotizacionViaje) -> CotizacionViaje | None:
+    """Fija el precio al terminar: con los km del GPS (si la empresa los usa y alcanzan) o con los del
+    despacho. Sin km queda «por calcular»: el monto será el que cobre el conductor y el despacho ingresa
+    los km antes del cierre de caja. Lo usan finalizar y «Calcular precio final» de la app (HU-86)."""
+    if cotizacion.estado == EstadoCotizacion.FIJA:
+        return cotizacion
+    politica = _politica(cotizacion.version)
+    reales = km_reales(viaje) if politica.fuente_km == FuenteKm.GPS else None
+    version = cotizacion.version
+    if reales:
+        cotizacion = cotizar(
+            viaje, fijar=True, metros=reales[0], minutos=reales[1], fuente=FuenteKm.GPS, version=version
+        )
+    else:
+        cotizacion = cotizar(viaje, fijar=True, version=version, al_terminar=True)
+    if cotizacion is not None and cotizacion.estado != EstadoCotizacion.FIJA and not cotizacion.por_calcular:
+        CotizacionViaje.objects.filter(pk=cotizacion.pk).update(
+            estado=EstadoCotizacion.POR_CALCULAR, por_calcular="Faltan los km del viaje."
+        )
+        cotizacion.refresh_from_db()
+    return cotizacion
+
+
+def del_turno(viaje) -> dict:
+    """HU-86 («Mi turno»): lo que debía cobrarse según la tarifa y los ajustes del conductor (aplicados o en
+    espera). Sin tarifa o por calcular, `debia` es None."""
+    cotizacion = CotizacionViaje.objects.filter(viaje=viaje).first()
+    if cotizacion is None:
+        return {"debia": None, "ajustes": 0, "ajuste_pendiente": False}
+    ajustes = cotizacion.lineas.filter(tipo=TipoLinea.AJUSTE).exclude(estado=EstadoLinea.RECHAZADO)
+    return {
+        "debia": None if cotizacion.estado == EstadoCotizacion.POR_CALCULAR else cotizacion.total_calculado,
+        "ajustes": sum(ajustes.values_list("monto", flat=True)),
+        "ajuste_pendiente": ajustes.filter(estado=EstadoLinea.PENDIENTE_APROBACION).exists(),
+    }
+
+
 def al_finalizar(viaje, *, usuario, monto: int, motivo=None, extras=(), peajes_reales=None, comprobante=None):
     """Valida el monto cobrado contra la política. Devuelve el ajuste pendiente que bloquea la finalización
     (sin lanzar: la línea debe quedar guardada) o None si el viaje puede finalizar."""
@@ -335,23 +372,8 @@ def al_finalizar(viaje, *, usuario, monto: int, motivo=None, extras=(), peajes_r
     if cotizacion is None:
         return None
     if cotizacion.estado != EstadoCotizacion.FIJA:
-        politica = _politica(cotizacion.version)
-        reales = km_reales(viaje) if politica.fuente_km == FuenteKm.GPS else None
-        version = cotizacion.version
-        if reales:
-            cotizacion = cotizar(
-                viaje, fijar=True, metros=reales[0], minutos=reales[1], fuente=FuenteKm.GPS, version=version
-            )
-        else:
-            cotizacion = cotizar(viaje, fijar=True, version=version, al_terminar=True)
-        if cotizacion is None:
-            return None
-        if cotizacion.estado != EstadoCotizacion.FIJA:
-            # Sin km: el monto queda como lo cobró el conductor y el despacho ingresa los km antes del cierre.
-            if not cotizacion.por_calcular:
-                CotizacionViaje.objects.filter(pk=cotizacion.pk).update(
-                    estado=EstadoCotizacion.POR_CALCULAR, por_calcular="Faltan los km del viaje."
-                )
+        cotizacion = fijar_al_terminar(viaje, cotizacion)
+        if cotizacion is None or cotizacion.estado != EstadoCotizacion.FIJA:
             return None
     _extras_del_conductor(viaje, cotizacion, list(extras), peajes_reales, comprobante)
     diferencia = monto - _cobro_esperado(cotizacion)
@@ -577,6 +599,11 @@ def para_la_app(viaje: Viaje) -> dict | None:
         "nombre": cotizacion.nombre,
         "fuente_km": cotizacion.fuente_km,
         "por_calcular": cotizacion.por_calcular,
+        # HU-86: con los km del GPS el precio se fija al llegar («Calcular precio final»).
+        "al_terminar": cotizacion.estado != EstadoCotizacion.FIJA
+        and cotizacion.version is not None
+        and _politica(cotizacion.version).fuente_km == FuenteKm.GPS,
+        "tarifa": cotizacion.tarifa_publica or None,
         "total": cotizacion.total_calculado,
         "cobro_esperado": _cobro_esperado(cotizacion),
         "lineas": [
@@ -596,6 +623,9 @@ def para_la_app(viaje: Viaje) -> dict | None:
             "monto": pendiente.monto,
             "estado": pendiente.estado,
             "motivo_resolucion": pendiente.motivo_resolucion,
-            "espera_hasta": pendiente.creado_en + timedelta(minutes=cotizacion.espera_aprobacion_min),
+            # En ISO: también va por el WebSocket de la asignación.
+            "espera_hasta": (
+                pendiente.creado_en + timedelta(minutes=cotizacion.espera_aprobacion_min)
+            ).isoformat(),
         },
     }

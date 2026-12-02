@@ -13,6 +13,10 @@ export interface ViajeDelTurno {
   monto: number;
   metodo: MetodoPago;
   cerrado_por_central: boolean;
+  /** CC-28 (HU-86): lo que debía cobrarse según la tarifa (null sin tarifa o por calcular) y los ajustes. */
+  debia?: number | null;
+  ajustes?: number;
+  ajuste_pendiente?: boolean;
 }
 
 export interface ResumenDelTurno {
@@ -22,6 +26,9 @@ export interface ResumenDelTurno {
   viajes: ViajeDelTurno[];
   totales: { metodo: MetodoPago; viajes: number; monto: number }[];
   total: number;
+  /** CC-28: suma de lo que debía cobrarse (null si ningún viaje tiene tarifa) y de los ajustes. */
+  total_debia?: number | null;
+  total_ajustes?: number;
 }
 
 interface Props {
@@ -35,6 +42,8 @@ function periodo({ en_turno, inicio, fin }: ResumenDelTurno): string {
   if (en_turno) return `Turno en curso desde ${fechaYHora(inicio)}.`;
   return `Último turno: ${fechaYHora(inicio)} a ${fin ? fechaYHora(fin) : 'sin registro de término'}.`;
 }
+
+const conSigno = (monto: number) => `${monto > 0 ? '+' : monto < 0 ? '−' : ''}${pesos(Math.abs(monto))}`;
 
 /** HU-18 (maqueta 10): viajes finalizados del turno actual o del último, con total destacado para rendir caja. */
 export function MiTurno({ cargar, volver, barraInferior }: Props) {
@@ -125,6 +134,18 @@ export function MiTurno({ cargar, volver, barraInferior }: Props) {
                         <strong>{pesos(resumen.total)}</strong>
                       </dd>
                     </div>
+                    {resumen.total_debia !== null && resumen.total_debia !== undefined && (
+                      <>
+                        <div className="fila-total">
+                          <dt>Según la tarifa</dt>
+                          <dd>{pesos(resumen.total_debia)}</dd>
+                        </div>
+                        <div className="fila-total">
+                          <dt>Tus ajustes</dt>
+                          <dd>{conSigno(resumen.total_ajustes ?? 0)}</dd>
+                        </div>
+                      </>
+                    )}
                   </dl>
                 </div>
               )}
@@ -157,6 +178,12 @@ export function MiTurno({ cargar, volver, barraInferior }: Props) {
                     <span>{viaje.destino}</span>
                   </p>
                   <span className="viaje-turno-pago">{nombreDelMetodo(viaje.metodo)}</span>
+                  {viaje.debia !== null && viaje.debia !== undefined && (
+                    <p className="secundario">
+                      Tarifa {pesos(viaje.debia)}
+                      {viaje.ajustes ? ` · ajuste ${conSigno(viaje.ajustes)}${viaje.ajuste_pendiente ? ' (en espera de aprobación)' : ''}` : ''}
+                    </p>
+                  )}
                 </div>
               ))}
             </>

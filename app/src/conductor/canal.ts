@@ -9,6 +9,7 @@
 
 import { SinRed, type SesionApp } from '../sesion/sesion';
 import type { VueloApp } from '../vuelo';
+import type { Cobro } from './cobro';
 
 export interface Punto {
   direccion: string;
@@ -24,6 +25,8 @@ export interface Asignacion {
   destino: Punto;
   recogida_en: string;
   tarifa: number | null;
+  /** CC-28 (HU-86): el precio y su origen desde que se recibe el viaje (null sin tarifa). */
+  cobro?: Cobro | null;
   vuelo: VueloApp | null;
   /** HU-69: en las salidas, la hora a la que el pasajero debe estar en el aeropuerto. */
   en_aeropuerto_a_las?: string | null;

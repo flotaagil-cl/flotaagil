@@ -59,9 +59,16 @@ export class BackendFalso {
       if (cortes) this.cortes.set(ruta, cortes - 1);
       throw new TypeError('Failed to fetch');
     }
-    const cuerpo = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
     const headers = new Headers(init.headers);
     const access = headers.get('Authorization')?.replace('Bearer ', '') ?? '';
+    // CC-28 (HU-86): la foto del comprobante va en multipart.
+    if (init.body instanceof FormData) {
+      if (!this.accessVigentes.has(access)) return json(401, { detail: 'Token inválido.', code: 'token_not_valid' });
+      const archivo = init.body.get('archivo') as File | null;
+      if (!archivo || !archivo.type.startsWith('image/')) return json(400, { archivo: ['El archivo no es una foto válida.'] });
+      return json(201, { comprobante: `comprobantes/1/8/${archivo.name}` });
+    }
+    const cuerpo = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
 
     switch (ruta) {
       case 'POST /api/auth/app/token/':
