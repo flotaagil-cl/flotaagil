@@ -261,3 +261,103 @@ class TestDatosDemo:
         settings.DEBUG = True
         with pytest.raises(CommandError, match="contraseña"):
             call_command("datos_demo", password=None)
+
+
+def _usuarios() -> list[tuple]:
+    """Todo lo que identifica a cada usuario, para comprobar que datos_demo no los cambió."""
+    return list(
+        Usuario.objects.order_by("id").values_list(
+            "id", "email", "nombre", "rol", "activo", "password", "empresa_id"
+        )
+    )
+
+
+@pytest.mark.django_db
+class TestVariosDespachadores:
+    """datos_demo con más de un despachador en la misma empresa (el producto lo permite)."""
+
+    def test_vuelve_a_cargar_con_un_segundo_despachador(self, settings):
+        settings.DEBUG = True
+        call_command("datos_demo", password="clave-demo-123")
+        andes = Empresa.objects.get(slug="transportes-andes")
+        Usuario.objects.create_user(
+            "despacho2@transportes-andes.example",
+            "otra-clave-456",
+            empresa=andes,
+            nombre="Segunda Despachadora",
+            rol=Rol.DESPACHADOR,
+        )
+        antes = _usuarios()
+        call_command("datos_demo", password="clave-demo-123")  # antes: MultipleObjectsReturned
+        assert _usuarios() == antes  # no borra ni modifica usuarios
+
+    def test_carga_desde_cero_con_un_despachador_mas_antiguo(self, settings):
+        """Los viajes demo los firma despacho@<empresa>.example aunque haya otro despachador creado antes."""
+        from apps.comun.validadores import digito_verificador
+        from apps.cuentas.management.commands.datos_demo import EMPRESAS
+        from apps.reservas.models import Actor, HistorialEstado
+
+        settings.DEBUG = True
+        datos = EMPRESAS[0]
+        andes = Empresa.objects.create(
+            slug=datos["slug"],
+            rut=f"{datos['cuerpo_rut']}-{digito_verificador(datos['cuerpo_rut'])}",
+            razon_social=datos["razon_social"],
+            plan=datos["plan"],
+        )
+        antiguo = Usuario.objects.create_user(
+            "turno.noche@transportes-andes.example",
+            "otra-clave-456",
+            empresa=andes,
+            nombre="Despachador Antiguo",
+            rol=Rol.DESPACHADOR,
+        )
+        call_command("datos_demo", password="clave-demo-123")
+        despachadores = HistorialEstado.objects.filter(
+            viaje__empresa=andes, actor=Actor.DESPACHADOR
+        ).values_list("usuario__email", flat=True)
+        assert set(despachadores) == {"despacho@transportes-andes.example"}
+        antiguo.refresh_from_db()
+        assert (antiguo.nombre, antiguo.activo) == ("Despachador Antiguo", True)
+        assert antiguo.check_password("otra-clave-456")
+
+
+@pytest.mark.django_db
+class TestDespachadorDemo:
+    def _empresa(self):
+        return Empresa.objects.create(slug="flota-prueba", rut="76000009-4", razon_social="Flota Prueba SpA")
+
+    def _despachador(self, empresa, alias, *, activo=True):
+        return Usuario.objects.create_user(
+            f"{alias}@{empresa.slug}.example",
+            "clave-123456",
+            empresa=empresa,
+            nombre=alias,
+            rol=Rol.DESPACHADOR,
+            activo=activo,
+        )
+
+    def test_prefiere_el_correo_demo(self):
+        from apps.reservas.demo import despachador_demo
+
+        empresa = self._empresa()
+        self._despachador(empresa, "otro")
+        demo = self._despachador(empresa, "despacho")
+        assert despachador_demo(empresa) == demo
+
+    def test_sin_correo_demo_el_activo_mas_antiguo(self):
+        from apps.reservas.demo import despachador_demo
+
+        empresa = self._empresa()
+        self._despachador(empresa, "inactivo", activo=False)
+        antiguo = self._despachador(empresa, "antiguo")
+        self._despachador(empresa, "nuevo")
+        assert despachador_demo(empresa) == antiguo
+
+    def test_sin_despachador_activo_lo_dice(self):
+        from apps.reservas.demo import despachador_demo
+
+        empresa = self._empresa()
+        self._despachador(empresa, "inactivo", activo=False)
+        with pytest.raises(Usuario.DoesNotExist, match="flota-prueba"):
+            despachador_demo(empresa)
