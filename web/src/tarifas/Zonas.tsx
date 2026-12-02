@@ -192,7 +192,8 @@ export function Zonas() {
               <span className={t.numero} aria-hidden="true">
                 <Icono nombre={z.tipo === 'AREA' ? 'mapa' : 'destino'} tamano={16} />
               </span>
-              <div>
+              <div className={t.zonaConMapa}>
+                <div>
                 <h3>{z.nombre}</h3>
                 <div className={t.insignias}>
                   <Insignia tono="neutra">{z.tipo === 'AREA' ? `Zona dibujada en el mapa: ${nombresGeocerca.get(z.geocerca ?? 0) ?? 'área'}` : 'Por comunas'}</Insignia>
@@ -207,8 +208,9 @@ export function Zonas() {
                   </ul>
                 )}
                 <p className={t.ayuda}>{usos(z)}</p>
+                </div>
+                <MapaZona id={z.id} nombre={z.nombre} />
               </div>
-              <MapaZona id={z.id} nombre={z.nombre} />
               <div className={t.accionesFila}>
                 <Boton variante="secundario" aria-label={`Editar ${z.nombre}`} onClick={() => setEditando({ zona: z, tipo: z.tipo })}>
                   Editar

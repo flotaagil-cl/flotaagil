@@ -234,7 +234,9 @@ export function Simulador({ titulo = 'Prueba un viaje', prueba }: { titulo?: str
 
 function lineaResultado(c: Cotizacion): string {
   if (c.por_calcular) return `Precio por calcular: ${c.por_calcular}`;
-  return `${textoMonto(c.total)} · ${ORIGENES[c.origen_precio ?? ''] ?? '—'} «${c.nombre}»${c.feriado ? ' · día feriado' : ''}`;
+  // El nombre de una ruta ya dice «Precio por ruta …»: no se repite el origen.
+  const desde = c.nombre.startsWith('Precio') ? c.nombre : `${ORIGENES[c.origen_precio ?? ''] ?? '—'} «${c.nombre}»`;
+  return `${textoMonto(c.total)} · ${desde}${c.feriado ? ' · día feriado' : ''}`;
 }
 
 function Resultado({ calculo }: { calculo: Calculo }) {

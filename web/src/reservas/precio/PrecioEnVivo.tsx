@@ -63,7 +63,14 @@ export function PrecioEnVivo({ precio, origen, destino }: Props) {
         <>
           <p className={p.totalEnVivo}>{textoMonto(c.total)}</p>
           <p className={p.nota}>
-            Sale de: <strong>{ORIGENES[c.origen_precio ?? ''] ?? '—'}</strong> «{c.nombre}»
+            Sale de:{' '}
+            {c.nombre.startsWith('Precio') ? (
+              <strong>{c.nombre}</strong>
+            ) : (
+              <>
+                <strong>{ORIGENES[c.origen_precio ?? ''] ?? '—'}</strong> «{c.nombre}»
+              </>
+            )}
           </p>
           <ul className={p.desgloseEnVivo} aria-label="Desglose del precio">
             {c.lineas.map((linea, i) => (

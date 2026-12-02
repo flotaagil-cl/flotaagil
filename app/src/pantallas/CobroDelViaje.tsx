@@ -88,8 +88,9 @@ export function CobroDelViaje({
       </div>
       {cobro.origen && !cobro.al_terminar && (
         <p className="secundario">
-          {ORIGENES[cobro.origen] ?? cobro.origen}
-          {cobro.nombre && cobro.origen !== 'GENERAL' && cobro.nombre !== ORIGENES[cobro.origen] ? ` · ${cobro.nombre}` : ''}
+          {/* El nombre de una ruta ya dice «Precio por ruta …»: no se repite el origen. */}
+          {cobro.nombre?.startsWith('Precio') ? cobro.nombre : (ORIGENES[cobro.origen] ?? cobro.origen)}
+          {cobro.nombre && !cobro.nombre.startsWith('Precio') && cobro.origen !== 'GENERAL' && cobro.nombre !== ORIGENES[cobro.origen] ? ` · ${cobro.nombre}` : ''}
         </p>
       )}
 

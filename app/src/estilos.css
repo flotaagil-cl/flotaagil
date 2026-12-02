@@ -2555,3 +2555,8 @@ button.principal.asignado-aceptar {
   outline: 3px solid var(--foco);
   outline-offset: 2px;
 }
+
+/* El atributo hidden gana sobre el display de los campos (el monto fijo «con motivo» no muestra el campo). */
+.login-campo[hidden] {
+  display: none;
+}
