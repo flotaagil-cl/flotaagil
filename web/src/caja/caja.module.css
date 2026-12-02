@@ -289,6 +289,20 @@
   color: var(--insignia-revision-texto, var(--texto));
 }
 
+.badge[data-tono='peligro'] {
+  background: var(--insignia-peligro-fondo, var(--error-fondo));
+  color: var(--insignia-peligro-texto, var(--error-texto));
+}
+
+.badge[data-tono='ok'] {
+  background: var(--insignia-ok-fondo, var(--fondo));
+  color: var(--insignia-ok-texto, var(--texto));
+}
+
+a.badge {
+  text-decoration: none;
+}
+
 .badge[data-tono='neutro'] {
   background: var(--insignia-neutra-fondo, var(--fondo));
   color: var(--insignia-neutra-texto, var(--texto-suave));
@@ -537,4 +551,67 @@
     width: 100%;
     min-height: var(--toque);
   }
+}
+
+/* CC-28 (HU-87): contra la tarifa. */
+.tarjetaMetricaAlerta {
+  background: var(--error-fondo);
+  border-color: var(--error-borde);
+}
+
+.contraTarifa {
+  display: grid;
+  gap: var(--espacio-2);
+  margin: var(--espacio-3) 0;
+}
+
+.contraTarifa h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.desglose {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 var(--espacio-3);
+  font-size: 0.9rem;
+}
+
+.desglose div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--espacio-2);
+}
+
+.desglose dt {
+  color: var(--texto-suave);
+}
+
+.desglose dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.desglose div[data-alerta] dd,
+.desglose div[data-alerta] dt {
+  color: var(--error-texto);
+  font-weight: 700;
+}
+
+.desgloseTotal {
+  padding-top: 4px;
+  border-top: 1px solid var(--borde);
+  font-weight: 700;
+}
+
+.listaAjustes {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.875rem;
+}
+
+.listaAjustes li span {
+  margin-right: var(--espacio-2);
 }

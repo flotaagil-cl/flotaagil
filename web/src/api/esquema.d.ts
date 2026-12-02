@@ -3207,6 +3207,14 @@ export interface components {
          * @enum {string}
          */
         AjusteConductorEnum: "NINGUNO" | "CON_MOTIVO" | "LIBRE";
+        AjusteDelTurno: {
+            viaje: number;
+            linea: number;
+            concepto: string;
+            monto: number;
+            aplicado_por: string;
+            tiene_comprobante: boolean;
+        };
         AjusteEnEspera: {
             linea: number;
             monto: number;
@@ -3305,6 +3313,40 @@ export interface components {
         };
         /** @enum {unknown} */
         BlankEnum: "";
+        /** @description CC-28 (HU-87): el turno contra la tarifa (todo en CLP; 0 si ningún viaje tiene tarifa). */
+        CajaTarifa: {
+            /** @description Viajes finalizados con precio de la tarifa */
+            con_tarifa: number;
+            /** @description Precio sin peajes, con los recargos del conductor */
+            segun_tarifa: number;
+            /** @description Peajes que pagaron los pasajeros */
+            peajes_pasajero: number;
+            debia_cobrar: number;
+            /** @description Lo que debía cobrarse en efectivo, con los ajustes */
+            debia_efectivo: number;
+            cobrado_con_tarifa: number;
+            /** @description Ajustes aplicados (con motivo), con signo */
+            ajustes: number;
+            /** @description Cobrado menos lo que debía cobrarse */
+            diferencia_tarifa: number;
+            /** @description La parte de la diferencia que no explica ningún ajuste */
+            sin_motivo: number;
+            /** @description Peajes que pagó el conductor y paga la empresa */
+            reembolso_peajes: number;
+            reembolso: components["schemas"]["CajaTarifaReembolsoEnum"];
+            /** @description Bloquean el cierre (DC-98) */
+            ajustes_pendientes: number;
+            /** @description Viajes por calcular: bloquean el cierre */
+            viajes_sin_km: number;
+            ajustes_detalle: components["schemas"]["AjusteDelTurno"][];
+        };
+        /**
+         * @description * `DESCUENTO_EN_CAJA` - DESCUENTO_EN_CAJA
+         *     * `PAGO_APARTE` - PAGO_APARTE
+         *     * `NO_APLICA` - NO_APLICA
+         * @enum {string}
+         */
+        CajaTarifaReembolsoEnum: "DESCUENTO_EN_CAJA" | "PAGO_APARTE" | "NO_APLICA";
         CalificacionRegistrada: {
             puntaje: number;
         };
@@ -3416,6 +3458,9 @@ export interface components {
             monto_registrado: number;
             monto_rendido: number;
             diferencia: number;
+            debia_cobrar?: number | null;
+            diferencia_tarifa?: number | null;
+            reembolso_peajes?: number;
             observacion?: string | null;
             responsable: string;
             /** Format: date-time */
@@ -4704,7 +4749,7 @@ export interface components {
             monto_fijo?: number | null;
             condiciones?: unknown;
             paga?: components["schemas"]["PagaEnum"];
-            reembolso?: components["schemas"]["ReembolsoEnum"];
+            reembolso?: components["schemas"]["PoliticaPeajesReembolsoEnum"];
             tope_sin_aprobacion?: number | null;
             requiere_comprobante?: boolean;
         };
@@ -4908,17 +4953,23 @@ export interface components {
             monto_fijo?: number | null;
             condiciones?: unknown;
             paga?: components["schemas"]["PagaEnum"];
-            reembolso?: components["schemas"]["ReembolsoEnum"];
+            reembolso?: components["schemas"]["PoliticaPeajesReembolsoEnum"];
             tope_sin_aprobacion?: number | null;
             requiere_comprobante?: boolean;
         };
+        /**
+         * @description * `DESCUENTO_EN_CAJA` - Se descuenta en el cierre de caja
+         *     * `PAGO_APARTE` - Se paga aparte
+         * @enum {string}
+         */
+        PoliticaPeajesReembolsoEnum: "DESCUENTO_EN_CAJA" | "PAGO_APARTE";
         /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
         PoliticaPeajesRequest: {
             modo?: components["schemas"]["ModoEnum"];
             monto_fijo?: number | null;
             condiciones?: unknown;
             paga?: components["schemas"]["PagaEnum"];
-            reembolso?: components["schemas"]["ReembolsoEnum"];
+            reembolso?: components["schemas"]["PoliticaPeajesReembolsoEnum"];
             tope_sin_aprobacion?: number | null;
             requiere_comprobante?: boolean;
         };
@@ -5130,12 +5181,6 @@ export interface components {
             /** Format: email */
             email: string;
         };
-        /**
-         * @description * `DESCUENTO_EN_CAJA` - Se descuenta en el cierre de caja
-         *     * `PAGO_APARTE` - Se paga aparte
-         * @enum {string}
-         */
-        ReembolsoEnum: "DESCUENTO_EN_CAJA" | "PAGO_APARTE";
         RefreshRequest: {
             refresh: string;
         };
@@ -5770,6 +5815,8 @@ export interface components {
             viajes_finalizados: number;
             /** @description Si es true, aún no se puede cerrar la caja */
             con_viaje_en_ejecucion: boolean;
+            /** @description CC-28 (HU-87): el turno contra la tarifa */
+            readonly tarifa: components["schemas"]["CajaTarifa"];
         };
         TurnoRequest: {
             estado: components["schemas"]["TurnoEstadoEnum"];
@@ -11153,7 +11200,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `turno_abierto`, `cierre_repetido` o `viaje_en_ejecucion` (cierre de caja); `en_viaje` o `sin_turno` (cierre administrativo). */
+            /** @description `turno_abierto`, `cierre_repetido`, `viaje_en_ejecucion`, `ajustes_pendientes` o `viajes_sin_km` (cierre de caja); `en_viaje` o `sin_turno` (cierre administrativo). */
             409: {
                 headers: {
                     [name: string]: unknown;

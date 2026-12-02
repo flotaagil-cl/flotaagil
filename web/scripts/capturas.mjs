@@ -910,6 +910,20 @@ const PANTALLAS = {
       },
     },
   ],
+  // CC-28 (HU-87): cierre de caja contra la tarifa (turno demo con un viaje con tarifa y un ajuste con motivo).
+  'HU-87': [
+    { nombre: 'caja-con-tarifa', ruta: '/caja', sesion: 'admin' },
+    {
+      nombre: 'caja-cerrar-con-tarifa',
+      ruta: '/caja',
+      sesion: 'admin',
+      accion: async (pagina) => {
+        const fila = pagina.getByRole('row').filter({ hasText: '$16.500' });
+        await fila.getByRole('button', { name: 'Cerrar caja…' }).click();
+        await pagina.getByRole('heading', { name: /Contra la tarifa/ }).waitFor();
+      },
+    },
+  ],
   // DC-68 (validación de CC-19): configuración de la empresa, solo el administrador.
   'DC-68': [{ nombre: 'panel-configuracion-empresa', ruta: '/configuracion', sesion: 'admin' }],
   // HU-76 (CC-26): el pasajero con cuenta pide para otra persona y con acompañantes, sin paso nuevo.

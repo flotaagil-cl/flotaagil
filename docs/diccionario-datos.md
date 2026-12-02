@@ -285,7 +285,10 @@ Agregada por DC-32 (HU-31).
 | turno_id | BIGINT | No | FK, UK | Turno cuadrado | → TURNO.id (1:0..1); solo turnos terminados | — |  |
 | monto_registrado | INTEGER | No |  | Efectivo de PAGO_VIAJE de los viajes del turno (CLP) | Fijado al cerrar | — |  |
 | monto_rendido | INTEGER | No |  | Efectivo entregado por el conductor (CLP) | ≥ 0 | — |  |
-| diferencia | INTEGER | No |  | rendido − registrado | Calculada (CHECK) | — |  |
+| diferencia | INTEGER | No |  | rendido − (registrado − reembolso_peajes) | Calculada (CHECK); CC-28 descuenta el reembolso | — |  |
+| debia_cobrar | INTEGER | Sí |  | Lo que debía cobrarse según la tarifa (HU-87) | NULL sin viajes con tarifa | NULL |  |
+| diferencia_tarifa | INTEGER | Sí |  | Cobrado − debía cobrar (HU-87) | NULL sin viajes con tarifa | NULL |  |
+| reembolso_peajes | INTEGER | No |  | Peajes de la empresa descontados de lo que rinde el conductor (HU-87) | ≥ 0 | 0 |  |
 | observacion | VARCHAR(200) | Sí |  | Explicación | Obligatoria si diferencia ≠ 0 | NULL |  |
 | responsable_id | BIGINT | No | FK | Administrador que cerró | → USUARIO.id; genera AUDITORIA | — |  |
 | fecha_cierre | TIMESTAMPTZ | No |  | Momento del cierre | UTC | now() |  |
