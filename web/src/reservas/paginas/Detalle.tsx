@@ -19,6 +19,7 @@ import estilos from '../../componentes/panel.module.css';
 import { useIdDeRuta } from '../../rutas/idDeRuta';
 import { LecturaViaje } from '../../chat/LecturaViaje';
 import s from './Detalle.module.css';
+import { PrecioDelViaje } from '../precio/PrecioDelViaje';
 
 /** HU-66: estados en que puede existir el chat entre el conductor y el pasajero. */
 const CON_CHAT: string[] = ['ACEPTADO', 'EN_CAMINO', 'EN_ZONA', 'PASAJERO_A_BORDO', 'FINALIZADO', 'CANCELADO'];
@@ -185,6 +186,8 @@ function DetalleDe({ id }: { id: number }) {
         </div>
 
         <div className={s.columnaLateral}>
+          {/* CC-28 (HU-85): precio, desglose, ajustes y precio manual. */}
+          <PrecioDelViaje viaje={viaje} />
           <div className={s.tarjeta}>
             <h2>Datos</h2>
             <dl className={estilos.datos}>

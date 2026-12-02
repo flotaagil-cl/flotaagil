@@ -437,6 +437,7 @@ Agregada por DC-89 y DC-97 (CC-28, HU-81). Una por versión.
 | despachador_puede_publicar | BOOLEAN | No |  | El despachador con el módulo publica | Solo lo cambia el administrador; vale desde la versión vigente | false |  |
 | motivos_ajuste | JSONB | No |  | Motivos disponibles | Lista sin repetidos | 4 motivos |  |
 | espera_aprobacion_min | SMALLINT | No |  | Espera antes de finalizar sin aprobación (DC-98) | 1 a 120 | 5 |  |
+| mostrar_precio_pasajero | BOOLEAN | No |  | El pasajero ve lo que se le cobrará (DC-103) | Vale el de la versión vigente, en todos los canales | false |  |
 
 ## FERIADO_EMPRESA
 
@@ -463,6 +464,7 @@ Agregada por DC-89, DC-95 y DC-97 (CC-28, HU-83). La foto del precio de un viaje
 | origen | VARCHAR(11) | Sí |  | De dónde sale el precio | PRECIO_FIJO \| REGLA \| GENERAL \| MANUAL | NULL |  |
 | referencia_id | BIGINT | Sí |  | Precio fijo o regla usada | Copia del id (no es FK) | NULL |  |
 | nombre, nombre_publico | VARCHAR(160) | No |  | Nombre interno y el que ve el pasajero | Copias | '' |  |
+| tarifa_publica | VARCHAR(200) | No |  | La tarifa en palabras mientras el monto depende de los km del GPS (DC-103) | Vacía si el precio está fijo | '' |  |
 | origen_comuna, destino_comuna | VARCHAR(5) | Sí |  | Comunas (código CUT) | — | NULL |  |
 | metros, minutos | INTEGER | Sí |  | Distancia y duración usadas | ≥ 0 | NULL |  |
 | fuente_km | VARCHAR(11) | Sí |  | De dónde salieron los km | GPS \| DESPACHADOR | NULL |  |

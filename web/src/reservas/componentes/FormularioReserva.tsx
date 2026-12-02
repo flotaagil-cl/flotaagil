@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Controller, useForm, useWatch, type FieldPath } from 'react-hook-form';
+import { useQuery } from '@tanstack/react-query';
+import { Controller, useForm, useWatch, type FieldErrors, type FieldPath, type UseFormRegister } from 'react-hook-form';
 import { Link } from 'react-router';
 import { Aviso } from '../../componentes/Aviso';
-import { ErrorApi } from '../../api/resultado';
+import { ErrorApi, resultado } from '../../api/resultado';
 import type { ViajeDetalle } from '../api';
 import { erroresDelBackend } from '../errores';
 import { CANALES, SENTIDOS } from '../etiquetas';
@@ -26,6 +27,53 @@ import { MapaDirecciones } from '../../diseno/mapa/MapaDirecciones';
 import { buscarConSesion } from '../../direcciones/sugerencias';
 import { useApi } from '../../sesion/SesionProvider';
 import s from './FormularioReserva.module.css';
+
+/** CC-28 (DC-89, DC-90): km y minutos de la ruta (los saca el despacho de un mapa) y la categoría pedida. */
+function RutaYVehiculo({
+  register,
+  errores,
+  bloqueado,
+}: {
+  register: UseFormRegister<ValoresReserva>;
+  errores: FieldErrors<ValoresReserva>;
+  bloqueado: boolean;
+}) {
+  const api = useApi();
+  // Las categorías las lee quien tiene Vehículos o Tarifas; sin acceso, el campo no se muestra.
+  const categorias = useQuery({
+    queryKey: ['categorias-vehiculo'],
+    queryFn: () => resultado(api.GET('/api/categorias-vehiculo/')),
+    retry: false,
+  });
+  const activas = (categorias.data ?? []).filter((c) => c.activa !== false);
+  return (
+    <fieldset className={s.seccion} disabled={bloqueado}>
+      <legend className={s.leyenda}>Ruta y vehículo (opcional)</legend>
+      <div className={s.gridCampos}>
+        <Campo etiqueta="Km de la ruta" error={errores.km_estimados?.message} ayuda="Según un mapa. Las tarifas por km los usan.">
+          {(control) => <input inputMode="decimal" autoComplete="off" {...control} {...register('km_estimados')} />}
+        </Campo>
+        <Campo etiqueta="Minutos de la ruta" error={errores.minutos_estimados?.message}>
+          {(control) => <input inputMode="numeric" autoComplete="off" {...control} {...register('minutos_estimados')} />}
+        </Campo>
+        {activas.length > 0 && (
+          <Campo etiqueta="Vehículo pedido" error={errores.categoria_pedida?.message}>
+            {(control) => (
+              <select {...control} {...register('categoria_pedida')}>
+                <option value="">Todos</option>
+                {activas.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Campo>
+        )}
+      </div>
+    </fieldset>
+  );
+}
 
 const AEROPUERTO_DIRECCION = 'Aeropuerto de Santiago (SCL)';
 /** Coordenadas oficiales de SCL usadas también por el geocodificador del backend. */
@@ -275,6 +323,8 @@ export function FormularioReserva({ modo, iniciales, viaje, enviar, describirFal
           />
         </div>
       </fieldset>
+
+      <RutaYVehiculo register={register} errores={errors} bloqueado={bloqueado} />
 
       {sentido === 'DESDE_AEROPUERTO' ? (
         <fieldset className={`${s.seccion} ${s.seccionVuelo}`} disabled={bloqueado}>

@@ -30,7 +30,8 @@ def cargar(empresa) -> bool:
     Regla.objects.filter(version=borrador, es_general=True).update(
         parametros={"banderazo": 1500, "por_km": 700, "por_minuto": 150}, minimo=6000
     )
-    PoliticaCobro.objects.filter(version=borrador).update(redondeo=100)
+    # DC-103: el pasajero ve lo que se le cobrará (en Pacífico queda apagado: sin tarifa).
+    PoliticaCobro.objects.filter(version=borrador).update(redondeo=100, mostrar_precio_pasajero=True)
 
     geocerca = Geocerca.objects.filter(empresa=empresa, nombre=NOMBRE_ZONA_SCL).first()
     aeropuerto = Zona.objects.create(version=borrador, nombre="Aeropuerto", tipo="AREA", geocerca=geocerca)

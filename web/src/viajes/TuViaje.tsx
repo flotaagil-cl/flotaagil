@@ -12,6 +12,7 @@ import type { Marcador } from '../diseno/mapa/tipos';
 import { PantallaConMapa } from '../diseno/PantallaConMapa';
 import { Avatar, Insignia, Tarjeta } from '../diseno/Tarjeta';
 import { useTitulo } from '../diseno/titulo';
+import { PrecioDelPasajero } from '../diseno/PrecioPasajero';
 import { formatearFechaHora } from '../hora/hora';
 import { inicioDeRol } from '../rutas/tabla';
 import { useApi, useSesion } from '../sesion/SesionProvider';
@@ -92,6 +93,8 @@ export function TuViaje() {
             Reserva {v.id} · {TIPO_DE_VIAJE[v.sentido ?? 'URBANO']} · {formatearFechaHora(v.recogida_en)}
           </p>
         </div>
+
+        {v.estado !== 'CANCELADO' && <PrecioDelPasajero precio={v.precio} />}
 
         {v.estado === 'CANCELADO' ? (
           <p className={e.alerta} role="status">

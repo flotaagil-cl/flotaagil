@@ -129,6 +129,7 @@ export class ServidorTarifasFalso {
     despachador_puede_publicar: false,
     motivos_ajuste: ['Peaje distinto al estimado', 'Tiempo de espera'],
     espera_aprobacion_min: 5,
+    mostrar_precio_pasajero: false,
   };
   politicaPeajes: PoliticaPeajes = {
     modo: 'INCLUIDOS',

@@ -67,6 +67,8 @@ function instalar(
               origen_dir: "A",
               destino_dir: "B",
               recogida_en: "2030-10-30T17:00:00Z",
+              // DC-103: con el interruptor de la empresa, el precio de cada viaje.
+              precio: { tipo: "POR_CONFIRMAR", total: null, tarifa: null, nombre: "", lineas: [], nota: "Te informaremos el monto." },
             },
           ],
         },
@@ -92,6 +94,7 @@ function instalar(
           expira_en: null,
           viajes,
           mensaje: "Recibimos la solicitud.",
+          precio: { tipo: "ESTIMADO", total: null, tarifa: "$1.500 + $700 por km", nombre: "Regla general", lineas: [], nota: "El monto final se calcula al terminar el viaje." },
         },
       };
     }
@@ -211,6 +214,7 @@ describe("cuenta del convenio (HU-46)", () => {
         name: "¡Listo! Recibimos el pedido",
       }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Precio estimado" })).toHaveTextContent("$1.500 + $700 por km");
     expect(recibidas[0]).toMatchObject({
       nombre: "Clara Cliente",
       telefono: "+56900008001",
@@ -362,6 +366,7 @@ describe("cuenta del convenio (HU-46)", () => {
     expect(
       within(proximos).getByText("Buscando conductor"),
     ).toBeInTheDocument();
+    expect(within(proximos).getByRole("region", { name: "Precio por confirmar" })).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 

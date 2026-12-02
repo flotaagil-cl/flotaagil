@@ -10,6 +10,7 @@ import { Campo } from '../diseno/Campo';
 import { claseBoton } from '../diseno/clases';
 import e from '../diseno/diseno.module.css';
 import { Icono } from '../diseno/Icono';
+import { PrecioDelPasajero, type PrecioPasajero } from '../diseno/PrecioPasajero';
 import { MarcoPortal } from '../diseno/MarcoPortal';
 import { Pestanas } from '../diseno/Pestanas';
 import { Insignia, Tarjeta, type TonoInsignia } from '../diseno/Tarjeta';
@@ -157,7 +158,7 @@ function TarjetaEstado({ convenio }: { convenio: MiConvenioDatos }) {
 type Etapa =
   | { fase: 'formulario'; valores?: ValoresPedido; errores?: Errores }
   | { fase: 'quien'; tipo: TipoPedido; valores: ValoresPedido; cuerpo: CuerpoPedido }
-  | { fase: 'recibido'; mensaje: string; viajes: number };
+  | { fase: 'recibido'; mensaje: string; viajes: number; precio: PrecioPasajero | null | undefined };
 
 /** Quien pide (CC-25): queda como solicitante de los viajes. */
 interface Solicitante {
@@ -204,6 +205,7 @@ function PedirTraslado({ convenio }: { convenio: MiConvenioDatos }) {
         </span>
         <h1 className={e.tituloPagina}>{etapa.viajes > 1 ? `¡Listo! Recibimos ${etapa.viajes} viajes` : '¡Listo! Recibimos el pedido'}</h1>
         <p className={e.subtituloPagina}>{etapa.mensaje}</p>
+        <PrecioDelPasajero precio={etapa.precio} porVehiculo={etapa.viajes > 1} />
         <Link to="/mi-convenio/viajes" className={claseBoton('principal', true)}>
           Ver los viajes del convenio
         </Link>
@@ -238,7 +240,7 @@ function PedirTraslado({ convenio }: { convenio: MiConvenioDatos }) {
       if (Object.keys(encontrados).length > 0 || Object.keys(deGrupo).length > 0) return;
       try {
         const respuesta = await pedir.mutateAsync(etapa.cuerpo);
-        setEtapa({ fase: 'recibido', mensaje: respuesta.mensaje, viajes: respuesta.viajes });
+        setEtapa({ fase: 'recibido', mensaje: respuesta.mensaje, viajes: respuesta.viajes, precio: respuesta.precio });
       } catch (error) {
         if (error instanceof ErrorApi && error.estado === 400) {
           const c = (error.cuerpo ?? {}) as Record<string, unknown>;
@@ -388,6 +390,7 @@ function ListaViajes({ titulo, viajes }: { titulo: string; viajes: components['s
                 </span>
                 <Insignia tono={insignia.tono}>{insignia.texto}</Insignia>
               </div>
+              {v.estado !== 'CANCELADO' && <PrecioDelPasajero precio={v.precio} compacto />}
             </li>
           );
         })}

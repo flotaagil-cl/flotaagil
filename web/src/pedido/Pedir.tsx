@@ -13,6 +13,7 @@ import { SIN_PUNTOS, type PuntosDelViaje } from '../diseno/mapa/direcciones';
 import { MapaDirecciones } from '../diseno/mapa/MapaDirecciones';
 import { MarcoPortal } from '../diseno/MarcoPortal';
 import { PantallaConMapa } from '../diseno/PantallaConMapa';
+import { PrecioDelPasajero, type PrecioPasajero } from '../diseno/PrecioPasajero';
 import { Pestanas } from '../diseno/Pestanas';
 import { Destacado } from '../diseno/Tarjeta';
 import { inicioDeRol } from '../rutas/tabla';
@@ -29,7 +30,7 @@ import { erroresDelServidor, esTipo, resumenPedido, TIPOS, type CuerpoPedido, ty
 type Etapa =
   | { fase: 'formulario'; valores?: ValoresPedido; errores?: Errores }
   | { fase: 'revision'; tipo: TipoPedido; valores: ValoresPedido; cuerpo: CuerpoPedido }
-  | { fase: 'recibido'; id: number; viajes: number };
+  | { fase: 'recibido'; id: number; viajes: number; precio: PrecioPasajero | null | undefined };
 const ICONOS: Record<TipoPedido, NombreIcono> = { 'desde-aeropuerto': 'aterrizaje', 'al-aeropuerto': 'despegue', 'en-la-ciudad': 'auto' };
 const ANGOSTO = '(max-width: 899px)';
 
@@ -124,7 +125,7 @@ export function Pedir() {
     setFalla(null);
     try {
       const respuesta = await pedir.mutateAsync(revisando.cuerpo);
-      setEtapa({ fase: 'recibido', id: respuesta.id, viajes: respuesta.viajes });
+      setEtapa({ fase: 'recibido', id: respuesta.id, viajes: respuesta.viajes, precio: respuesta.precio });
     } catch (error) {
       const deGrupo = error instanceof ErrorApi && error.estado === 400 ? erroresConvenioDelServidor(error.cuerpo) : {};
       if (Object.keys(deGrupo).length > 0) {
@@ -295,6 +296,7 @@ export function Pedir() {
             <span>N.º de reserva</span>
             <strong>{etapa.id}</strong>
           </p>
+          <PrecioDelPasajero precio={etapa.precio} porVehiculo={etapa.viajes > 1} />
           <Link to={etapa.viajes > 1 ? '/mis-viajes' : `/mis-viajes/${etapa.id}`} className={claseBoton('principal', true)}>
             {etapa.viajes > 1 ? 'Ver mis viajes' : 'Ver mi viaje'}
           </Link>

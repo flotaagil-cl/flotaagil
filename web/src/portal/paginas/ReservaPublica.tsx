@@ -8,6 +8,7 @@ import { Boton } from '../../diseno/Boton';
 import { Campo, Casilla, DatoFijo } from '../../diseno/Campo';
 import e from '../../diseno/diseno.module.css';
 import { Pestanas } from '../../diseno/Pestanas';
+import { PrecioDelPasajero } from '../../diseno/PrecioPasajero';
 import { Segmentado } from '../../diseno/Segmentado';
 import { formatearFechaHora } from '../../hora/hora';
 import { FormularioPedido } from '../../pedido/FormularioPedido';
@@ -197,6 +198,7 @@ export function ReservaPublica() {
             {formatearFechaHora(etapa.respuesta.confirmar_hasta)}.
           </p>
         )}
+        <PrecioDelPasajero precio={etapa.respuesta.precio} porVehiculo={viajes > 1} />
         <Aviso>Hasta que la confirmes, la reserva queda pendiente. Si no te llega, revisa la carpeta de spam.</Aviso>
       </section>
     );

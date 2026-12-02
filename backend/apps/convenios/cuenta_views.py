@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 from apps.comun.permisos import ConModuloCuentas, con_roles
 from apps.cuentas.models import Rol
 from apps.portal.serializers import SolicitudConvenioRespuestaSerializer, SolicitudConvenioSerializer
+from apps.reservas import precio_pasajero
 from apps.reservas.models import Viaje
 
 from . import cuenta
@@ -37,9 +38,10 @@ class MiConvenioSerializer(serializers.ModelSerializer):
         ]
 
 
-class ReservaDelConvenioSerializer(serializers.ModelSerializer):
+class ReservaDelConvenioSerializer(precio_pasajero.ConPrecioMixin, serializers.ModelSerializer):
     pasajero = serializers.CharField(source="pasajero.nombre")
     estado_texto = serializers.CharField(source="get_estado_display")
+    precio = serializers.SerializerMethodField(help_text="DC-103: null si la empresa no muestra el precio")
 
     class Meta:
         model = Viaje
@@ -53,6 +55,7 @@ class ReservaDelConvenioSerializer(serializers.ModelSerializer):
             "origen_dir",
             "destino_dir",
             "recogida_en",
+            "precio",
         ]
 
 
@@ -83,7 +86,8 @@ class SolicitudMiConvenioView(APIView):
         convenio = cuenta.del_usuario(request.user)
         entrada = SolicitudConvenioSerializer(data=request.data, context={"empresa": convenio.empresa})
         entrada.is_valid(raise_exception=True)
-        _, respuesta = cuenta.crear_solicitud(convenio, entrada.validated_data, usuario=request.user)
+        viajes, respuesta = cuenta.crear_solicitud(convenio, entrada.validated_data, usuario=request.user)
+        respuesta = {**respuesta, "precio": precio_pasajero.para_pasajero(viajes[0])}  # DC-103
         return Response(SolicitudConvenioRespuestaSerializer(respuesta).data, status=status.HTTP_201_CREATED)
 
 

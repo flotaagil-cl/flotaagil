@@ -3742,6 +3742,7 @@ export interface components {
             referencia_id?: number | null;
             nombre?: string;
             nombre_publico?: string;
+            tarifa_publica?: string;
             origen_comuna?: string | null;
             destino_comuna?: string | null;
             metros?: number | null;
@@ -4132,6 +4133,10 @@ export interface components {
             monto: number;
             estado: string;
         };
+        LineaPasajero: {
+            concepto: string;
+            monto: number;
+        };
         LoginRequest: {
             /** Format: email */
             email: string;
@@ -4238,6 +4243,7 @@ export interface components {
              */
             readonly password_cambiada_en: string | null;
         };
+        /** @description Campo `precio` (DC-103) de un serializador de Viaje: null si la empresa no lo muestra. */
         MiReserva: {
             readonly id: number;
             estado?: components["schemas"]["EstadoViajeEnum"];
@@ -4250,6 +4256,8 @@ export interface components {
             recogida_en: string;
             readonly cancelable: boolean;
             readonly historial: components["schemas"]["Historial"][];
+            /** @description DC-103: null si la empresa no muestra el precio */
+            readonly precio: components["schemas"]["PrecioPasajero"] | null;
         };
         MiTurno: {
             en_turno: boolean;
@@ -4660,6 +4668,7 @@ export interface components {
             despachador_puede_publicar?: boolean;
             motivos_ajuste?: string[];
             espera_aprobacion_min?: number;
+            mostrar_precio_pasajero?: boolean;
         };
         /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
         PatchedPoliticaPeajesRequest: {
@@ -4789,6 +4798,7 @@ export interface components {
         /** @description HU-42: con cuenta, la respuesta trae el número de la reserva (el pasajero solo ve las suyas). */
         PedidoRecibido: {
             estado: string;
+            precio?: components["schemas"]["PrecioPasajero"] | null;
             /** Format: date-time */
             recogida_en: string;
             /**
@@ -4851,6 +4861,7 @@ export interface components {
             despachador_puede_publicar?: boolean;
             motivos_ajuste?: string[];
             espera_aprobacion_min?: number;
+            mostrar_precio_pasajero?: boolean;
         };
         /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
         PoliticaCobroRequest: {
@@ -4861,6 +4872,7 @@ export interface components {
             despachador_puede_publicar?: boolean;
             motivos_ajuste?: string[];
             espera_aprobacion_min?: number;
+            mostrar_precio_pasajero?: boolean;
         };
         /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
         PoliticaPeajes: {
@@ -4942,6 +4954,29 @@ export interface components {
             monto: number;
             motivo: string;
         };
+        PrecioPasajero: {
+            /**
+             * @description TOTAL: fijo. ESTIMADO: puede cambiar (`tarifa` o `total`). POR_CONFIRMAR: sin monto.
+             *
+             *     * `TOTAL` - TOTAL
+             *     * `ESTIMADO` - ESTIMADO
+             *     * `POR_CONFIRMAR` - POR_CONFIRMAR
+             */
+            tipo: components["schemas"]["PrecioPasajeroTipoEnum"];
+            total: number | null;
+            /** @description La tarifa en palabras, si depende de los km */
+            tarifa: string | null;
+            nombre: string;
+            lineas: components["schemas"]["LineaPasajero"][];
+            nota: string;
+        };
+        /**
+         * @description * `TOTAL` - TOTAL
+         *     * `ESTIMADO` - ESTIMADO
+         *     * `POR_CONFIRMAR` - POR_CONFIRMAR
+         * @enum {string}
+         */
+        PrecioPasajeroTipoEnum: "TOTAL" | "ESTIMADO" | "POR_CONFIRMAR";
         PrecioResumen: {
             /** @description ESTIMADA, FIJA o POR_CALCULAR */
             estado: string;
@@ -5189,6 +5224,7 @@ export interface components {
             /** @description Si se canceló */
             motivo?: string;
         };
+        /** @description Campo `precio` (DC-103) de un serializador de Viaje: null si la empresa no lo muestra. */
         ReservaDelConvenio: {
             readonly id: number;
             estado?: components["schemas"]["EstadoViajeEnum"];
@@ -5199,6 +5235,8 @@ export interface components {
             destino_dir: string;
             /** Format: date-time */
             recogida_en: string;
+            /** @description DC-103: null si la empresa no muestra el precio */
+            readonly precio: components["schemas"]["PrecioPasajero"] | null;
         };
         /**
          * @description HU-51 (CC-22): reserva sin cuenta, confirmada por correo. Sin WhatsApp (DC-55). Con `pase`, reserva de
@@ -5283,6 +5321,8 @@ export interface components {
              */
             viajes: number;
             mensaje: string;
+            /** @description DC-103 */
+            precio?: components["schemas"]["PrecioPasajero"] | null;
         };
         ReservaVinculada: {
             id: number;
@@ -5486,6 +5526,7 @@ export interface components {
         };
         SolicitudConvenioRespuesta: {
             estado: string;
+            precio?: components["schemas"]["PrecioPasajero"] | null;
             /** Format: date-time */
             recogida_en: string;
             /**
@@ -5631,11 +5672,16 @@ export interface components {
             zona_b: number;
             porticos: number[];
         };
-        /** @description HU-43: el viaje del pasajero con su cuenta (solo los suyos). */
+        /**
+         * @description HU-43: el viaje del pasajero con su cuenta (solo los suyos). DC-103: con su precio, si la empresa lo
+         *     muestra.
+         */
         TuViaje: {
             readonly id: number;
             estado?: components["schemas"]["EstadoViajeEnum"];
             estado_texto: string;
+            /** @description DC-103: null si la empresa no muestra el precio */
+            readonly precio: components["schemas"]["PrecioPasajero"] | null;
             sentido?: components["schemas"]["SentidoEnum"];
             origen_dir: string;
             destino_dir: string;

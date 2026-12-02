@@ -21,6 +21,7 @@ from apps.portal.serializers import (
 )
 
 from . import cuentas_pasajero as cuentas
+from . import precio_pasajero
 from .models import EstadoViaje, SuscripcionPush, Viaje
 from .serializers import HistorialSerializer, PasajeroEntradaSerializer
 
@@ -88,9 +89,10 @@ class PerfilEntradaSerializer(serializers.Serializer):
         return PasajeroEntradaSerializer().validate_telefono(valor)
 
 
-class MiReservaSerializer(serializers.ModelSerializer):
+class MiReservaSerializer(precio_pasajero.ConPrecioMixin, serializers.ModelSerializer):
     estado_texto = serializers.CharField(source="get_estado_display")
     cancelable = serializers.SerializerMethodField()
+    precio = serializers.SerializerMethodField(help_text="DC-103: null si la empresa no muestra el precio")
     historial = HistorialSerializer(many=True, read_only=True)
 
     class Meta:
@@ -106,6 +108,7 @@ class MiReservaSerializer(serializers.ModelSerializer):
             "recogida_en",
             "cancelable",
             "historial",
+            "precio",
         ]
 
     def get_cancelable(self, viaje) -> bool:
@@ -260,8 +263,9 @@ class VueloDeMiViajeSerializer(serializers.Serializer):
     estado_vuelo = serializers.CharField()
 
 
-class TuViajeSerializer(serializers.ModelSerializer):
-    """HU-43: el viaje del pasajero con su cuenta (solo los suyos)."""
+class TuViajeSerializer(precio_pasajero.ConPrecioMixin, serializers.ModelSerializer):
+    """HU-43: el viaje del pasajero con su cuenta (solo los suyos). DC-103: con su precio, si la empresa lo
+    muestra."""
 
     estado_texto = serializers.CharField(source="get_estado_display")
     cancelable = serializers.SerializerMethodField()
@@ -271,6 +275,7 @@ class TuViajeSerializer(serializers.ModelSerializer):
     vehiculo = serializers.SerializerMethodField()
     vuelo = serializers.SerializerMethodField()
     pasos = PasoSerializer(source="historial", many=True, read_only=True)
+    precio = serializers.SerializerMethodField(help_text="DC-103: null si la empresa no muestra el precio")
 
     class Meta:
         model = Viaje
@@ -278,6 +283,7 @@ class TuViajeSerializer(serializers.ModelSerializer):
             "id",
             "estado",
             "estado_texto",
+            "precio",
             "sentido",
             "origen_dir",
             "destino_dir",
@@ -412,7 +418,8 @@ class SolicitudMiCuentaView(APIView):
         entrada = SolicitudCuentaSerializer(data=request.data)
         entrada.is_valid(raise_exception=True)
         viajes, respuesta = cuentas.solicitar(cuenta, entrada.validated_data, usuario=request.user)
-        datos = {**respuesta, "id": viajes[0].pk}
+        precio = precio_pasajero.para_pasajero(viajes[0])  # DC-103
+        datos = {**respuesta, "id": viajes[0].pk, "precio": precio}
         return Response(PedidoRecibidoSerializer(datos).data, status=status.HTTP_201_CREATED)
 
 
