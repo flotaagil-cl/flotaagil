@@ -2032,6 +2032,26 @@ export interface paths {
         patch: operations["tarifas_franjas_peaje_partial_update"];
         trace?: never;
     };
+    "/api/tarifas/geocercas/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Geocercas de la empresa
+         * @description HU-84: las geocercas de la empresa, para crear zonas de área (no se dibujan zonas nuevas, DC-99).
+         */
+        get: operations["tarifas_geocercas_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tarifas/politica-cobro/": {
         parameters: {
             query?: never;
@@ -3977,6 +3997,10 @@ export interface components {
          * @enum {string}
          */
         FuenteKmEnum: "GPS" | "DESPACHADOR";
+        GeocercaOpcion: {
+            id: number;
+            nombre: string;
+        };
         Grupo: {
             readonly id: number;
             nombre: string;
@@ -9689,6 +9713,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FranjaPeaje"];
+                };
+            };
+        };
+    };
+    tarifas_geocercas_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeocercaOpcion"][];
                 };
             };
         };

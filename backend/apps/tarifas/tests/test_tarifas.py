@@ -972,3 +972,10 @@ def test_cargar_comunas_errores(tmp_path, contenido, mensaje):
         call_command("cargar_comunas", str(archivo))
     with pytest.raises(CommandError, match="No se pudo leer"):
         call_command("cargar_comunas", str(tmp_path / "no-existe.geojson"))
+
+
+def test_geocercas_de_la_empresa_para_las_zonas_de_area(admin, empresa, otra_empresa):
+    cuadro = Polygon(((-70.8, -33.4), (-70.7, -33.4), (-70.7, -33.3), (-70.8, -33.4)), srid=4326)
+    propia = Geocerca.objects.create(empresa=empresa, nombre="SCL", poligono=cuadro)
+    Geocerca.objects.create(empresa=otra_empresa, nombre="Ajena", poligono=cuadro)
+    assert admin.get(url("tarifas-geocercas")).data == [{"id": propia.pk, "nombre": "SCL"}]
