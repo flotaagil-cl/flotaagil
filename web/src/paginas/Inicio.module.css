@@ -585,3 +585,22 @@
 .tarjetaAtajo[data-alerta='aviso']:hover .flechaAtajo {
   color: var(--insignia-revision-texto);
 }
+
+/* Pulido de Tarifas: ajustes de conductores por aprobar. */
+.avisoAjustes {
+  display: flex;
+  align-items: center;
+  min-height: var(--toque, 44px);
+  margin: 0 0 var(--espacio-3, 12px);
+  padding: 8px 14px;
+  border-radius: var(--radio-campo);
+  background: var(--insignia-revision-fondo);
+  color: var(--insignia-revision-texto);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.avisoAjustes:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+}

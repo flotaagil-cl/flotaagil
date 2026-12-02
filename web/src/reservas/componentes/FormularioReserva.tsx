@@ -25,18 +25,26 @@ import { CampoDireccionFormulario } from '../../direcciones/CampoDireccionFormul
 import type { TipoDeViaje } from '../../diseno/mapa/direcciones';
 import { MapaDirecciones } from '../../diseno/mapa/MapaDirecciones';
 import { buscarConSesion } from '../../direcciones/sugerencias';
+import { aIso, instanteDeCampo } from '../../hora/hora';
 import { useApi } from '../../sesion/SesionProvider';
+import { usePrecioEnVivo } from '../precio/api';
+import { PrecioEnVivo } from '../precio/PrecioEnVivo';
 import s from './FormularioReserva.module.css';
 
-/** CC-28 (DC-89, DC-90): km y minutos de la ruta (los saca el despacho de un mapa) y la categoría pedida. */
+/**
+ * CC-28 (DC-89, DC-90): km y minutos de la ruta (los saca el despacho de un mapa) y la categoría pedida. Si la
+ * tarifa cobra por km con los km del despacho, no son opcionales; sin categorías, el bloque se llama «Ruta».
+ */
 function RutaYVehiculo({
   register,
   errores,
   bloqueado,
+  pideKm,
 }: {
   register: UseFormRegister<ValoresReserva>;
   errores: FieldErrors<ValoresReserva>;
   bloqueado: boolean;
+  pideKm: boolean;
 }) {
   const api = useApi();
   // Las categorías las lee quien tiene Vehículos o Tarifas; sin acceso, el campo no se muestra.
@@ -48,7 +56,10 @@ function RutaYVehiculo({
   const activas = (categorias.data ?? []).filter((c) => c.activa !== false);
   return (
     <fieldset className={s.seccion} disabled={bloqueado}>
-      <legend className={s.leyenda}>Ruta y vehículo (opcional)</legend>
+      <legend className={s.leyenda}>
+        {activas.length > 0 ? 'Ruta y vehículo' : 'Ruta'}
+        {pideKm ? '' : ' (opcional)'}
+      </legend>
       <div className={s.gridCampos}>
         <Campo etiqueta="Km de la ruta" error={errores.km_estimados?.message} ayuda="Según un mapa. Las tarifas por km los usan.">
           {(control) => <input inputMode="decimal" autoComplete="off" {...control} {...register('km_estimados')} />}
@@ -126,6 +137,27 @@ export function FormularioReserva({ modo, iniciales, viaje, enviar, describirFal
   });
   const puntoOrigen = origenElegido ?? puntoGuardado(viaje?.origen, origenDir);
   const puntoDestino = destinoElegido ?? puntoGuardado(viaje?.destino, destinoDir);
+  // Pulido de Tarifas: el precio en vivo con lo que se lleva escrito (sin guardar).
+  const [recogida, km, minutos, categoria, canal] = useWatch({
+    control,
+    name: ['recogida', 'km_estimados', 'minutos_estimados', 'categoria_pedida', 'canal'],
+  });
+  const instanteRecogida = instanteDeCampo(recogida);
+  const precio = usePrecioEnVivo(
+    puntoOrigen && puntoDestino
+      ? {
+          origen: puntoOrigen,
+          destino: puntoDestino,
+          fecha_hora: instanteRecogida.ok ? aIso(instanteRecogida.instante) : new Date().toISOString(),
+          km: km.trim() ? km.trim().replace(',', '.') : null,
+          minutos: minutos.trim() && /^\d+$/.test(minutos.trim()) ? Number(minutos.trim()) : null,
+          categoria: categoria ? Number(categoria) : null,
+          canal: viaje?.canal ?? canal,
+          pasajeros: viaje?.pasajeros ?? 1,
+          maletas: viaje?.maletas ?? 0,
+        }
+      : null,
+  );
 
   function completar() {
     const telefono = getValues('pasajero.telefono');
@@ -324,7 +356,8 @@ export function FormularioReserva({ modo, iniciales, viaje, enviar, describirFal
         </div>
       </fieldset>
 
-      <RutaYVehiculo register={register} errores={errors} bloqueado={bloqueado} />
+      <RutaYVehiculo register={register} errores={errors} bloqueado={bloqueado} pideKm={Boolean(precio.data?.pide_km)} />
+      <PrecioEnVivo precio={precio} origen={puntoOrigen} destino={puntoDestino} />
 
       {sentido === 'DESDE_AEROPUERTO' ? (
         <fieldset className={`${s.seccion} ${s.seccionVuelo}`} disabled={bloqueado}>

@@ -134,3 +134,64 @@ class TestFormaDeZona:
         assert forma["type"] in {"Polygon", "MultiPolygon"}
         vacia = Zona.objects.create(version=borrador, nombre="Vacía", tipo="COMUNAS")
         assert admin.get(reverse("tarifa-zona-forma", args=[vacia.pk])).data["geometria"] is None
+
+
+class TestPrecioEstimado:
+    AEROPUERTO = {"lat": -33.39, "lon": -70.79}
+    PROVIDENCIA = {"lat": -33.43, "lon": -70.61}
+    SANTIAGO = {"lat": -33.43, "lon": -70.65}
+
+    @pytest.fixture
+    def despacho(self, panel, despachador):
+        from apps.cuentas.models import Modulo
+
+        despachador.modulos = [Modulo.RESERVAS]
+        despachador.save(update_fields=["modulos"])
+        panel.force_authenticate(despachador)
+        return panel
+
+    def pedir(self, cliente, origen, destino, **extra):
+        cuerpo = {"origen": origen, "destino": destino, "fecha_hora": "2026-12-15T13:00:00-03:00", **extra}
+        return cliente.post(reverse("tarifas-precio-estimado"), cuerpo, format="json")
+
+    def test_sin_tarifa_publicada(self, despacho):
+        assert self.pedir(despacho, self.AEROPUERTO, self.PROVIDENCIA).data == {
+            "sin_tarifa": True,
+            "cotizacion": None,
+            "queda": None,
+            "pide_km": False,
+        }
+
+    def test_ruta_confirmada_regla_sin_km_y_con_km(self, despacho, administrador, comunas, empresa):
+        tarifa_lista(administrador, comunas, empresa)
+        publicacion.publicar(administrador)
+        ruta = self.pedir(despacho, self.AEROPUERTO, self.PROVIDENCIA).data
+        assert (ruta["queda"], ruta["pide_km"], ruta["cotizacion"]["origen_precio"]) == (
+            "CONFIRMADO",
+            False,
+            "PRECIO_FIJO",
+        )
+        sin_km = self.pedir(despacho, self.SANTIAGO, self.SANTIAGO).data
+        assert (sin_km["queda"], sin_km["pide_km"]) == ("POR_CALCULAR", True)
+        con_km = self.pedir(despacho, self.SANTIAGO, self.SANTIAGO, km="10", minutos=20).data
+        # 1.500 + 10 km por 700 + 20 min por 150 = 11.500 (sobre el mínimo de 6.000).
+        assert (con_km["queda"], con_km["pide_km"], con_km["cotizacion"]["total"]) == (
+            "CONFIRMADO",
+            True,
+            11500,
+        )
+
+    def test_con_km_del_gps_queda_para_el_final(self, despacho, administrador, comunas, empresa):
+        from apps.tarifas.models import PoliticaCobro
+
+        borrador = tarifa_lista(administrador, comunas, empresa)
+        PoliticaCobro.objects.filter(version=borrador).update(fuente_km="GPS")
+        publicacion.publicar(administrador)
+        datos = self.pedir(despacho, self.SANTIAGO, self.SANTIAGO, km="10", minutos=20).data
+        assert (datos["queda"], datos["pide_km"]) == ("AL_TERMINAR", False)
+
+    def test_sin_el_modulo_de_reservas_no(self, panel, despachador):
+        despachador.modulos = []
+        despachador.save(update_fields=["modulos"])
+        panel.force_authenticate(despachador)
+        assert self.pedir(panel, self.AEROPUERTO, self.PROVIDENCIA).status_code == 403

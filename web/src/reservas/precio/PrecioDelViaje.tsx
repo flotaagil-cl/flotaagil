@@ -123,6 +123,8 @@ export function PrecioDelViaje({ viaje }: { viaje: ViajeDetalle }) {
   const terminado = viaje.estado === 'FINALIZADO' || viaje.estado === 'CANCELADO';
   const cotizacion = consulta.data?.cotizacion;
 
+  // Pulido de Tarifas: lo que se cobraría si el despacho aprueba los ajustes en espera.
+  const pendiente = (cotizacion?.lineas ?? []).filter((l) => l.estado === 'PENDIENTE_APROBACION').reduce((suma, l) => suma + l.monto, 0);
   return (
     <section className={p.tarjeta} aria-labelledby={`precio-${viaje.id}`}>
       <div className={p.cabecera}>
@@ -141,7 +143,7 @@ export function PrecioDelViaje({ viaje }: { viaje: ViajeDetalle }) {
         <>
           {cotizacion.estado === 'POR_CALCULAR' && (
             <Aviso>
-              Por calcular: {cotizacion.por_calcular}
+              Sin precio hasta ingresar los km. {cotizacion.por_calcular}
               {viaje.editable && (
                 <>
                   {' '}
@@ -190,8 +192,13 @@ export function PrecioDelViaje({ viaje }: { viaje: ViajeDetalle }) {
           )}
           <p className={p.total}>
             <span>{cotizacion.estado === 'FIJA' ? 'A cobrar' : 'Por ahora'}</span>
-            <strong>{cotizacion.estado === 'POR_CALCULAR' ? '—' : pesos(cotizacion.cobro_esperado)}</strong>
+            <strong>{cotizacion.estado === 'POR_CALCULAR' ? 'Sin precio hasta ingresar los km' : pesos(cotizacion.cobro_esperado)}</strong>
           </p>
+          {cotizacion.estado !== 'POR_CALCULAR' && pendiente !== 0 && (
+            <p className={p.siSeAprueba}>
+              A cobrar {pesos(cotizacion.cobro_esperado)} · {pesos(cotizacion.cobro_esperado + pendiente)} si se aprueba el ajuste
+            </p>
+          )}
           {comprobante.isError && <Aviso tipo="error">{mensajeDeError(comprobante.error, 'el comprobante')}</Aviso>}
         </>
       )}

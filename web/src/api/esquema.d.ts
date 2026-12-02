@@ -2264,6 +2264,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tarifas/precio-estimado/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Precio en vivo del formulario de reserva (sin guardar)
+         * @description Lo que costaría la reserva que se está escribiendo, con la tarifa vigente. No guarda nada.
+         */
+        post: operations["tarifas_precio_estimado_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tarifas/precios-fijos/": {
         parameters: {
             query?: never;
@@ -5155,6 +5175,22 @@ export interface components {
             /** Format: date-time */
             registrada_en: string;
         };
+        PrecioEstimadoRequest: {
+            origen: components["schemas"]["PuntoRequest"];
+            destino: components["schemas"]["PuntoRequest"];
+            /** Format: date-time */
+            fecha_hora: string;
+            /** Format: decimal */
+            km?: string | null;
+            minutos?: number | null;
+            categoria?: number | null;
+            /** @default 1 */
+            pasajeros: number;
+            /** @default 0 */
+            maletas: number;
+            convenio?: number | null;
+            canal?: (components["schemas"]["CanalEnum"] | components["schemas"]["NullEnum"]) | null;
+        };
         /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
         PrecioFijo: {
             readonly id: number;
@@ -5253,6 +5289,19 @@ export interface components {
             /** Format: double */
             lng: number;
         };
+        PuntoRequest: {
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lon: number;
+        };
+        /**
+         * @description * `CONFIRMADO` - CONFIRMADO
+         *     * `AL_TERMINAR` - AL_TERMINAR
+         *     * `POR_CALCULAR` - POR_CALCULAR
+         * @enum {string}
+         */
+        QuedaEnum: "CONFIRMADO" | "AL_TERMINAR" | "POR_CALCULAR";
         /**
          * @description * `hoy` - hoy
          *     * `manana` - manana
@@ -5598,6 +5647,21 @@ export interface components {
             minutos: number;
             /** Format: decimal */
             horas: string;
+        };
+        RespuestaPrecioEstimado: {
+            /** @description La empresa aún no publica una tarifa */
+            sin_tarifa: boolean;
+            cotizacion: components["schemas"]["Cotizacion"] | null;
+            /**
+             * @description CONFIRMADO al confirmar la reserva; AL_TERMINAR con los km reales; POR_CALCULAR sin km
+             *
+             *     * `CONFIRMADO` - CONFIRMADO
+             *     * `AL_TERMINAR` - AL_TERMINAR
+             *     * `POR_CALCULAR` - POR_CALCULAR
+             */
+            queda: (components["schemas"]["QuedaEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** @description La regla cobra por km o minuto con los km del despacho */
+            pide_km: boolean;
         };
         RespuestaSugerencias: {
             /** @description False si el sugeridor está en «ninguno». */
@@ -10474,6 +10538,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InformeExcel"];
+                };
+            };
+        };
+    };
+    tarifas_precio_estimado_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrecioEstimadoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PrecioEstimadoRequest"];
+                "multipart/form-data": components["schemas"]["PrecioEstimadoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaPrecioEstimado"];
                 };
             };
         };

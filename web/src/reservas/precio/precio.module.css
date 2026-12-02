@@ -119,3 +119,76 @@
 .contenedorTabla {
   overflow-x: auto;
 }
+
+/* Pulido de Tarifas: el precio en vivo del formulario y el cobro si se aprueba el ajuste. */
+.siSeAprueba {
+  margin: 4px 0 0;
+  color: var(--insignia-revision-texto);
+  font-weight: 600;
+}
+
+.enVivo {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-tarjeta);
+  background: var(--superficie);
+}
+
+.enVivoCabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.enVivoCabecera h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.enlaceMapa {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--toque, 44px);
+  font-weight: 600;
+}
+
+.totalEnVivo {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.nota {
+  margin: 0;
+  color: var(--texto-suave);
+}
+
+.desgloseEnVivo {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.desgloseEnVivo li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.estadoEnVivo {
+  margin: 0;
+  font-weight: 600;
+}
+
+.estadoEnVivo[data-queda='AL_TERMINAR'] {
+  color: var(--insignia-revision-texto);
+}

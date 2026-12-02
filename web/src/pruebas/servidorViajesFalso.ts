@@ -91,6 +91,8 @@ export class ServidorViajesFalso {
   ajustesPendientes: AjustePendiente[] = [];
   /** Cuerpos recibidos, por ruta («POST /api/viajes/», «PATCH /api/viajes/7/»…). */
   cuerpos: { ruta: string; cuerpo: unknown }[] = [];
+  /** Pulido de Tarifas: lo que responde el precio en vivo del formulario (por defecto, sin tarifa publicada). */
+  precioEstimado: unknown = { sin_tarifa: true, cotizacion: null, queda: null, pide_km: false };
   private programadas = new Map<string, Respuesta[]>();
 
   constructor(readonly auth: ServidorAuthFalso) {
@@ -141,6 +143,10 @@ export class ServidorViajesFalso {
 
   private async atender(peticion: Request, url: URL): Promise<Respuesta> {
     const ruta = `${peticion.method} ${url.pathname}`;
+    // El precio en vivo del formulario solo calcula (no escribe): no cuenta como cuerpo enviado.
+    if (ruta === 'POST /api/tarifas/precio-estimado/') {
+      return { estado: 200, cuerpo: this.precioEstimado };
+    }
     const texto = peticion.method === 'GET' ? '' : await peticion.text();
     const cuerpo = texto ? JSON.parse(texto) : undefined;
     if (cuerpo !== undefined) this.cuerpos.push({ ruta, cuerpo });

@@ -4,6 +4,7 @@ import { AlertasVuelo } from '../alertas/AlertasVuelo';
 import { AlertasLlegada } from '../chat/AlertasLlegada';
 import { ChatEnVivo } from '../chat/EnVivo';
 import { NoLeidosChat } from '../chat/NoLeidos';
+import { AjustesPorAprobar } from '../reservas/precio/AjustesPorAprobar';
 import { iniciales } from '../diseno/clases';
 import { Icono } from '../diseno/Icono';
 import { formatearTitulo } from '../diseno/titulo';
@@ -85,6 +86,7 @@ export function Layout() {
     .at(0);
   const conElModulo = tieneModulo(usuario.modulos, modulo);
   const usaChat = tieneModulo(usuario.modulos, 'CHAT');
+  const usaReservas = tieneModulo(usuario.modulos, 'RESERVAS');
   const menu = entradasDeMenu(rutas, usuario.rol, '', usuario.empresa.modulo_cuentas, delPanel ? usuario.modulos : undefined);
 
   const grupos = SECCIONES.map((s) => ({
@@ -106,6 +108,7 @@ export function Layout() {
           {entrada.icono && <Icono nombre={entrada.icono} tamano={18} className={estilos.iconoMenu} />}
           <span>{entrada.titulo}</span>
           {delPanel && usaChat && entrada.ruta === '/chat' && <NoLeidosChat className={estilos.contadorMenu} />}
+          {delPanel && usaReservas && entrada.ruta === '/reservas' && <AjustesPorAprobar className={estilos.contadorMenu} />}
         </NavLink>
       </li>
     );

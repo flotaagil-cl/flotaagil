@@ -4062,6 +4062,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/InformeExcel'
           description: ''
+  /api/tarifas/precio-estimado/:
+    post:
+      operationId: tarifas_precio_estimado_create
+      description: Lo que costaría la reserva que se está escribiendo, con la tarifa
+        vigente. No guarda nada.
+      summary: Precio en vivo del formulario de reserva (sin guardar)
+      tags:
+      - reservas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrecioEstimadoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PrecioEstimadoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PrecioEstimadoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaPrecioEstimado'
+          description: ''
   /api/tarifas/precios-fijos/:
     get:
       operationId: tarifas_precios_fijos_list
@@ -10905,6 +10934,50 @@ components:
       - lat
       - lon
       - registrada_en
+    PrecioEstimadoRequest:
+      type: object
+      properties:
+        origen:
+          $ref: '#/components/schemas/PuntoRequest'
+        destino:
+          $ref: '#/components/schemas/PuntoRequest'
+        fecha_hora:
+          type: string
+          format: date-time
+        km:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          nullable: true
+        minutos:
+          type: integer
+          minimum: 0
+          nullable: true
+        categoria:
+          type: integer
+          nullable: true
+        pasajeros:
+          type: integer
+          maximum: 7
+          minimum: 1
+          default: 1
+        maletas:
+          type: integer
+          maximum: 20
+          minimum: 0
+          default: 0
+        convenio:
+          type: integer
+          nullable: true
+        canal:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/CanalEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - destino
+      - fecha_hora
+      - origen
     PrecioFijo:
       type: object
       description: Los serializadores de contenido reciben la versión en el contexto
@@ -11128,6 +11201,32 @@ components:
       required:
       - lat
       - lng
+    PuntoRequest:
+      type: object
+      properties:
+        lat:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+        lon:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+      required:
+      - lat
+      - lon
+    QuedaEnum:
+      enum:
+      - CONFIRMADO
+      - AL_TERMINAR
+      - POR_CALCULAR
+      type: string
+      description: |-
+        * `CONFIRMADO` - CONFIRMADO
+        * `AL_TERMINAR` - AL_TERMINAR
+        * `POR_CALCULAR` - POR_CALCULAR
     RangoEnum:
       enum:
       - hoy
@@ -11974,6 +12073,35 @@ components:
       - km
       - minutos
       - total
+    RespuestaPrecioEstimado:
+      type: object
+      properties:
+        sin_tarifa:
+          type: boolean
+          description: La empresa aún no publica una tarifa
+        cotizacion:
+          allOf:
+          - $ref: '#/components/schemas/Cotizacion'
+          nullable: true
+        queda:
+          nullable: true
+          description: |-
+            CONFIRMADO al confirmar la reserva; AL_TERMINAR con los km reales; POR_CALCULAR sin km
+
+            * `CONFIRMADO` - CONFIRMADO
+            * `AL_TERMINAR` - AL_TERMINAR
+            * `POR_CALCULAR` - POR_CALCULAR
+          oneOf:
+          - $ref: '#/components/schemas/QuedaEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        pide_km:
+          type: boolean
+          description: La regla cobra por km o minuto con los km del despacho
+      required:
+      - cotizacion
+      - pide_km
+      - queda
+      - sin_tarifa
     RespuestaSugerencias:
       type: object
       properties:
