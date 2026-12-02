@@ -4,6 +4,7 @@ from rest_framework.routers import SimpleRouter
 from . import cobro
 from .conversaciones import ConversacionViewSet
 from .indicadores import IndicadoresView
+from .reporte_excel import ReporteExcelView
 from .reportes import OpcionesReporteView, ReporteCsvView, ReporteView
 from .views import ViajeViewSet
 
@@ -24,6 +25,7 @@ urlpatterns = [
     ),
     path("ajustes-pendientes/", cobro.AjustesPendientesView.as_view(), name="ajustes-pendientes"),
     path("reportes/opciones/", OpcionesReporteView.as_view(), name="reporte-opciones"),
+    path("reportes/excel/", ReporteExcelView.as_view(), name="reporte-excel"),  # CC-28 (HU-88)
     path("reportes/<slug:tipo>/", ReporteView.as_view(), name="reporte"),
     path("reportes/<slug:tipo>/csv/", ReporteCsvView.as_view(), name="reporte-csv"),
     *router.urls,

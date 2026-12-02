@@ -924,6 +924,22 @@ const PANTALLAS = {
       },
     },
   ],
+  // CC-28 (HU-88): Traslados con detalle de cobro y el diálogo «Exportar Excel» (datos demo de noviembre).
+  'HU-88': [
+    { nombre: 'reportes-traslados', ruta: '/reportes?tipo=traslados&desde=2026-11-15&hasta=2026-12-02', sesion: 'admin', destino: /^\/reportes$/ },
+    {
+      nombre: 'reportes-exportar-excel',
+      ruta: '/reportes?tipo=traslados&desde=2026-11-15&hasta=2026-12-02',
+      sesion: 'admin',
+      destino: /^\/reportes$/,
+      accion: async (pagina) => {
+        await pagina.getByRole('table', { name: 'Traslados con detalle de cobro' }).waitFor();
+        await pagina.getByRole('button', { name: 'Exportar Excel' }).click();
+        await pagina.getByRole('dialog', { name: 'Exportar Excel' }).waitFor();
+      },
+    },
+    { nombre: 'reportes-liquidacion-con-tarifa', ruta: '/reportes?tipo=liquidacion&desde=2026-11-15&hasta=2026-12-02', sesion: 'admin', destino: /^\/reportes$/ },
+  ],
   // DC-68 (validación de CC-19): configuración de la empresa, solo el administrador.
   'DC-68': [{ nombre: 'panel-configuracion-empresa', ruta: '/configuracion', sesion: 'admin' }],
   // HU-76 (CC-26): el pasajero con cuenta pide para otra persona y con acompañantes, sin paso nuevo.

@@ -1910,6 +1910,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reportes/excel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exportar traslados y caja a Excel
+         * @description Hasta 31 días (DC-96). Del pasajero, solo el nombre.
+         */
+        get: operations["reportes_excel_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reportes/opciones/": {
         parameters: {
             query?: never;
@@ -4282,6 +4302,15 @@ export interface components {
          * @enum {string}
          */
         MetodoEnum: "EFECTIVO" | "TARJETA" | "TRANSFERENCIA" | "CONVENIO";
+        MetricasTraslados: {
+            cobrado: number;
+            segun_tarifa: number;
+            peajes: number;
+            /** @description Ajustes con motivo aplicados */
+            ajustes: number;
+            /** @description Lo cobrado de menos sin motivo (DC-101) */
+            cobrado_de_menos: number;
+        };
         MiConvenio: {
             readonly id: number;
             cliente_nombre: string;
@@ -5262,6 +5291,8 @@ export interface components {
             totales: {
                 [key: string]: unknown;
             };
+            /** @description Solo en «traslados»: los indicadores del período (HU-88) */
+            metricas?: components["schemas"]["MetricasTraslados"];
             count: number;
             /** @description Solo el historial se pagina */
             next: string | null;
@@ -9492,7 +9523,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Reporte que se pide */
-                tipo: "cancelaciones" | "contingencia" | "facturacion" | "historial" | "liquidacion";
+                tipo: "cancelaciones" | "contingencia" | "facturacion" | "historial" | "liquidacion" | "traslados";
             };
             cookie?: never;
         };
@@ -9521,7 +9552,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Reporte que se pide */
-                tipo: "cancelaciones" | "contingencia" | "facturacion" | "historial" | "liquidacion";
+                tipo: "cancelaciones" | "contingencia" | "facturacion" | "historial" | "liquidacion" | "traslados";
             };
             cookie?: never;
         };
@@ -9533,6 +9564,34 @@ export interface operations {
                 };
                 content: {
                     "text/csv": string;
+                };
+            };
+        };
+    };
+    reportes_excel_retrieve: {
+        parameters: {
+            query?: {
+                conductor?: number;
+                convenio?: number;
+                /** @description Hoy si no se indica */
+                desde?: string;
+                /** @description Hoy si no se indica */
+                hasta?: string;
+                /** @description Hojas del libro. Sin indicar: todas menos «tarifas». */
+                hojas?: ("cierres" | "detalle" | "resumen" | "tarifas" | "traslados")[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                 };
             };
         };

@@ -7,7 +7,10 @@ import { useApi } from '../sesion/SesionProvider';
 
 export type Reporte = components['schemas']['Reporte'];
 export type Columna = components['schemas']['Columna'];
-export type TipoReporte = 'liquidacion' | 'facturacion' | 'cancelaciones' | 'historial' | 'contingencia';
+export type TipoReporte = 'liquidacion' | 'facturacion' | 'cancelaciones' | 'historial' | 'contingencia' | 'traslados';
+export type MetricasTraslados = components['schemas']['MetricasTraslados'];
+/** CC-28 (HU-88): hojas del Excel «Traslados y caja». */
+export type HojaExcel = 'traslados' | 'detalle' | 'cierres' | 'resumen' | 'tarifas';
 
 export interface FiltrosReporte {
   desde: string;
@@ -37,6 +40,17 @@ export function useOpcionesReporte() {
   });
 }
 
+function guardar(archivo: Blob, nombre: string) {
+  const url = URL.createObjectURL(archivo);
+  const enlace = document.createElement('a');
+  enlace.href = url;
+  enlace.download = nombre;
+  document.body.append(enlace);
+  enlace.click();
+  enlace.remove();
+  URL.revokeObjectURL(url);
+}
+
 /** Descarga con el access de la sesión: un enlace directo no lo llevaría. */
 export function useDescargarCsv() {
   const api = useApi();
@@ -45,14 +59,20 @@ export function useDescargarCsv() {
       const archivo = await resultado(
         api.GET('/api/reportes/{tipo}/csv/', { params: { path: { tipo }, query: filtros }, parseAs: 'blob' }),
       );
-      const url = URL.createObjectURL(archivo as Blob);
-      const enlace = document.createElement('a');
-      enlace.href = url;
-      enlace.download = `${tipo}-${filtros.desde}-${filtros.hasta}.csv`;
-      document.body.append(enlace);
-      enlace.click();
-      enlace.remove();
-      URL.revokeObjectURL(url);
+      guardar(archivo as Blob, `${tipo}-${filtros.desde}-${filtros.hasta}.csv`);
+    },
+  });
+}
+
+/** CC-28 (HU-88, DC-96): el Excel «Traslados y caja», con las hojas elegidas y hasta 31 días. */
+export function useDescargarExcel() {
+  const api = useApi();
+  return useMutation({
+    mutationFn: async ({ filtros, hojas }: { filtros: FiltrosReporte; hojas: HojaExcel[] }) => {
+      const archivo = await resultado(
+        api.GET('/api/reportes/excel/', { params: { query: { ...filtros, hojas } }, parseAs: 'blob' }),
+      );
+      guardar(archivo as Blob, `flotaagil-traslados-${filtros.desde}_${filtros.hasta}.xlsx`);
     },
   });
 }

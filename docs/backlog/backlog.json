@@ -1966,8 +1966,8 @@
       "responsable": "Renato",
       "en_pareja": false,
       "estado_cambio": "Nueva (CC-28, autorizada por Renato, 2026-12-01)",
-      "estado": "Pendiente",
-      "estado_evidencia": "CC-28: en construcción."
+      "estado": "Hecha",
+      "estado_evidencia": "CC-28 (DC-96, DC-101, DC-104): reporte «Traslados con detalle de cobro» con métricas, columnas de tarifa en liquidación, facturación e historial (el CSV sigue igual) y Excel «Traslados y caja» con 5 hojas a elegir, hasta 31 días, sin teléfono, correo ni RUT de pasajeros."
     }
   ],
   "tareas": [

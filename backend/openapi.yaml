@@ -3178,6 +3178,7 @@ paths:
           - facturacion
           - historial
           - liquidacion
+          - traslados
         description: Reporte que se pide
         required: true
       tags:
@@ -3228,6 +3229,7 @@ paths:
           - facturacion
           - historial
           - liquidacion
+          - traslados
         description: Reporte que se pide
         required: true
       tags:
@@ -3238,6 +3240,58 @@ paths:
         '200':
           content:
             text/csv:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/reportes/excel/:
+    get:
+      operationId: reportes_excel_retrieve
+      description: Hasta 31 días (DC-96). Del pasajero, solo el nombre.
+      summary: Exportar traslados y caja a Excel
+      parameters:
+      - in: query
+        name: conductor
+        schema:
+          type: integer
+      - in: query
+        name: convenio
+        schema:
+          type: integer
+      - in: query
+        name: desde
+        schema:
+          type: string
+          format: date
+        description: Hoy si no se indica
+      - in: query
+        name: hasta
+        schema:
+          type: string
+          format: date
+        description: Hoy si no se indica
+      - in: query
+        name: hojas
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - cierres
+            - detalle
+            - resumen
+            - tarifas
+            - traslados
+        description: 'Hojas del libro. Sin indicar: todas menos «tarifas».'
+        explode: true
+      tags:
+      - reportes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
               schema:
                 type: string
                 format: binary
@@ -9009,6 +9063,27 @@ components:
         * `TARJETA` - Tarjeta
         * `TRANSFERENCIA` - Transferencia
         * `CONVENIO` - Convenio
+    MetricasTraslados:
+      type: object
+      properties:
+        cobrado:
+          type: integer
+        segun_tarifa:
+          type: integer
+        peajes:
+          type: integer
+        ajustes:
+          type: integer
+          description: Ajustes con motivo aplicados
+        cobrado_de_menos:
+          type: integer
+          description: Lo cobrado de menos sin motivo (DC-101)
+      required:
+      - ajustes
+      - cobrado
+      - cobrado_de_menos
+      - peajes
+      - segun_tarifa
     MiConvenio:
       type: object
       properties:
@@ -11307,6 +11382,10 @@ components:
           type: object
           additionalProperties: {}
           description: De todo el período, con las mismas claves de las columnas
+        metricas:
+          allOf:
+          - $ref: '#/components/schemas/MetricasTraslados'
+          description: 'Solo en «traslados»: los indicadores del período (HU-88)'
         count:
           type: integer
         next:

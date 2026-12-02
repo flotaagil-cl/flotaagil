@@ -32,13 +32,34 @@ export const CANCELACIONES = {
   previous: null,
 };
 
+/** CC-28 (HU-88): un viaje justo y uno cobrado de menos sin motivo. */
+export const TRASLADOS = {
+  columnas: [
+    { clave: 'id', titulo: 'Reserva', tipo: 'entero' },
+    { clave: 'ruta', titulo: 'Ruta', tipo: 'texto' },
+    { clave: 'precio_desde', titulo: 'Precio desde', tipo: 'texto' },
+    { clave: 'segun_tarifa', titulo: 'Según tarifa', tipo: 'pesos' },
+    { clave: 'cobrado', titulo: 'Cobrado', tipo: 'pesos' },
+    { clave: 'diferencia', titulo: 'Diferencia', tipo: 'pesos' },
+  ],
+  filas: [
+    { id: 40, ruta: 'Aeropuerto → Providencia', precio_desde: 'Precio fijo Aeropuerto → Providencia', segun_tarifa: 20000, cobrado: 20000, diferencia: 0 },
+    { id: 41, ruta: 'Las Condes → Santiago', precio_desde: 'Regla general', segun_tarifa: 12000, cobrado: 10000, diferencia: -2000 },
+  ],
+  totales: { id: 2, segun_tarifa: 32000, cobrado: 30000, diferencia: -2000 },
+  metricas: { cobrado: 30000, segun_tarifa: 32000, peajes: 1500, ajustes: 0, cobrado_de_menos: 2000 },
+  count: 2,
+  next: null,
+  previous: null,
+};
+
 export class ServidorReportesFalso {
   /** Consultas recibidas: «tipo?parámetros». */
   consultas: string[] = [];
   descargas: string[] = [];
   /** Retiene las respuestas de los reportes hasta que se resuelva. */
   espera: Promise<void> = Promise.resolve();
-  reportes: Record<string, unknown> = { liquidacion: LIQUIDACION, cancelaciones: CANCELACIONES };
+  reportes: Record<string, unknown> = { liquidacion: LIQUIDACION, cancelaciones: CANCELACIONES, traslados: TRASLADOS };
   private programadas = new Map<string, Respuesta[]>();
   private readonly anterior: ServidorAuthFalso['api'];
 
@@ -59,7 +80,7 @@ export class ServidorReportesFalso {
       return { estado: 200, cuerpo: { conductores: [{ id: 3, nombre: 'Ana Conductora' }], convenios: [{ id: 9, nombre: 'Minera Norte' }] } };
     }
     const [, , , tipo, csv] = url.pathname.split('/');
-    if (csv === 'csv') {
+    if (csv === 'csv' || tipo === 'excel') {
       this.descargas.push(`${tipo}?${url.searchParams}`);
       return { estado: 200, cuerpo: { csv: true } };
     }
