@@ -30,6 +30,7 @@ function Formulario({ politica, administrador }: { politica: PoliticaCobro; admi
   const [motivos, setMotivos] = useState<string[]>(politica.motivos_ajuste ?? []);
   const [nuevoMotivo, setNuevoMotivo] = useState('');
   const [despachoPublica, setDespachoPublica] = useState(politica.despachador_puede_publicar ?? false);
+  const [mostrarPrecio, setMostrarPrecio] = useState(politica.mostrar_precio_pasajero ?? false);
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [generales, setGenerales] = useState<string[]>([]);
   const [listo, setListo] = useState(false);
@@ -52,6 +53,7 @@ function Formulario({ politica, administrador }: { politica: PoliticaCobro; admi
         espera_aprobacion_min: Number(espera),
         redondeo: Number(redondeo),
         motivos_ajuste: motivos,
+        mostrar_precio_pasajero: mostrarPrecio,
         ...(administrador ? { despachador_puede_publicar: despachoPublica } : {}),
       },
       {
@@ -154,6 +156,18 @@ function Formulario({ politica, administrador }: { politica: PoliticaCobro; admi
             </fieldset>
           </>
         )}
+      </fieldset>
+
+      <fieldset className={t.seccion}>
+        <legend>Lo que ve el pasajero</legend>
+        <Casilla checked={mostrarPrecio} onChange={(e) => setMostrarPrecio(e.target.checked)}>
+          Mostrar al pasajero lo que se le cobrará
+        </Casilla>
+        <p className={t.ayuda}>
+          Vale para todos los viajes y canales (formulario público, portal con cuenta y convenios): el total al pedir, en el correo de
+          confirmación y en el detalle de su viaje, con el desglose visible. Si el monto aún puede cambiar, se muestra como «Precio por
+          confirmar» o «Precio estimado». Rige al publicar la tarifa.
+        </p>
       </fieldset>
 
       <fieldset className={t.seccion}>

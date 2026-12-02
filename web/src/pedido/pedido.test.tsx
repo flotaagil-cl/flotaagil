@@ -160,6 +160,20 @@ describe('HU-39 · pantalla del pedido', () => {
         .map((termino) => [termino.textContent, termino.nextElementSibling?.textContent]),
     );
 
+  it('DC-103: con el interruptor de la empresa, «Pedido recibido» muestra el total', async () => {
+    const precio = { tipo: 'TOTAL', total: 23000, tarifa: null, nombre: 'Precio fijo', lineas: [{ concepto: 'Precio fijo', monto: 20000 }, { concepto: 'Retiro en aeropuerto', monto: 3000 }], nota: '' };
+    montarPedido('/pedir/desde-aeropuerto', [() => json(201, { id: 20481, estado: 'SOLICITADO', recogida_en: '2026-11-12T12:00:00Z', expira_en: null, mensaje: 'ok', viajes: 1, precio })]);
+    await userEvent.type(await screen.findByLabelText('Número de vuelo'), 'LA 845');
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2026-11-20' } });
+    await userEvent.type(screen.getByLabelText('¿A dónde vas?'), 'Hotel Cumbres, Vitacura');
+    await pedir();
+    await screen.findByRole('heading', { name: 'Revisa tu pedido' });
+    await confirmar();
+    const region = await screen.findByRole('region', { name: 'Total a pagar' });
+    expect(region).toHaveTextContent('$23.000');
+    expect(region).toHaveTextContent('Retiro en aeropuerto');
+  });
+
   it('desde el aeropuerto: revisa, confirma y llega a «Pedido recibido» con el número de reserva', async () => {
     const { enviados, router } = montarPedido('/pedir/desde-aeropuerto');
     await userEvent.type(await screen.findByLabelText('Número de vuelo'), 'LA 845');

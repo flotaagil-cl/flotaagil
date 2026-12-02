@@ -13,6 +13,7 @@ import { useViajes, type Canal, type EstadoViaje, type Sentido, type Viaje } fro
 import { ContactoPasajero } from '../componentes/ContactoPasajero';
 import { DialogoAsignar } from '../componentes/DialogoAsignar';
 import { EstadoEtiqueta } from '../componentes/EstadoEtiqueta';
+import { useAjustesPendientes } from '../precio/api';
 import { mensajeDeErrorApi } from '../errores';
 import { ALERTAS_VUELO, CANALES, ESTADOS, ORDEN_ESTADOS, ORDENES, SENTIDOS, type Orden } from '../etiquetas';
 import {
@@ -56,6 +57,18 @@ function chipsDe(f: Filtros, errores: { desde?: string; hasta?: string }): Chip[
   if (f.sinConfirmar) chips.push({ clave: 'sin_confirmar', texto: 'Sin confirmar', quitar: { sinConfirmar: false } });
   if (f.q.trim()) chips.push({ clave: 'q', texto: `«${f.q.trim()}»`, quitar: { q: '' } });
   return chips;
+}
+
+/** CC-28 (HU-85): acceso a la bandeja, solo si hay ajustes por aprobar. */
+function EnlaceAjustes() {
+  const ajustes = useAjustesPendientes();
+  const cantidad = ajustes.data?.length ?? 0;
+  if (!cantidad) return null;
+  return (
+    <Link to="/reservas/ajustes" className={estilos.botonSecundario}>
+      {cantidad} {cantidad === 1 ? 'ajuste' : 'ajustes'} por aprobar
+    </Link>
+  );
 }
 
 export function Listado() {
@@ -145,6 +158,7 @@ export function Listado() {
       <div className={s.encabezado}>
         <h1>Reservas</h1>
         <div className={s.accionesEncabezado}>
+          <EnlaceAjustes />
           <Link to="/reservas/contingencia" className={estilos.botonSecundario}>
             Reserva de contingencia
           </Link>
@@ -525,6 +539,7 @@ export function Listado() {
                           </Celda>
                           <Celda titulo="Estado" clase={s.colEstado}>
                             <EstadoEtiqueta estado={estado} sinConfirmar={viaje.sin_confirmar} />
+                            {viaje.precio?.estado === 'POR_CALCULAR' && <span className={estilos.secundario}>Precio por calcular</span>}
                             {viaje.alerta_vuelo && <span className={`${estilos.alerta} ${s.alertaEstado}`}>{ALERTAS_VUELO[viaje.alerta_vuelo]}</span>}
                           </Celda>
                           <Celda titulo="Conductor / Vehículo">

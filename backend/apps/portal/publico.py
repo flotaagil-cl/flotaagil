@@ -23,8 +23,9 @@ from rest_framework.exceptions import APIException, Throttled, ValidationError
 
 from apps.convenios.models import Convenio, EstadoConvenio
 from apps.cuentas.tareas import al_confirmar_correo
-from apps.reservas import avisos, estados
+from apps.reservas import avisos, estados, precio_pasajero
 from apps.reservas import servicios as reservas
+from apps.reservas.cotizacion import cotizar_sin_fallar
 from apps.reservas.models import Actor, Canal, EstadoViaje, OrigenCancelacion, Pasajero, Viaje
 from apps.reservas.tipos_aviso import AVISO_CONFIRMACION
 
@@ -132,7 +133,8 @@ def texto_solicitud(viaje: Viaje, url: str) -> str:
         f"{viaje.empresa.razon_social}: {viaje.origen_dir} → {viaje.destino_dir}, "
         f"{timezone.localtime(viaje.recogida_en):%d-%m-%Y %H:%M}.\n\n"
         f"Para confirmarla, abre este enlace antes del "
-        f"{timezone.localtime(viaje.confirmar_hasta):%d-%m-%Y %H:%M}:\n{url}\n\n"
+        f"{timezone.localtime(viaje.confirmar_hasta):%d-%m-%Y %H:%M}:\n{url}"
+        f"{precio_pasajero.texto_correo(viaje)}\n\n"  # DC-103
         "Si no fuiste tú, ignora este correo."
     )
     if viaje.empresa_cliente_rut and viaje.convenio_id is None:
@@ -191,6 +193,9 @@ def crear(empresa, datos: dict, ip: str | None = None) -> Viaje:
                 viaje.confirma_convenio = not convenio.autoriza(correo)
                 campos += ["convenio", "canal", "confirma_convenio"]
         viaje.save(update_fields=campos)
+        if viaje.convenio_id:
+            # CC-28: el convenio y su canal cambian el precio (las reglas pueden depender de ellos).
+            cotizar_sin_fallar(viaje, fijar=False)
         # Ley 21.719: evidencia de la aceptación del aviso de privacidad (la versión queda en el viaje).
         Pasajero.objects.filter(pk=viaje.pasajero_id).update(privacidad_aceptada_en=ahora)
         avisar_solicitud(viaje)
@@ -312,6 +317,11 @@ def _resumen(viaje: Viaje) -> str:
     return texto
 
 
+def _precio_en_correo(viaje: Viaje, separados: bool) -> str:
+    texto = precio_pasajero.texto_correo(viaje)
+    return f"{texto}\nEl precio es por vehículo." if texto and separados else texto
+
+
 def avisar_solicitud_pase(viajes: list[Viaje], convenio: Convenio, personas: list[dict], separados: bool):
     """D3/D7: un solo enlace al solicitante; aviso informativo (sin enlace) a quienes dejaron correo y, si
     quien pide no es el contacto del convenio, al contacto."""
@@ -332,8 +342,9 @@ def avisar_solicitud_pase(viajes: list[Viaje], convenio: Convenio, personas: lis
             else ""
         )
         + f"Para confirmar{' todos los viajes' if separados else ''}, abre este enlace antes del "
-        f"{timezone.localtime(primero.confirmar_hasta):%d-%m-%Y %H:%M}:\n{url}\n\n"
-        "Si no fuiste tú, ignora este correo."
+        f"{timezone.localtime(primero.confirmar_hasta):%d-%m-%Y %H:%M}:\n{url}"
+        + _precio_en_correo(primero, separados)  # DC-103
+        + "\n\nSi no fuiste tú, ignora este correo."
     )
     al_confirmar_correo(
         primero.contacto_correo,

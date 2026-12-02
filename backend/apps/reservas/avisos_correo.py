@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from apps.cuentas.tareas import enviar_correo
 
+from . import precio_pasajero
 from .tipos_aviso import AVISO_CANCELACION, AVISO_CONDUCTOR, AVISO_CONFIRMACION, AVISO_ENCUESTA
 
 SAL_ENCUESTA = "reserva-publica-encuesta"
@@ -39,7 +40,8 @@ def mensaje(viaje, tipo: str) -> tuple[str, str] | None:
     if tipo == AVISO_CONFIRMACION:
         return (
             f"Reserva N.º {viaje.pk} confirmada · {empresa}",
-            f"Hola {nombre}:\n\nTu reserva N.º {viaje.pk} quedó confirmada: {tramo}.\n"
+            f"Hola {nombre}:\n\nTu reserva N.º {viaje.pk} quedó confirmada: {tramo}."
+            f"{precio_pasajero.texto_correo(viaje)}\n"  # DC-103
             "Te avisaremos por correo cuando tengas conductor.",
         )
     if tipo == AVISO_CONDUCTOR:

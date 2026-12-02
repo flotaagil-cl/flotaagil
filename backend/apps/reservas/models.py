@@ -551,6 +551,8 @@ class CotizacionViaje(models.Model):
     referencia_id = models.BigIntegerField(null=True, blank=True)
     nombre = models.CharField(max_length=160, blank=True, default="")
     nombre_publico = models.CharField(max_length=160, blank=True, default="")
+    # DC-103: la tarifa en palabras («$1.500 + $700 por km») mientras el monto depende de los km reales.
+    tarifa_publica = models.CharField(max_length=200, blank=True, default="")
     origen_comuna = models.CharField(max_length=5, null=True, blank=True)
     destino_comuna = models.CharField(max_length=5, null=True, blank=True)
     metros = models.PositiveIntegerField(null=True, blank=True)

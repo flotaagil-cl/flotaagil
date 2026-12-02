@@ -19,7 +19,7 @@ from apps.convenios.serializers import RegistroConvenioSerializer, SolicitudConv
 from apps.cuentas.models import Empresa
 from apps.cuentas.serializers import ErrorSerializer
 from apps.integraciones.correo import enmascarar as enmascarar_correo
-from apps.reservas import cuentas_pasajero
+from apps.reservas import cuentas_pasajero, precio_pasajero
 
 from . import pase as pases
 from . import publico, servicios
@@ -318,6 +318,7 @@ class ReservaPublicaView(_VistaPortal):
                         "confirma_convenio": False,
                         "viajes": len(viajes),
                         "mensaje": mensaje,
+                        "precio": precio_pasajero.para_pasajero(viaje),  # DC-103
                     }
                 ).data,
                 status=status.HTTP_201_CREATED,
@@ -334,6 +335,7 @@ class ReservaPublicaView(_VistaPortal):
                     "confirmar_hasta": viaje.confirmar_hasta,
                     "confirma_convenio": viaje.confirma_convenio,
                     "mensaje": mensaje,
+                    "precio": precio_pasajero.para_pasajero(viaje),  # DC-103
                 }
             ).data,
             status=status.HTTP_201_CREATED,

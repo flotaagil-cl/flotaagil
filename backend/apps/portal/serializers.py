@@ -10,6 +10,7 @@ from apps.comun.validadores import (
 )
 from apps.cuentas.models import Empresa
 from apps.reservas.models import MAX_PASAJEROS, Sentido, TipoVuelo
+from apps.reservas.precio_pasajero import PrecioPasajeroSerializer
 from apps.reservas.serializers import coordenadas_de_sugerencia, normalizar_numero_vuelo, numero_de_salida
 
 
@@ -193,6 +194,8 @@ class SolicitudSerializer(serializers.Serializer):
 
 class SolicitudRespuestaSerializer(serializers.Serializer):
     estado = serializers.CharField()
+    # DC-103: lo que se le cobrará, si la empresa lo muestra (en vehículos separados, el de cada vehículo).
+    precio = PrecioPasajeroSerializer(allow_null=True, required=False, default=None)
     recogida_en = serializers.DateTimeField()
     expira_en = serializers.DateTimeField(
         allow_null=True,
@@ -424,6 +427,7 @@ class ReservaPublicaRespuestaSerializer(serializers.Serializer):
         default=1, help_text="CC-23: viajes creados (vehículos separados crea uno por persona)."
     )
     mensaje = serializers.CharField()
+    precio = PrecioPasajeroSerializer(allow_null=True, required=False, default=None, help_text="DC-103")
 
 
 class PaseConvenioSerializer(serializers.Serializer):

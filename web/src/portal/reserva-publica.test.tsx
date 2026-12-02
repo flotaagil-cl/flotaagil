@@ -21,6 +21,24 @@ async function llenarViaje() {
 }
 
 describe('HU-51 · reserva pública', () => {
+  it('DC-103: con el interruptor de la empresa, muestra el precio estimado hasta confirmar', async () => {
+    const precio = { tipo: 'ESTIMADO', total: 12000, tarifa: null, nombre: 'Regla general', lineas: [], nota: 'Queda fijo cuando confirmes tu reserva.' };
+    montarPortal('/solicitar/transportes-andes/reservar', {
+      modulo: true,
+      responder: (_p, ruta) => (ruta === 'POST /api/portal/transportes-andes/reservas/' ? jsonPortal(201, { ...RESPUESTA, precio }) : undefined),
+    });
+    await llenarViaje();
+    await screen.findByRole('heading', { name: 'Tus datos' });
+    await userEvent.type(screen.getByLabelText('Nombre y apellido'), 'Paula Pasajera');
+    await userEvent.type(screen.getByLabelText('Correo'), 'paula@correo.example');
+    await userEvent.type(screen.getByLabelText('Teléfono de contacto'), '+56900009401');
+    await userEvent.click(screen.getByRole('checkbox', { name: /aviso de privacidad/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar solicitud' }));
+    const region = await screen.findByRole('region', { name: 'Precio estimado' });
+    expect(region).toHaveTextContent('$12.000');
+    expect(region).toHaveTextContent('Queda fijo cuando confirmes tu reserva.');
+  });
+
   it('pide el viaje, luego los datos de contacto, y avisa que revise el correo', async () => {
     // CC-23 (DC-77): la casilla de RUT (HU-54) queda solo con el módulo de cuentas.
     const { peticiones } = montarPortal('/solicitar/transportes-andes/reservar', {

@@ -1870,8 +1870,8 @@
       "epica": "Gestión y despacho",
       "label_epica": "epica:gestion-despacho",
       "historia": "Como despachador, quiero ver el precio de cada reserva, ingresar los km cuando hagan falta y aprobar los ajustes de los conductores, para que ningún viaje quede sin cobrar bien.",
-      "criterios": "Precio con su origen, desglose y estado en el detalle y el formulario; km y minutos de la ruta; reservas por calcular; precio manual con motivo; bandeja de ajustes pendientes con aprobar y rechazar con motivo.",
-      "sp": 8,
+      "criterios": "Precio con su origen, desglose y estado en el detalle y el formulario; km y minutos de la ruta; reservas por calcular; precio manual con motivo; bandeja de ajustes pendientes con aprobar y rechazar con motivo. DC-103: interruptor por empresa para mostrar al pasajero lo que se le cobrará (formulario público, portal, convenios, correo y Tu viaje), con «Precio por confirmar» y «Precio estimado» cuando el monto aún puede cambiar.",
+      "sp": 13,
       "reglas": [
         "RN-22",
         "RN-23"
@@ -1887,8 +1887,8 @@
       "responsable": "Renato",
       "en_pareja": false,
       "estado_cambio": "Nueva (CC-28, autorizada por Renato, 2026-12-01)",
-      "estado": "Pendiente",
-      "estado_evidencia": "CC-28: en construcción."
+      "estado": "Hecha",
+      "estado_evidencia": "CC-28 (DC-89, DC-93, DC-98, DC-103): precio en Reservas con desglose, km y minutos, precio manual y bandeja de ajustes; precio visible al pasajero con el interruptor de la empresa."
     },
     {
       "id": "HU-86",

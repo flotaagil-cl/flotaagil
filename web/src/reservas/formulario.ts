@@ -25,8 +25,8 @@ export const SENTIDOS_FORMULARIO: Sentido[] = ['URBANO', 'HACIA_AEROPUERTO', 'DE
 
 /** Campos que muestra cada modo (para ubicar los errores 400 del backend). */
 export const CAMPOS_DEL_MODO: Record<Modo, readonly string[]> = {
-  crear: ['pasajero.nombre', 'pasajero.telefono', 'canal', 'sentido', 'origen_dir', 'destino_dir', 'recogida', 'vuelo.numero', 'vuelo.hora', 'vuelo_salida_numero', 'vuelo_salida_hora', 'vuelo_salida_tipo'],
-  editar: ['sentido', 'origen_dir', 'destino_dir', 'recogida', 'vuelo.numero', 'vuelo.hora', 'vuelo_salida_numero', 'vuelo_salida_hora', 'vuelo_salida_tipo'],
+  crear: ['pasajero.nombre', 'pasajero.telefono', 'canal', 'sentido', 'origen_dir', 'destino_dir', 'recogida', 'vuelo.numero', 'vuelo.hora', 'vuelo_salida_numero', 'vuelo_salida_hora', 'vuelo_salida_tipo', 'km_estimados', 'minutos_estimados', 'categoria_pedida'],
+  editar: ['sentido', 'origen_dir', 'destino_dir', 'recogida', 'vuelo.numero', 'vuelo.hora', 'vuelo_salida_numero', 'vuelo_salida_hora', 'vuelo_salida_tipo', 'km_estimados', 'minutos_estimados', 'categoria_pedida'],
 };
 
 const SIN_HORA: ValorFechaHora = { pared: '', ocurrencia: 'primera' };
@@ -47,6 +47,10 @@ export interface ValoresReserva {
   /** HU-71: coordenadas de la sugerencia elegida (null si se escribió a mano: se geocodifica al guardar). */
   origen_coordenadas: Coordenadas | null;
   destino_coordenadas: Coordenadas | null;
+  /** CC-28 (DC-89): km y minutos de la ruta según un mapa, y la categoría pedida ('' = «Todos»). */
+  km_estimados: string;
+  minutos_estimados: string;
+  categoria_pedida: string;
 }
 
 export const VALORES_NUEVA: ValoresReserva = {
@@ -63,6 +67,9 @@ export const VALORES_NUEVA: ValoresReserva = {
   vuelo_salida_tipo: 'INTERNACIONAL',
   origen_coordenadas: null,
   destino_coordenadas: null,
+  km_estimados: '',
+  minutos_estimados: '',
+  categoria_pedida: '',
 };
 
 export function valoresDeViaje(viaje: ViajeDetalle): ValoresReserva {
@@ -82,7 +89,16 @@ export function valoresDeViaje(viaje: ViajeDetalle): ValoresReserva {
     vuelo_salida_tipo: viaje.vuelo_salida_tipo || 'INTERNACIONAL',
     origen_coordenadas: null,
     destino_coordenadas: null,
+    km_estimados: viaje.km_estimados ?? '',
+    minutos_estimados: viaje.minutos_estimados === null || viaje.minutos_estimados === undefined ? '' : String(viaje.minutos_estimados),
+    categoria_pedida: viaje.categoria_pedida ? String(viaje.categoria_pedida) : '',
   };
+}
+
+/** «12,5» o «12.5» → «12.5»; vacío → null. */
+export function kmParaApi(texto: string): string | null {
+  const limpio = texto.trim().replace(',', '.');
+  return limpio === '' ? null : limpio;
 }
 
 /** «+56 9 1234-5678» → «+56912345678» (igual que normalizar_telefono del backend). */
@@ -120,6 +136,9 @@ export function esquemaReserva(modo: Modo) {
       vuelo_salida_tipo: z.enum(['NACIONAL', 'INTERNACIONAL']),
       origen_coordenadas: z.object({ lat: z.number(), lon: z.number() }).nullable(),
       destino_coordenadas: z.object({ lat: z.number(), lon: z.number() }).nullable(),
+      km_estimados: z.string(),
+      minutos_estimados: z.string(),
+      categoria_pedida: z.string(),
     })
     .superRefine((v, ctx) => {
       const error = (ruta: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path: ruta, message });
@@ -149,6 +168,10 @@ export function esquemaReserva(modo: Modo) {
           if (!hora.ok) error(['vuelo', 'hora'], hora.mensaje);
         }
       }
+      const km = v.km_estimados.trim().replace(',', '.');
+      if (km && !/^\d{1,5}(\.\d)?$/.test(km)) error(['km_estimados'], 'Km con un decimal como máximo, p. ej. 18,5.');
+      const minutos = v.minutos_estimados.trim();
+      if (minutos && !(/^\d{1,4}$/.test(minutos) && Number(minutos) <= 1440)) error(['minutos_estimados'], 'Minutos enteros, hasta 1440.');
       if (v.sentido === 'HACIA_AEROPUERTO') {
         const salida = normalizarVuelo(v.vuelo_salida_numero);
         if (salida && !VUELO_IATA.test(salida)) error(['vuelo_salida_numero'], 'Número de vuelo IATA, p. ej. LA123 o H2 456.');
@@ -191,6 +214,11 @@ export function cuerpoCrear(v: ValoresReserva): ViajeCrear {
     cuerpo.vuelo_salida_en = instante(v.vuelo_salida_hora);
     cuerpo.vuelo_salida_tipo = v.vuelo_salida_tipo;
   }
+  // CC-28: solo si se ingresaron (sin km el precio de una regla por km queda «por calcular»).
+  const km = kmParaApi(v.km_estimados);
+  if (km) cuerpo.km_estimados = km;
+  if (v.minutos_estimados.trim()) cuerpo.minutos_estimados = Number(v.minutos_estimados);
+  if (v.categoria_pedida) cuerpo.categoria_pedida = Number(v.categoria_pedida);
   return cuerpo;
 }
 
@@ -209,6 +237,9 @@ export interface Modificados {
   vuelo_salida_numero?: Marca;
   vuelo_salida_hora?: Marca;
   vuelo_salida_tipo?: Marca;
+  km_estimados?: Marca;
+  minutos_estimados?: Marca;
+  categoria_pedida?: Marca;
 }
 
 function tocado(marca: Marca | undefined): boolean {
@@ -238,5 +269,9 @@ export function cuerpoEditar(v: ValoresReserva, modificados: Modificados): Viaje
     cuerpo.vuelo_salida_en = conHora ? instante(v.vuelo_salida_hora) : null;
     cuerpo.vuelo_salida_tipo = conHora ? v.vuelo_salida_tipo : null;
   }
+  // CC-28: vacío = quitarlos.
+  if (tocado(modificados.km_estimados)) cuerpo.km_estimados = kmParaApi(v.km_estimados);
+  if (tocado(modificados.minutos_estimados)) cuerpo.minutos_estimados = v.minutos_estimados.trim() ? Number(v.minutos_estimados) : null;
+  if (tocado(modificados.categoria_pedida)) cuerpo.categoria_pedida = v.categoria_pedida ? Number(v.categoria_pedida) : null;
   return cuerpo;
 }

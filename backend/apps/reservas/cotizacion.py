@@ -181,10 +181,26 @@ def cotizar(
         )
         estado = EstadoCotizacion.FIJA if fijar and not espera_gps else EstadoCotizacion.ESTIMADA
     cotizacion = _guardar(viaje, version, c, estado=estado, fuente=fuente)
+    tarifa_publica = ""
+    if estado != EstadoCotizacion.FIJA and _politica(version).fuente_km == FuenteKm.GPS:
+        tarifa_publica = _tarifa_publica(datos, tarifa)
     CotizacionViaje.objects.filter(pk=cotizacion.pk).update(
-        origen_comuna=datos.origen_comuna, destino_comuna=datos.destino_comuna
+        origen_comuna=datos.origen_comuna, destino_comuna=datos.destino_comuna, tarifa_publica=tarifa_publica
     )
+    cotizacion.tarifa_publica = tarifa_publica
     return cotizacion
+
+
+def _tarifa_publica(datos: calculo.DatosViaje, tarifa: calculo.Tarifa) -> str:
+    """DC-103: con km del GPS, la regla que se aplicará, en palabras. Vacío si la elección depende de los km
+    (entonces el pasajero ve «Precio por confirmar»)."""
+    from .precio_pasajero import formula_publica
+
+    try:
+        fuente = calculo.elegir(tarifa, replace(datos, metros=None, minutos=None))
+    except calculo.SinDatos:
+        return ""
+    return formula_publica(fuente) if isinstance(fuente, calculo.Regla) else ""
 
 
 def cotizar_sin_fallar(viaje: Viaje, *, fijar: bool) -> None:

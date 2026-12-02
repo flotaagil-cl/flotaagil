@@ -9,6 +9,7 @@ import { pasosDelViaje, textoDeCancelacion, type TuViaje } from './viaje';
 const json = (estado: number, cuerpo: unknown) => new Response(JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json' } });
 
 export const VIAJE: TuViaje = {
+  precio: null,
   id: 20481,
   estado: 'SOLICITADO',
   estado_texto: 'Solicitado',
@@ -92,6 +93,12 @@ describe('HU-43 · avance del viaje', () => {
 });
 
 describe('HU-43 · pantalla «Tu viaje»', () => {
+  it('DC-103: con el interruptor de la empresa, muestra el total', async () => {
+    const precio = { tipo: 'TOTAL', total: 23000, tarifa: null, nombre: 'Precio fijo', lineas: [], nota: '' };
+    montarViaje('/mis-viajes/20481', () => json(200, { ...VIAJE, precio }));
+    expect(await screen.findByRole('region', { name: 'Total a pagar' })).toHaveTextContent('$23.000');
+  });
+
   it('sin conductor todavía: lo dice y no muestra datos del conductor', async () => {
     montarViaje('/mis-viajes/20481', () => json(200, VIAJE));
     expect(await screen.findByRole('heading', { name: 'Tu viaje' })).toBeInTheDocument();

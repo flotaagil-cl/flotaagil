@@ -221,12 +221,14 @@ describe('recargos, zonas, peajes y cobro', () => {
     await userEvent.click(await screen.findByRole('radio', { name: /Al finalizar, con el recorrido real/ }));
     await userEvent.type(screen.getByLabelText('Nuevo motivo'), 'Desvío pedido');
     await userEvent.click(screen.getByRole('button', { name: /Agregar motivo/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Mostrar al pasajero lo que se le cobrará' }));
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() =>
       expect(tarifas.recibidos('PATCH /api/tarifas/politica-cobro/')[0]).toMatchObject({
         fuente_km: 'GPS',
         motivos_ajuste: ['Peaje distinto al estimado', 'Tiempo de espera', 'Desvío pedido'],
         despachador_puede_publicar: false,
+        mostrar_precio_pasajero: true,
       }),
     );
   });

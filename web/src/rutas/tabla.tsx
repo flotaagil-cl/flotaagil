@@ -79,6 +79,12 @@ export const pantallasDelPanel: RouteObject[] = [
         handle: { titulo: 'Reserva de contingencia', roles: ROLES_PANEL } satisfies Manejo,
       },
       {
+        // CC-28 (HU-85): ajustes de conductores que esperan aprobación.
+        path: 'ajustes',
+        lazy: async () => ({ Component: (await import('../reservas/precio/BandejaAjustes')).BandejaAjustes }),
+        handle: { titulo: 'Ajustes por aprobar', roles: ROLES_PANEL } satisfies Manejo,
+      },
+      {
         path: ':id',
         lazy: async () => ({ Component: (await import('../reservas/paginas/Detalle')).Detalle }),
         handle: { titulo: 'Reserva', roles: ROLES_PANEL } satisfies Manejo,

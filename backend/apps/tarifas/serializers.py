@@ -390,6 +390,7 @@ class PoliticaCobroSerializer(_DeLaVersion):
             "despachador_puede_publicar",
             "motivos_ajuste",
             "espera_aprobacion_min",
+            "mostrar_precio_pasajero",
         ]
 
     def validate_motivos_ajuste(self, motivos):

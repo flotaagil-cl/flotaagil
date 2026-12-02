@@ -1,0 +1,78 @@
+/* CC-28 (DC-103): precio para el pasajero. Solo tokens (la paleta cambia por empresa, CC-27). */
+
+.precio {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 16px 18px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-tarjeta);
+  background: var(--superficie);
+  text-align: left;
+}
+
+.precio[data-tipo='TOTAL'] {
+  border-color: var(--color-tiffany, var(--acento));
+  background: var(--color-tiffany-50, var(--acento-suave));
+}
+
+.precio[data-compacto] {
+  padding: 10px 12px;
+  gap: 4px;
+}
+
+.encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.titulo {
+  color: var(--texto-suave);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.monto {
+  color: var(--texto);
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.precio[data-compacto] .monto {
+  font-size: 1rem;
+}
+
+.lineas {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.lineas div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lineas dt {
+  color: var(--texto-suave);
+}
+
+.lineas dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.nota {
+  margin: 0;
+  color: var(--texto-suave);
+  font-size: 0.85rem;
+  font-weight: 400;
+}

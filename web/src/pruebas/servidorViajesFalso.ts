@@ -11,6 +11,9 @@ import type { components } from '../api/esquema';
 import type { Candidato, EstadoViaje, ViajeCrear, ViajeDetalle, ViajeEditar } from '../reservas/api';
 import type { Respuesta, ServidorAuthFalso } from './servidorAuthFalso';
 
+type Cotizacion = components['schemas']['CotizacionViaje'];
+type AjustePendiente = components['schemas']['AjustePendiente'];
+
 const EDITABLES: EstadoViaje[] = ['PENDIENTE_CONFIRMACION', 'SOLICITADO'];
 const CANCELABLES: EstadoViaje[] = ['PENDIENTE_CONFIRMACION', 'SOLICITADO', 'ACEPTADO', 'EN_CAMINO', 'EN_ZONA'];
 
@@ -83,6 +86,9 @@ export class ServidorViajesFalso {
   candidatos: Candidato[] = [];
   /** Respuesta de /api/indicadores/ (HU-01). */
   indicadores: unknown = { fecha: '2026-07-15', sin_confirmar: 0, reservas: { total: 0, por_estado: [] }, vehiculos: { en_linea: 0, en_linea_con_senal: 0, en_linea_sin_senal: 0, fuera_de_linea: 0 } };
+  /** CC-28 (HU-85): cotización de cada reserva (sin entrada = sin tarifa) y ajustes que esperan aprobación. */
+  cotizaciones = new Map<number, Cotizacion>();
+  ajustesPendientes: AjustePendiente[] = [];
   /** Cuerpos recibidos, por ruta («POST /api/viajes/», «PATCH /api/viajes/7/»…). */
   cuerpos: { ruta: string; cuerpo: unknown }[] = [];
   private programadas = new Map<string, Respuesta[]>();
@@ -107,6 +113,28 @@ export class ServidorViajesFalso {
     Object.assign(viaje, { estado, editable: EDITABLES.includes(estado), cancelable: CANCELABLES.includes(estado) });
   }
 
+  /** CC-28: precio de la reserva, precio manual y resolución de ajustes. */
+  private precio(id: number, accion: string, linea: number, cuerpo: unknown): Respuesta {
+    const actual = this.cotizaciones.get(id) ?? null;
+    if (accion === 'precio-manual') {
+      const { monto } = cuerpo as { monto: number };
+      const base = actual ?? ({ estado: 'FIJA', lineas: [], cobro_esperado: monto, total_calculado: monto, calculada_en: '2026-11-02T13:00:00Z', version: 1 } as unknown as Cotizacion);
+      const nueva = { ...base, estado: 'FIJA', origen: 'MANUAL', nombre: 'Precio manual', total_calculado: monto, cobro_esperado: monto } as Cotizacion;
+      this.cotizaciones.set(id, nueva);
+      return { estado: 200, cuerpo: { cotizacion: nueva } };
+    }
+    if (accion.startsWith('ajustes/') && actual) {
+      const { aprobar, motivo } = cuerpo as { aprobar: boolean; motivo?: string };
+      const lineas = actual.lineas.map((l) => (l.id === linea ? { ...l, estado: aprobar ? 'APLICADO' : 'RECHAZADO', motivo_resolucion: motivo ?? null } : l));
+      const ajuste = actual.lineas.find((l) => l.id === linea);
+      const nueva = { ...actual, lineas, cobro_esperado: actual.cobro_esperado + (aprobar && ajuste ? ajuste.monto : 0) } as Cotizacion;
+      this.cotizaciones.set(id, nueva);
+      this.ajustesPendientes = this.ajustesPendientes.filter((a) => a.id !== linea);
+      return { estado: 200, cuerpo: { cotizacion: nueva } };
+    }
+    return { estado: 200, cuerpo: { cotizacion: actual } };
+  }
+
   buscar(id: number): ViajeDetalle | undefined {
     return this.viajes.find((viaje) => viaje.id === id);
   }
@@ -128,6 +156,9 @@ export class ServidorViajesFalso {
       this.alertas = this.alertas.filter((a) => a.id !== Number(atender[1]));
       return { estado: 200, cuerpo: {} };
     }
+    if (ruta === 'GET /api/ajustes-pendientes/') return { estado: 200, cuerpo: this.ajustesPendientes };
+    const precio = /^\/api\/viajes\/(\d+)\/(cotizacion|precio-manual|ajustes\/(\d+))\/$/.exec(url.pathname);
+    if (precio) return this.precio(Number(precio[1]), precio[2], Number(precio[3]), cuerpo);
     if (ruta === 'GET /api/viajes/') return this.listar(url);
     if (ruta === 'POST /api/viajes/') return this.crear(cuerpo as ViajeCrear);
     const detalle = /^\/api\/viajes\/(\d+)\/(?:(cancelar|asignar|candidatos|confirmar-recogida|descartar-recogida|forzar-cierre|confirmar-telefono)\/)?$/.exec(url.pathname);

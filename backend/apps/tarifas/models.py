@@ -450,6 +450,8 @@ class PoliticaCobro(models.Model):
     espera_aprobacion_min = models.PositiveSmallIntegerField(
         default=5, validators=[MinValueValidator(1), MaxValueValidator(120)]
     )
+    # DC-103: el pasajero ve lo que se le cobrará (formulario, portal, convenios y correo). Apagado de inicio.
+    mostrar_precio_pasajero = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         db_table = "politica_cobro"

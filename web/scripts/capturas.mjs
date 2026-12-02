@@ -877,6 +877,16 @@ const PANTALLAS = {
       },
     },
   ],
+  // CC-28 (HU-85): precio en Reservas (fijo y por calcular), bandeja de ajustes, km en el formulario, el
+  // interruptor del precio al pasajero (DC-103) y «Tu viaje» con su total. Datos demo con km y un ajuste.
+  'HU-85': [
+    { nombre: 'reserva-precio-fijo', ruta: '/reservas/6', sesion: 'admin' },
+    { nombre: 'reserva-por-calcular', ruta: '/reservas/5', sesion: 'admin' },
+    { nombre: 'ajustes-por-aprobar', ruta: '/reservas/ajustes', sesion: 'admin' },
+    { nombre: 'nueva-reserva-ruta', ruta: '/reservas/nueva', sesion: 'despacho' },
+    { nombre: 'tarifas-precio-al-pasajero', ruta: '/tarifas?pestana=cobro', sesion: 'admin', destino: /^\/tarifas$/ },
+    { nombre: 'tu-viaje-con-precio', ruta: '/mis-viajes/9', sesion: 'pasajero' },
+  ],
   // DC-68 (validación de CC-19): configuración de la empresa, solo el administrador.
   'DC-68': [{ nombre: 'panel-configuracion-empresa', ruta: '/configuracion', sesion: 'admin' }],
   // HU-76 (CC-26): el pasajero con cuenta pide para otra persona y con acompañantes, sin paso nuevo.

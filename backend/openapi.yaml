@@ -7783,6 +7783,9 @@ components:
         nombre_publico:
           type: string
           maxLength: 160
+        tarifa_publica:
+          type: string
+          maxLength: 200
         origen_comuna:
           type: string
           nullable: true
@@ -8677,6 +8680,16 @@ components:
       - estado
       - monto
       - tipo
+    LineaPasajero:
+      type: object
+      properties:
+        concepto:
+          type: string
+        monto:
+          type: integer
+      required:
+      - concepto
+      - monto
     LoginRequest:
       type: object
       properties:
@@ -8940,6 +8953,8 @@ components:
       - telefono
     MiReserva:
       type: object
+      description: 'Campo `precio` (DC-103) de un serializador de Viaje: null si la
+        empresa no lo muestra.'
       properties:
         id:
           type: integer
@@ -8969,6 +8984,12 @@ components:
           items:
             $ref: '#/components/schemas/Historial'
           readOnly: true
+        precio:
+          allOf:
+          - $ref: '#/components/schemas/PrecioPasajero'
+          nullable: true
+          readOnly: true
+          description: 'DC-103: null si la empresa no muestra el precio'
       required:
       - canal
       - cancelable
@@ -8977,6 +8998,7 @@ components:
       - historial
       - id
       - origen_dir
+      - precio
       - recogida_en
     MiTurno:
       type: object
@@ -9771,6 +9793,8 @@ components:
           type: integer
           maximum: 120
           minimum: 1
+        mostrar_precio_pasajero:
+          type: boolean
     PatchedPoliticaPeajesRequest:
       type: object
       description: Los serializadores de contenido reciben la versión en el contexto
@@ -10108,6 +10132,10 @@ components:
       properties:
         estado:
           type: string
+        precio:
+          allOf:
+          - $ref: '#/components/schemas/PrecioPasajero'
+          nullable: true
         recogida_en:
           type: string
           format: date-time
@@ -10290,6 +10318,8 @@ components:
           type: integer
           maximum: 120
           minimum: 1
+        mostrar_precio_pasajero:
+          type: boolean
     PoliticaCobroRequest:
       type: object
       description: Los serializadores de contenido reciben la versión en el contexto
@@ -10320,6 +10350,8 @@ components:
           type: integer
           maximum: 120
           minimum: 1
+        mostrar_precio_pasajero:
+          type: boolean
     PoliticaPeajes:
       type: object
       description: Los serializadores de contenido reciben la versión en el contexto
@@ -10546,6 +10578,50 @@ components:
       required:
       - monto
       - motivo
+    PrecioPasajero:
+      type: object
+      properties:
+        tipo:
+          allOf:
+          - $ref: '#/components/schemas/PrecioPasajeroTipoEnum'
+          description: |-
+            TOTAL: fijo. ESTIMADO: puede cambiar (`tarifa` o `total`). POR_CONFIRMAR: sin monto.
+
+            * `TOTAL` - TOTAL
+            * `ESTIMADO` - ESTIMADO
+            * `POR_CONFIRMAR` - POR_CONFIRMAR
+        total:
+          type: integer
+          nullable: true
+        tarifa:
+          type: string
+          nullable: true
+          description: La tarifa en palabras, si depende de los km
+        nombre:
+          type: string
+        lineas:
+          type: array
+          items:
+            $ref: '#/components/schemas/LineaPasajero'
+        nota:
+          type: string
+      required:
+      - lineas
+      - nombre
+      - nota
+      - tarifa
+      - tipo
+      - total
+    PrecioPasajeroTipoEnum:
+      enum:
+      - TOTAL
+      - ESTIMADO
+      - POR_CONFIRMAR
+      type: string
+      description: |-
+        * `TOTAL` - TOTAL
+        * `ESTIMADO` - ESTIMADO
+        * `POR_CONFIRMAR` - POR_CONFIRMAR
     PrecioResumen:
       type: object
       properties:
@@ -11174,6 +11250,8 @@ components:
       - termino_en
     ReservaDelConvenio:
       type: object
+      description: 'Campo `precio` (DC-103) de un serializador de Viaje: null si la
+        empresa no lo muestra.'
       properties:
         id:
           type: integer
@@ -11195,12 +11273,19 @@ components:
         recogida_en:
           type: string
           format: date-time
+        precio:
+          allOf:
+          - $ref: '#/components/schemas/PrecioPasajero'
+          nullable: true
+          readOnly: true
+          description: 'DC-103: null si la empresa no muestra el precio'
       required:
       - destino_dir
       - estado_texto
       - id
       - origen_dir
       - pasajero
+      - precio
       - recogida_en
     ReservaPublicaRequest:
       type: object
@@ -11361,6 +11446,11 @@ components:
           description: 'CC-23: viajes creados (vehículos separados crea uno por persona).'
         mensaje:
           type: string
+        precio:
+          allOf:
+          - $ref: '#/components/schemas/PrecioPasajero'
+          nullable: true
+          description: DC-103
       required:
       - confirmar_hasta
       - estado
@@ -11853,6 +11943,10 @@ components:
       properties:
         estado:
           type: string
+        precio:
+          allOf:
+          - $ref: '#/components/schemas/PrecioPasajero'
+          nullable: true
         recogida_en:
           type: string
           format: date-time
@@ -12155,7 +12249,9 @@ components:
       - zona_b
     TuViaje:
       type: object
-      description: 'HU-43: el viaje del pasajero con su cuenta (solo los suyos).'
+      description: |-
+        HU-43: el viaje del pasajero con su cuenta (solo los suyos). DC-103: con su precio, si la empresa lo
+        muestra.
       properties:
         id:
           type: integer
@@ -12164,6 +12260,12 @@ components:
           $ref: '#/components/schemas/EstadoViajeEnum'
         estado_texto:
           type: string
+        precio:
+          allOf:
+          - $ref: '#/components/schemas/PrecioPasajero'
+          nullable: true
+          readOnly: true
+          description: 'DC-103: null si la empresa no muestra el precio'
         sentido:
           $ref: '#/components/schemas/SentidoEnum'
         origen_dir:
@@ -12247,6 +12349,7 @@ components:
       - origen
       - origen_dir
       - pasos
+      - precio
       - recogida_en
       - vehiculo
       - vuelo

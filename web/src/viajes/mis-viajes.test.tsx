@@ -21,6 +21,7 @@ const fila = (cambios: Partial<MiViaje>): MiViaje => ({
   recogida_en: '2026-11-13T21:40:00Z',
   cancelable: true,
   historial: [],
+  precio: null,
   ...cambios,
 });
 
