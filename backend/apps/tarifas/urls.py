@@ -18,6 +18,7 @@ urlpatterns = [
     path("borrador/", views.BorradorView.as_view(), name="tarifas-borrador"),
     path("versiones/", views.VersionesView.as_view(), name="tarifas-versiones"),
     path("comunas/", views.ComunasView.as_view(), name="tarifas-comunas"),
+    path("geocercas/", views.GeocercasView.as_view(), name="tarifas-geocercas"),
     path("validar/", simulacion.ValidarView.as_view(), name="tarifas-validar"),
     path("simular/", simulacion.SimularView.as_view(), name="tarifas-simular"),
     path("publicar/", simulacion.PublicarView.as_view(), name="tarifas-publicar"),

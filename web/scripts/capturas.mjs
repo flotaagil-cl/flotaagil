@@ -838,6 +838,45 @@ const PANTALLAS = {
       },
     },
   ],
+  // CC-28 (HU-84): Tarifas en el panel, con la tarifa demo de Transportes Andes (vigente y un borrador).
+  'HU-84': [
+    { nombre: 'tarifas-precios-fijos', ruta: '/tarifas', sesion: 'admin', destino: /^\/tarifas$/ },
+    {
+      nombre: 'tarifas-reglas-simulador',
+      ruta: '/tarifas?pestana=reglas',
+      sesion: 'admin',
+      destino: /^\/tarifas$/,
+      accion: async (pagina) => {
+        await pagina.getByRole('group', { name: 'Viajes de ejemplo' }).getByRole('button').first().click();
+        await pagina.getByRole('heading', { name: 'Resultado' }).waitFor();
+      },
+    },
+    {
+      nombre: 'tarifas-editar-regla',
+      ruta: '/tarifas?pestana=reglas',
+      sesion: 'admin',
+      destino: /^\/tarifas\/reglas\/\d+$/,
+      accion: async (pagina) => {
+        await pagina.getByRole('link', { name: 'Editar Fin de semana' }).click();
+        await pagina.getByRole('heading', { name: 'Así queda' }).waitFor();
+        await pagina.evaluate(() => window.scrollTo(0, 0));
+      },
+    },
+    { nombre: 'tarifas-recargos', ruta: '/tarifas?pestana=recargos', sesion: 'admin', destino: /^\/tarifas$/ },
+    { nombre: 'tarifas-zonas', ruta: '/tarifas?pestana=zonas', sesion: 'admin', destino: /^\/tarifas$/ },
+    { nombre: 'tarifas-peajes', ruta: '/tarifas?pestana=peajes', sesion: 'admin', destino: /^\/tarifas$/ },
+    { nombre: 'tarifas-cobro-conductor', ruta: '/tarifas?pestana=cobro', sesion: 'admin', destino: /^\/tarifas$/ },
+    {
+      nombre: 'tarifas-revisar-y-publicar',
+      ruta: '/tarifas',
+      sesion: 'admin',
+      destino: /^\/tarifas$/,
+      accion: async (pagina) => {
+        await pagina.getByRole('button', { name: 'Revisar y publicar' }).click();
+        await pagina.getByRole('heading', { name: 'Cambios contra la vigente' }).waitFor();
+      },
+    },
+  ],
   // DC-68 (validación de CC-19): configuración de la empresa, solo el administrador.
   'DC-68': [{ nombre: 'panel-configuracion-empresa', ruta: '/configuracion', sesion: 'admin' }],
   // HU-76 (CC-26): el pasajero con cuenta pide para otra persona y con acompañantes, sin paso nuevo.
@@ -1083,7 +1122,7 @@ async function iniciarSesion(pagina, alias) {
   const { email, clave } = credenciales(alias);
   await pagina.goto(`${URL_BASE}/login`);
   await pagina.getByLabel('Correo').fill(email);
-  await pagina.getByLabel('Contraseña').fill(clave);
+  await pagina.getByLabel('Contraseña', { exact: true }).fill(clave);
   await pagina.getByRole('button', { name: 'Ingresar' }).click();
   try {
     await pagina.waitForURL((url) => url.pathname !== '/login', { timeout: 15000 });

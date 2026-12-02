@@ -1,7 +1,9 @@
 """CC-28 (DC-88): carga o actualiza el catálogo de comunas desde un GeoJSON (FeatureCollection).
 
-La fuente (IDE Chile u OpenStreetMap) se elige al cargarla, revisando su licencia y su atribución. Por defecto
-lee las propiedades `codigo`, `nombre` y `region`; si el archivo usa otros nombres, se indican con opciones.
+La fuente se elige al cargarla, revisando su licencia y su atribución. Hoy es la capa «División comunal» de la
+Biblioteca del Congreso Nacional (DC-102): uso libre citando a la BCN. Se filtra la Región Metropolitana
+(`codregion` 13), se pasa a WGS 84 y se guarda como GeoJSON con `codigo` (CUT de 5 dígitos), `nombre` y
+`region`. Por defecto lee esas propiedades; si el archivo usa otros nombres, se indican con opciones.
 Es idempotente: una comuna que ya existe (mismo código) se actualiza.
 
     python manage.py cargar_comunas comunas-rm.geojson --campo-codigo CUT_COM --campo-nombre COMUNA

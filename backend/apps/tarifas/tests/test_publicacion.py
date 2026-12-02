@@ -390,3 +390,25 @@ def test_la_tarea_de_celery_activa_las_programadas(administrador, comunas, empre
     VersionTarifa.objects.filter(pk=version.pk).update(vigente_desde=timezone.now() - timedelta(minutes=1))
     assert activar_programadas.apply().get() == 1
     assert versiones.vigente(empresa.pk) == version
+
+
+def test_tarifa_demo_publica_la_v1_y_deja_un_borrador(comunas):
+    from apps.aeropuerto.zonas import NOMBRE_ZONA_SCL
+    from apps.cuentas.tests.fabricas import EmpresaFactory
+    from apps.tarifas import demo
+
+    andes = EmpresaFactory(slug="transportes-andes")
+    UsuarioFactory(empresa=andes, rol="ADMINISTRADOR")
+    Geocerca.objects.create(empresa=andes, nombre=NOMBRE_ZONA_SCL, poligono=cuadro(-70.80, -33.40))
+    otra = EmpresaFactory(slug="taxi-pacifico")
+    UsuarioFactory(empresa=otra, rol="ADMINISTRADOR")
+
+    assert demo.cargar(andes) is True
+    assert demo.cargar(andes) is False  # idempotente
+    assert demo.cargar(otra) is False  # Pacífico queda sin tarifa
+    vigente, borrador = versiones.vigente(andes.pk), versiones.borrador(andes.pk)
+    assert (vigente.numero, borrador.numero) == (1, 2)
+    zonas = set(Zona.objects.filter(version=vigente).values_list("nombre", flat=True))
+    precios = sorted(PrecioFijo.objects.filter(version=borrador).values_list("precio", flat=True))
+    assert (zonas, precios) == ({"Aeropuerto", "Oriente"}, [18000, 23000])
+    assert Regla.objects.filter(version=vigente, es_general=False).count() == 2

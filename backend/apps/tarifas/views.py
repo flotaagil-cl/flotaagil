@@ -193,6 +193,25 @@ class ComunasView(APIView):
         return Response(ComunaSerializer(comunas, many=True).data)
 
 
+class GeocercaOpcionSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    nombre = serializers.CharField()
+
+
+@extend_schema(tags=ETIQUETA)
+class GeocercasView(APIView):
+    """HU-84: las geocercas de la empresa, para crear zonas de área (no se dibujan zonas nuevas, DC-99)."""
+
+    permission_classes = CON_TARIFAS
+
+    @extend_schema(summary="Geocercas de la empresa", responses=GeocercaOpcionSerializer(many=True))
+    def get(self, request):
+        from apps.aeropuerto.models import Geocerca
+
+        geocercas = Geocerca.objects.filter(empresa_id=request.user.empresa_id).order_by("nombre")
+        return Response([{"id": g.pk, "nombre": g.nombre} for g in geocercas])
+
+
 class _Contenido(viewsets.ModelViewSet):
     """Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría."""
 

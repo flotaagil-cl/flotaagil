@@ -43,6 +43,7 @@ describe('menú y permisos', () => {
       'Conductores',
       'Convenios',
       'Cierre de caja',
+      'Tarifas',
       'Reportes',
       'Usuarios',
       'Apariencia',

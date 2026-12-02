@@ -1861,8 +1861,8 @@
       "responsable": "Renato",
       "en_pareja": false,
       "estado_cambio": "Nueva (CC-28, autorizada por Renato, 2026-12-01)",
-      "estado": "Pendiente",
-      "estado_evidencia": "CC-28: en construcción."
+      "estado": "Hecha",
+      "estado_evidencia": "CC-28 (DC-102): panel Tarifas con precios fijos, reglas, recargos, zonas, peajes, cobro del conductor, simulador, revisión, publicación e historial; capturas en docs/evidencias/HU-84."
     },
     {
       "id": "HU-85",

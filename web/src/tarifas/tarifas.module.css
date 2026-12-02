@@ -1,0 +1,463 @@
+/* CC-28 (HU-84): pantallas de Tarifas. Solo tokens (la paleta cambia por empresa, CC-27). */
+
+.encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+  margin-bottom: var(--espacio-4);
+}
+
+.tituloBloque {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  max-width: 44rem;
+}
+
+.encabezado h1 {
+  margin: 0;
+  font-size: 1.65rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.subtitulo {
+  margin: 0;
+  color: var(--texto-suave);
+  font-size: 0.925rem;
+  line-height: 1.45;
+}
+
+.accionesEncabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2);
+}
+
+/* Contenido de una pestaña con una columna lateral (tarjeta de ayuda o simulador). */
+.conLateral {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  gap: var(--espacio-4);
+  align-items: start;
+}
+
+@media (max-width: 63.99rem) {
+  .conLateral {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.columna {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-3);
+  min-width: 0;
+}
+
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--espacio-2);
+}
+
+.barra > :first-child {
+  flex: 1 1 14rem;
+}
+
+.contenedorTabla {
+  overflow-x: auto;
+}
+
+.lateral {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-3);
+  padding: var(--espacio-4);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-tarjeta, var(--radio));
+}
+
+.lateral h2,
+.lateral h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.lateral ol {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: var(--espacio-1);
+  font-size: 0.9rem;
+}
+
+.ayuda {
+  margin: 0;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+/* Precio editable en la tabla. */
+.precio {
+  width: 8.5rem;
+  min-height: var(--toque);
+  padding: 0 var(--espacio-2);
+  border: 1px solid var(--borde-campo, var(--borde));
+  border-radius: var(--radio);
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  text-align: right;
+}
+
+.precio[aria-invalid='true'] {
+  border-color: var(--error-borde);
+}
+
+.accionesFila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-1);
+}
+
+.botonIcono {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--toque);
+  min-height: var(--toque);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  color: var(--texto);
+  cursor: pointer;
+}
+
+.botonIcono:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.botonIcono:focus-visible,
+.precio:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+}
+
+/* Tarjetas de reglas y zonas. */
+.lista {
+  display: grid;
+  gap: var(--espacio-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tarjeta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--espacio-3);
+  padding: var(--espacio-4);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-tarjeta, var(--radio));
+}
+
+.tarjeta[data-inactiva='true'] {
+  opacity: 0.7;
+}
+
+.tarjeta[data-general='true'] {
+  border-color: var(--acento);
+  background: var(--acento-suave);
+}
+
+@media (max-width: 44.99rem) {
+  .tarjeta {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .tarjeta > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.numero {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: var(--acento-suave);
+  color: var(--acento);
+  font-weight: 800;
+}
+
+.tarjeta h3 {
+  margin: 0 0 var(--espacio-1);
+  font-size: 1rem;
+}
+
+.insignias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-1);
+  margin-bottom: var(--espacio-2);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-1);
+  margin: 0 0 var(--espacio-2);
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 var(--espacio-2);
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: var(--fondo);
+  font-size: 0.825rem;
+}
+
+.cobra {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.cobra strong {
+  font-weight: 700;
+}
+
+/* Formularios. */
+.grilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--espacio-3) var(--espacio-4);
+}
+
+.seccion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-3);
+  margin: 0;
+  padding: var(--espacio-4);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+
+.seccion > legend,
+.seccion > h2 {
+  margin: 0;
+  padding: 0 var(--espacio-1);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.condicion {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1.2fr) minmax(8rem, 1fr) minmax(10rem, 1.6fr) auto;
+  gap: var(--espacio-2);
+  align-items: start;
+}
+
+@media (max-width: 44.99rem) {
+  .condicion {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: var(--espacio-3);
+    border-bottom: 1px solid var(--borde);
+  }
+}
+
+.opciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-1) var(--espacio-3);
+}
+
+.opcion {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  min-height: var(--toque);
+  font-weight: 400;
+}
+
+.opcion input {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.multiple {
+  max-height: 16rem;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0 var(--espacio-3);
+  padding: var(--espacio-2);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+
+/* Modos de peajes como tarjetas de radio. */
+.modos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--espacio-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.modo {
+  display: flex;
+  gap: var(--espacio-2);
+  padding: var(--espacio-3);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  cursor: pointer;
+}
+
+.modo:has(input:checked) {
+  border-color: var(--acento);
+  background: var(--acento-suave);
+}
+
+.modo:has(input:focus-visible) {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+}
+
+.modo strong {
+  display: block;
+}
+
+.modo span {
+  color: var(--texto-suave);
+  font-size: 0.85rem;
+}
+
+/* Desglose del simulador y de la revisión. */
+.desglose {
+  display: grid;
+  gap: var(--espacio-1);
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.desglose div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--espacio-2);
+}
+
+.desglose dt {
+  color: var(--texto-suave);
+}
+
+.desglose dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.total {
+  padding-top: var(--espacio-2);
+  border-top: 1px solid var(--borde);
+  font-weight: 800;
+}
+
+.mensajes {
+  display: grid;
+  gap: var(--espacio-1);
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.9rem;
+}
+
+.errores {
+  color: var(--error-texto);
+}
+
+.ejemplos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-1);
+}
+
+.migas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-1);
+  margin: 0 0 var(--espacio-2);
+  padding: 0;
+  list-style: none;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.migas li + li::before {
+  content: '/';
+  margin-right: var(--espacio-1);
+}
+
+.migas a {
+  color: var(--acento);
+}
+
+.frase {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.pie {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espacio-2);
+}
+
+.pieDialogo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espacio-2);
+  padding: 0 var(--espacio-4) var(--espacio-4);
+}
+
+.cuerpoDialogo {
+  display: grid;
+  gap: var(--espacio-3);
+  padding: var(--espacio-4);
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+/* Seis pestañas: en el celular se desplazan en horizontal (el diseño base reparte pocas en el ancho). */
+@media (max-width: 599px) {
+  .conPestanas [role='tablist'] {
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .conPestanas [role='tab'] {
+    flex: 0 0 auto;
+    margin-right: 12px;
+    padding: 8px 6px;
+    white-space: nowrap;
+  }
+}

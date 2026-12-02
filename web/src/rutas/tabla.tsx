@@ -188,6 +188,24 @@ export const pantallasDelPanel: RouteObject[] = [
     handle: { titulo: 'Cierre de caja', menu: true, seccion: 'administracion', icono: 'caja', roles: ROLES_PANEL, modulo: 'CAJA' } satisfies Manejo,
   },
   {
+    // CC-28 (HU-84): tarifas, para el administrador y el despachador con el módulo.
+    path: 'tarifas',
+    handle: { titulo: 'Tarifas', menu: true, seccion: 'administracion', icono: 'etiqueta', roles: ROLES_PANEL, modulo: 'TARIFAS' } satisfies Manejo,
+    children: [
+      { index: true, lazy: async () => ({ Component: (await import('../tarifas/Tarifas')).Tarifas }) },
+      {
+        path: 'reglas/nueva',
+        lazy: async () => ({ Component: (await import('../tarifas/EditarRegla')).EditarRegla }),
+        handle: { titulo: 'Nueva regla', roles: ROLES_PANEL } satisfies Manejo,
+      },
+      {
+        path: 'reglas/:id',
+        lazy: async () => ({ Component: (await import('../tarifas/EditarRegla')).EditarRegla }),
+        handle: { titulo: 'Editar regla', roles: ROLES_PANEL } satisfies Manejo,
+      },
+    ],
+  },
+  {
     path: 'reportes',
     lazy: async () => ({ Component: (await import('../reportes/paginas/Reportes')).Reportes }),
     handle: { titulo: 'Reportes', menu: true, seccion: 'administracion', icono: 'reportes', roles: ROLES_PANEL, modulo: 'REPORTES' } satisfies Manejo,

@@ -3546,6 +3546,25 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/tarifas/geocercas/:
+    get:
+      operationId: tarifas_geocercas_list
+      description: 'HU-84: las geocercas de la empresa, para crear zonas de área (no
+        se dibujan zonas nuevas, DC-99).'
+      summary: Geocercas de la empresa
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GeocercaOpcion'
+          description: ''
   /api/tarifas/politica-cobro/:
     get:
       operationId: tarifas_politica_cobro_retrieve
@@ -8335,6 +8354,16 @@ components:
       description: |-
         * `GPS` - Km y minutos reales del viaje
         * `DESPACHADOR` - Km y minutos que ingresa el despachador
+    GeocercaOpcion:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+      required:
+      - id
+      - nombre
     Grupo:
       type: object
       properties:
