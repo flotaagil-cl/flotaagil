@@ -4,12 +4,74 @@ import panel from '../componentes/panel.module.css';
 import { Icono } from '../diseno/Icono';
 import { Campo } from '../formularios/Campo';
 import { formatearFechaHora } from '../hora/hora';
+import { useVerComprobante } from '../reservas/precio/api';
 import { mensajeDeErrorApi } from '../reservas/errores';
 import { useCerrarCaja, type CierreCaja, type TurnoPorCerrar } from './api';
 import caja from './caja.module.css';
 
 const pesos = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
 const MAXIMO = 200;
+
+type Ajuste = TurnoPorCerrar['tarifa']['ajustes_detalle'][number];
+
+function VerComprobante({ ajuste }: { ajuste: Ajuste }) {
+  const ver = useVerComprobante(ajuste.viaje);
+  return (
+    <button type="button" className={caja.botonLimpiar} onClick={() => ver.mutate(ajuste.linea)}>
+      Ver comprobante
+    </button>
+  );
+}
+
+const conSigno = (monto: number) => `${monto > 0 ? '+' : monto < 0 ? '−' : ''}${pesos.format(Math.abs(monto))}`;
+
+/** CC-28 (HU-87): el turno contra la tarifa, para el diálogo. */
+function ContraLaTarifa({ tarifa }: { tarifa: TurnoPorCerrar['tarifa'] }) {
+  return (
+    <section className={caja.contraTarifa} aria-labelledby="titulo-contra-tarifa">
+      <h3 id="titulo-contra-tarifa">Contra la tarifa ({tarifa.con_tarifa} {tarifa.con_tarifa === 1 ? 'viaje' : 'viajes'})</h3>
+      <dl className={caja.desglose}>
+        <div>
+          <dt>Según tarifa</dt>
+          <dd>{pesos.format(tarifa.segun_tarifa)}</dd>
+        </div>
+        <div>
+          <dt>Peajes que pagaron los pasajeros</dt>
+          <dd>{pesos.format(tarifa.peajes_pasajero)}</dd>
+        </div>
+        <div className={caja.desgloseTotal}>
+          <dt>Debía cobrar</dt>
+          <dd>{pesos.format(tarifa.debia_cobrar)}</dd>
+        </div>
+        <div>
+          <dt>Cobrado</dt>
+          <dd>{pesos.format(tarifa.cobrado_con_tarifa)}</dd>
+        </div>
+        <div>
+          <dt>Ajustes con motivo</dt>
+          <dd>{conSigno(tarifa.ajustes)}</dd>
+        </div>
+        <div data-alerta={tarifa.sin_motivo !== 0 || undefined}>
+          <dt>Sin motivo</dt>
+          <dd>{conSigno(tarifa.sin_motivo)}</dd>
+        </div>
+      </dl>
+      {tarifa.ajustes_detalle.length > 0 && (
+        <ul className={caja.listaAjustes} aria-label="Ajustes del conductor">
+          {tarifa.ajustes_detalle.map((a) => (
+            <li key={a.linea}>
+              <span>
+                Viaje #{a.viaje} · {a.concepto} · {conSigno(a.monto)}
+                {a.aplicado_por === 'DESPACHO' ? ' (despacho)' : ''}
+              </span>
+              {a.tiene_comprobante && <VerComprobante ajuste={a} />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 interface Props {
   turno: TurnoPorCerrar;
@@ -37,8 +99,12 @@ export function DialogoCierreCaja({ turno, alCerrar, alTerminar }: Props) {
     };
   }, []);
 
+  const tarifa = turno.tarifa;
+  // CC-28: si la empresa paga los peajes y los descuenta en la caja, el conductor rinde menos.
+  const descuento = tarifa.reembolso === 'DESCUENTO_EN_CAJA' ? tarifa.reembolso_peajes : 0;
+  const debeRendir = turno.efectivo_registrado - descuento;
   const monto = /^\d{1,8}$/.test(rendido.trim()) ? Number(rendido.trim()) : null;
-  const diferencia = monto === null ? null : monto - turno.efectivo_registrado;
+  const diferencia = monto === null ? null : monto - debeRendir;
   const requiereObservacion = diferencia !== null && diferencia !== 0;
 
   async function enviar(evento: FormEvent) {
@@ -46,7 +112,7 @@ export function DialogoCierreCaja({ turno, alCerrar, alTerminar }: Props) {
     const nuevos: typeof errores = {};
     if (monto === null) nuevos.rendido = 'Ingresa el efectivo rendido, en pesos enteros.';
     if (requiereObservacion && !observacion.trim()) {
-      nuevos.observacion = 'Explica la diferencia entre lo rendido y lo registrado.';
+      nuevos.observacion = 'Explica la diferencia entre lo rendido y lo que debía rendir.';
     }
     setErrores(nuevos);
     if (Object.keys(nuevos).length || monto === null) return;
@@ -86,6 +152,23 @@ export function DialogoCierreCaja({ turno, alCerrar, alTerminar }: Props) {
             en {turno.viajes_finalizados} {turno.viajes_finalizados === 1 ? 'viaje finalizado' : 'viajes finalizados'}.
           </span>
         </div>
+        {tarifa.con_tarifa > 0 && <ContraLaTarifa tarifa={tarifa} />}
+        <dl className={caja.desglose}>
+          <div>
+            <dt>Reembolso de peajes</dt>
+            <dd>
+              {tarifa.reembolso === 'NO_APLICA'
+                ? 'No aplica'
+                : tarifa.reembolso === 'DESCUENTO_EN_CAJA'
+                  ? `−${pesos.format(tarifa.reembolso_peajes)} (se descuenta)`
+                  : `${pesos.format(tarifa.reembolso_peajes)} (se paga aparte)`}
+            </dd>
+          </div>
+          <div className={caja.desgloseTotal}>
+            <dt>Debe rendir</dt>
+            <dd>{pesos.format(debeRendir)}</dd>
+          </div>
+        </dl>
         {falla && <Aviso tipo="error">{falla}</Aviso>}
         <div className={caja.filaRendicion}>
           <Campo etiqueta="Efectivo rendido (CLP)" error={errores.rendido}>
@@ -105,18 +188,18 @@ export function DialogoCierreCaja({ turno, alCerrar, alTerminar }: Props) {
               />
             )}
           </Campo>
-          {turno.efectivo_registrado > 0 && (
+          {debeRendir > 0 && (
             <button
               type="button"
               className={caja.botonIgualar}
               onClick={() => {
-                setRendido(String(turno.efectivo_registrado));
+                setRendido(String(debeRendir));
                 setErrores((prev) => ({ ...prev, rendido: undefined, observacion: undefined }));
               }}
               disabled={cerrar.isPending}
             >
               <Icono nombre="check" tamano={14} />
-              <span>Igualar monto registrado ({pesos.format(turno.efectivo_registrado)})</span>
+              <span>Igualar lo que debe rendir ({pesos.format(debeRendir)})</span>
             </button>
           )}
         </div>
@@ -129,7 +212,7 @@ export function DialogoCierreCaja({ turno, alCerrar, alTerminar }: Props) {
             <Icono nombre={diferencia === 0 ? 'check' : diferencia < 0 ? 'alerta' : 'info'} tamano={16} />
             <span>
               {diferencia === 0
-                ? 'Cuadra con lo registrado.'
+                ? 'Cuadra con lo que debe rendir.'
                 : diferencia < 0
                   ? `Faltan ${pesos.format(-diferencia)}.`
                   : `Sobran ${pesos.format(diferencia)}.`}
@@ -152,7 +235,7 @@ export function DialogoCierreCaja({ turno, alCerrar, alTerminar }: Props) {
           )}
         </Campo>
         {requiereObservacion && (
-          <p className={caja.ayudaCampo}>Obligatoria cuando el monto rendido no coincide con lo registrado.</p>
+          <p className={caja.ayudaCampo}>Obligatoria cuando lo rendido no coincide con lo que debe rendir.</p>
         )}
         <div className={panel.acciones}>
           <button type="submit" className={panel.boton} disabled={cerrar.isPending}>

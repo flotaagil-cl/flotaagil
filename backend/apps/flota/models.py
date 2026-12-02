@@ -265,6 +265,10 @@ class CierreCaja(models.Model):
     monto_registrado = models.PositiveIntegerField()
     monto_rendido = models.PositiveIntegerField(validators=[MaxValueValidator(50_000_000)])
     diferencia = models.IntegerField()
+    # CC-28 (HU-87): contra la tarifa. Null en los cierres anteriores o de turnos sin viajes con tarifa.
+    debia_cobrar = models.IntegerField(null=True, blank=True)
+    diferencia_tarifa = models.IntegerField(null=True, blank=True)
+    reembolso_peajes = models.PositiveIntegerField(default=0, db_default=0)
     observacion = models.CharField(max_length=200, null=True, blank=True)
     responsable = models.ForeignKey("cuentas.Usuario", on_delete=models.PROTECT, related_name="+")
     fecha_cierre = models.DateTimeField(db_default=Now())
@@ -275,7 +279,11 @@ class CierreCaja(models.Model):
         verbose_name_plural = "cierres de caja"
         constraints = [
             models.CheckConstraint(
-                condition=Q(diferencia=models.F("monto_rendido") - models.F("monto_registrado")),
+                # CC-28 (HU-87): lo que debía rendir descuenta el reembolso de peajes (0 sin tarifa).
+                condition=Q(
+                    diferencia=models.F("monto_rendido")
+                    - (models.F("monto_registrado") - models.F("reembolso_peajes"))
+                ),
                 name="cierre_caja_diferencia_calculada",
             ),
             models.CheckConstraint(

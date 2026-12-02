@@ -1,6 +1,24 @@
 /** /api/turnos/ falso (HU-31), montado sobre el servidor de auth falso. Las demás rutas siguen al anterior. */
 
 import type { TurnoPorCerrar } from '../caja/api';
+
+/** CC-28 (HU-87): un turno sin viajes con tarifa (como antes de publicar una). */
+export const SIN_TARIFA: TurnoPorCerrar['tarifa'] = {
+  con_tarifa: 0,
+  segun_tarifa: 0,
+  peajes_pasajero: 0,
+  debia_cobrar: 0,
+  debia_efectivo: 0,
+  cobrado_con_tarifa: 0,
+  ajustes: 0,
+  diferencia_tarifa: 0,
+  sin_motivo: 0,
+  reembolso_peajes: 0,
+  reembolso: 'NO_APLICA',
+  ajustes_pendientes: 0,
+  viajes_sin_km: 0,
+  ajustes_detalle: [],
+};
 import type { Respuesta, ServidorAuthFalso } from './servidorAuthFalso';
 
 export const TURNO_48: TurnoPorCerrar = {
@@ -14,6 +32,7 @@ export const TURNO_48: TurnoPorCerrar = {
   efectivo_registrado: 48000,
   viajes_finalizados: 4,
   con_viaje_en_ejecucion: false,
+  tarifa: SIN_TARIFA,
 };
 
 export class ServidorCajaFalso {
@@ -50,6 +69,9 @@ export class ServidorCajaFalso {
           monto_registrado: turno.efectivo_registrado,
           monto_rendido: cuerpo.monto_rendido,
           diferencia: cuerpo.monto_rendido - turno.efectivo_registrado,
+          debia_cobrar: null,
+          diferencia_tarifa: null,
+          reembolso_peajes: 0,
           observacion: cuerpo.observacion ?? null,
           responsable: 'Admin Andes',
           fecha_cierre: '2026-07-16T12:00:00Z',

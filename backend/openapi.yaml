@@ -5010,8 +5010,9 @@ paths:
         '400':
           description: Falta la observación
         '409':
-          description: '`turno_abierto`, `cierre_repetido` o `viaje_en_ejecucion`
-            (cierre de caja); `en_viaje` o `sin_turno` (cierre administrativo).'
+          description: '`turno_abierto`, `cierre_repetido`, `viaje_en_ejecucion`,
+            `ajustes_pendientes` o `viajes_sin_km` (cierre de caja); `en_viaje` o
+            `sin_turno` (cierre administrativo).'
   /api/turnos/por-cerrar/:
     get:
       operationId: turnos_por_cerrar_list
@@ -6341,6 +6342,28 @@ components:
         * `NINGUNO` - No puede cambiar el monto
         * `CON_MOTIVO` - Lo ajusta con motivo
         * `LIBRE` - Lo escribe libre
+    AjusteDelTurno:
+      type: object
+      properties:
+        viaje:
+          type: integer
+        linea:
+          type: integer
+        concepto:
+          type: string
+        monto:
+          type: integer
+        aplicado_por:
+          type: string
+        tiene_comprobante:
+          type: boolean
+      required:
+      - aplicado_por
+      - concepto
+      - linea
+      - monto
+      - tiene_comprobante
+      - viaje
     AjusteEnEspera:
       type: object
       properties:
@@ -6585,6 +6608,76 @@ components:
     BlankEnum:
       enum:
       - ''
+    CajaTarifa:
+      type: object
+      description: 'CC-28 (HU-87): el turno contra la tarifa (todo en CLP; 0 si ningún
+        viaje tiene tarifa).'
+      properties:
+        con_tarifa:
+          type: integer
+          description: Viajes finalizados con precio de la tarifa
+        segun_tarifa:
+          type: integer
+          description: Precio sin peajes, con los recargos del conductor
+        peajes_pasajero:
+          type: integer
+          description: Peajes que pagaron los pasajeros
+        debia_cobrar:
+          type: integer
+        debia_efectivo:
+          type: integer
+          description: Lo que debía cobrarse en efectivo, con los ajustes
+        cobrado_con_tarifa:
+          type: integer
+        ajustes:
+          type: integer
+          description: Ajustes aplicados (con motivo), con signo
+        diferencia_tarifa:
+          type: integer
+          description: Cobrado menos lo que debía cobrarse
+        sin_motivo:
+          type: integer
+          description: La parte de la diferencia que no explica ningún ajuste
+        reembolso_peajes:
+          type: integer
+          description: Peajes que pagó el conductor y paga la empresa
+        reembolso:
+          $ref: '#/components/schemas/CajaTarifaReembolsoEnum'
+        ajustes_pendientes:
+          type: integer
+          description: Bloquean el cierre (DC-98)
+        viajes_sin_km:
+          type: integer
+          description: 'Viajes por calcular: bloquean el cierre'
+        ajustes_detalle:
+          type: array
+          items:
+            $ref: '#/components/schemas/AjusteDelTurno'
+      required:
+      - ajustes
+      - ajustes_detalle
+      - ajustes_pendientes
+      - cobrado_con_tarifa
+      - con_tarifa
+      - debia_cobrar
+      - debia_efectivo
+      - diferencia_tarifa
+      - peajes_pasajero
+      - reembolso
+      - reembolso_peajes
+      - segun_tarifa
+      - sin_motivo
+      - viajes_sin_km
+    CajaTarifaReembolsoEnum:
+      enum:
+      - DESCUENTO_EN_CAJA
+      - PAGO_APARTE
+      - NO_APLICA
+      type: string
+      description: |-
+        * `DESCUENTO_EN_CAJA` - DESCUENTO_EN_CAJA
+        * `PAGO_APARTE` - PAGO_APARTE
+        * `NO_APLICA` - NO_APLICA
     CalificacionRegistrada:
       type: object
       properties:
@@ -6839,6 +6932,20 @@ components:
           type: integer
           maximum: 2147483647
           minimum: -2147483648
+        debia_cobrar:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          nullable: true
+        diferencia_tarifa:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          nullable: true
+        reembolso_peajes:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
         observacion:
           type: string
           nullable: true
@@ -9853,7 +9960,7 @@ components:
         paga:
           $ref: '#/components/schemas/PagaEnum'
         reembolso:
-          $ref: '#/components/schemas/ReembolsoEnum'
+          $ref: '#/components/schemas/PoliticaPeajesReembolsoEnum'
         tope_sin_aprobacion:
           type: integer
           maximum: 10000000
@@ -10410,7 +10517,7 @@ components:
         paga:
           $ref: '#/components/schemas/PagaEnum'
         reembolso:
-          $ref: '#/components/schemas/ReembolsoEnum'
+          $ref: '#/components/schemas/PoliticaPeajesReembolsoEnum'
         tope_sin_aprobacion:
           type: integer
           maximum: 10000000
@@ -10418,6 +10525,14 @@ components:
           nullable: true
         requiere_comprobante:
           type: boolean
+    PoliticaPeajesReembolsoEnum:
+      enum:
+      - DESCUENTO_EN_CAJA
+      - PAGO_APARTE
+      type: string
+      description: |-
+        * `DESCUENTO_EN_CAJA` - Se descuenta en el cierre de caja
+        * `PAGO_APARTE` - Se paga aparte
     PoliticaPeajesRequest:
       type: object
       description: Los serializadores de contenido reciben la versión en el contexto
@@ -10434,7 +10549,7 @@ components:
         paga:
           $ref: '#/components/schemas/PagaEnum'
         reembolso:
-          $ref: '#/components/schemas/ReembolsoEnum'
+          $ref: '#/components/schemas/PoliticaPeajesReembolsoEnum'
         tope_sin_aprobacion:
           type: integer
           maximum: 10000000
@@ -10959,14 +11074,6 @@ components:
           minLength: 1
       required:
       - email
-    ReembolsoEnum:
-      enum:
-      - DESCUENTO_EN_CAJA
-      - PAGO_APARTE
-      type: string
-      description: |-
-        * `DESCUENTO_EN_CAJA` - Se descuenta en el cierre de caja
-        * `PAGO_APARTE` - Se paga aparte
     RefreshRequest:
       type: object
       properties:
@@ -12482,6 +12589,11 @@ components:
         con_viaje_en_ejecucion:
           type: boolean
           description: Si es true, aún no se puede cerrar la caja
+        tarifa:
+          allOf:
+          - $ref: '#/components/schemas/CajaTarifa'
+          readOnly: true
+          description: 'CC-28 (HU-87): el turno contra la tarifa'
       required:
       - con_viaje_en_ejecucion
       - conductor
@@ -12489,6 +12601,7 @@ components:
       - efectivo_registrado
       - hora_inicio
       - id
+      - tarifa
       - viajes_finalizados
     TurnoRequest:
       type: object

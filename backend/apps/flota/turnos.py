@@ -169,17 +169,28 @@ def cerrar_caja(
                 "El turno tiene un viaje en ejecución: ciérralo antes de cuadrar la caja.",
                 code="viaje_en_ejecucion",
             )
+        # CC-28 (HU-87): contra la tarifa; no se cierra con ajustes pendientes ni viajes sin km.
+        from . import caja_tarifa
+
+        tarifa = caja_tarifa.resumen(turno.pk)
+        if bloqueado := caja_tarifa.bloqueo(tarifa):
+            raise ConflictoTurno(bloqueado[1], code=bloqueado[0])
         registrado = efectivo_registrado(turno.pk)
-        diferencia = monto_rendido - registrado
+        reembolso = caja_tarifa.descuento_en_caja(tarifa)
+        diferencia = monto_rendido - (registrado - reembolso)
         if diferencia != 0 and not observacion:
             raise ValidationError(
-                {"observacion": ["Explica la diferencia entre lo rendido y lo registrado."]}
+                {"observacion": ["Explica la diferencia entre lo rendido y lo que debía rendir."]}
             )
+        con_tarifa = tarifa["con_tarifa"] > 0
         cierre = CierreCaja.objects.create(
             turno=turno,
             monto_registrado=registrado,
             monto_rendido=monto_rendido,
             diferencia=diferencia,
+            debia_cobrar=tarifa["debia_cobrar"] if con_tarifa else None,
+            diferencia_tarifa=tarifa["diferencia_tarifa"] if con_tarifa else None,
+            reembolso_peajes=reembolso,
             observacion=observacion,
             responsable=usuario,
         )
@@ -195,6 +206,9 @@ def cerrar_caja(
                 "monto_registrado": registrado,
                 "monto_rendido": monto_rendido,
                 "diferencia": diferencia,
+                "debia_cobrar": cierre.debia_cobrar,
+                "diferencia_tarifa": cierre.diferencia_tarifa,
+                "reembolso_peajes": reembolso,
             },
         )
     cierre.refresh_from_db()

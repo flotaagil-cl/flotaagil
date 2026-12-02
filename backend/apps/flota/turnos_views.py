@@ -1,6 +1,6 @@
 """HU-31 (CC-12): API del panel para turnos y cierre de caja. Solo administrador (RN-13: su empresa)."""
 
-from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, extend_schema_field
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -14,9 +14,37 @@ from .models import CierreCaja, Turno
 # HU-75 (DC-79): módulo Cierre de caja.
 CON_CAJA = [con_modulo(Modulo.CAJA)]
 CONFLICTO = OpenApiResponse(
-    description="`turno_abierto`, `cierre_repetido` o `viaje_en_ejecucion` (cierre de caja); `en_viaje` o "
-    "`sin_turno` (cierre administrativo)."
+    description="`turno_abierto`, `cierre_repetido`, `viaje_en_ejecucion`, `ajustes_pendientes` o "
+    "`viajes_sin_km` (cierre de caja); `en_viaje` o `sin_turno` (cierre administrativo)."
 )
+
+
+class AjusteDelTurnoSerializer(serializers.Serializer):
+    viaje = serializers.IntegerField()
+    linea = serializers.IntegerField()
+    concepto = serializers.CharField()
+    monto = serializers.IntegerField()
+    aplicado_por = serializers.CharField()
+    tiene_comprobante = serializers.BooleanField()
+
+
+class CajaTarifaSerializer(serializers.Serializer):
+    """CC-28 (HU-87): el turno contra la tarifa (todo en CLP; 0 si ningún viaje tiene tarifa)."""
+
+    con_tarifa = serializers.IntegerField(help_text="Viajes finalizados con precio de la tarifa")
+    segun_tarifa = serializers.IntegerField(help_text="Precio sin peajes, con los recargos del conductor")
+    peajes_pasajero = serializers.IntegerField(help_text="Peajes que pagaron los pasajeros")
+    debia_cobrar = serializers.IntegerField()
+    debia_efectivo = serializers.IntegerField(help_text="Lo que debía cobrarse en efectivo, con los ajustes")
+    cobrado_con_tarifa = serializers.IntegerField()
+    ajustes = serializers.IntegerField(help_text="Ajustes aplicados (con motivo), con signo")
+    diferencia_tarifa = serializers.IntegerField(help_text="Cobrado menos lo que debía cobrarse")
+    sin_motivo = serializers.IntegerField(help_text="La parte de la diferencia que no explica ningún ajuste")
+    reembolso_peajes = serializers.IntegerField(help_text="Peajes que pagó el conductor y paga la empresa")
+    reembolso = serializers.ChoiceField(choices=["DESCUENTO_EN_CAJA", "PAGO_APARTE", "NO_APLICA"])
+    ajustes_pendientes = serializers.IntegerField(help_text="Bloquean el cierre (DC-98)")
+    viajes_sin_km = serializers.IntegerField(help_text="Viajes por calcular: bloquean el cierre")
+    ajustes_detalle = AjusteDelTurnoSerializer(many=True)
 
 
 class CierreCajaSerializer(serializers.ModelSerializer):
@@ -29,6 +57,9 @@ class CierreCajaSerializer(serializers.ModelSerializer):
             "monto_registrado",
             "monto_rendido",
             "diferencia",
+            "debia_cobrar",
+            "diferencia_tarifa",
+            "reembolso_peajes",
             "observacion",
             "responsable",
             "fecha_cierre",
@@ -61,13 +92,21 @@ class TurnoPorCerrarSerializer(TurnoSerializer):
     )
     viajes_finalizados = serializers.IntegerField()
     con_viaje_en_ejecucion = serializers.BooleanField(help_text="Si es true, aún no se puede cerrar la caja")
+    tarifa = serializers.SerializerMethodField(help_text="CC-28 (HU-87): el turno contra la tarifa")
 
     class Meta(TurnoSerializer.Meta):
         fields = [f for f in TurnoSerializer.Meta.fields if f != "cierre_caja"] + [
             "efectivo_registrado",
             "viajes_finalizados",
             "con_viaje_en_ejecucion",
+            "tarifa",
         ]
+
+    @extend_schema_field(CajaTarifaSerializer)
+    def get_tarifa(self, turno):
+        from . import caja_tarifa
+
+        return caja_tarifa.resumen(turno.pk)
 
 
 class CerrarCajaSerializer(serializers.Serializer):

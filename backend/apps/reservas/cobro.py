@@ -180,7 +180,8 @@ class AjustesPendientesView(APIView):
 
 
 class ComprobanteLineaView(APIView):
-    permission_classes = [con_modulo(Modulo.RESERVAS)]
+    # HU-87: también desde el cierre de caja.
+    permission_classes = [con_modulo(Modulo.RESERVAS, Modulo.CAJA)]
 
     @extend_schema(
         tags=["tarifas"],
