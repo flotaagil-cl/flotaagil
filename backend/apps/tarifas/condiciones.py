@@ -156,10 +156,23 @@ def errores_condiciones(condiciones, ctx: Contexto) -> list[str]:
     return errores
 
 
+ETIQUETAS_PARAMETROS = {
+    "precio": "precio",
+    "banderazo": "banderazo",
+    "por_km": "por km",
+    "por_minuto": "por minuto",
+    "por_hora": "por hora",
+    "minimo_horas": "mínimo de horas",
+    "fraccion_min": "fracción en minutos",
+    "porcentaje": "porcentaje",
+}
+
+
 def _monto(p: dict, clave: str, obligatorio=True) -> str | None:
+    etiqueta = ETIQUETAS_PARAMETROS.get(clave, clave)
     if clave not in p:
-        return f"Falta «{clave}»." if obligatorio else None
-    return None if _entero(p[clave]) else f"«{clave}» debe ser un monto entero mayor o igual a cero."
+        return f"Falta «{etiqueta}»." if obligatorio else None
+    return None if _entero(p[clave]) else f"«{etiqueta}» debe ser un monto entero mayor o igual a cero."
 
 
 def _lugar(lugar, ctx: Contexto) -> bool:
@@ -185,7 +198,8 @@ def errores_formula(formula: str, p, ctx: Contexto) -> list[str]:
         if formula == Formula.POR_HORA:
             for clave, minimo in (("minimo_horas", 1), ("fraccion_min", 1)):
                 if clave in p and not (_entero(p[clave], minimo)):
-                    errores.append(f"«{clave}» debe ser un entero mayor o igual a {minimo}.")
+                    etiqueta = ETIQUETAS_PARAMETROS.get(clave, clave)
+                    errores.append(f"«{etiqueta}» debe ser un entero mayor o igual a {minimo}.")
             if "fraccion_min" in p and _entero(p["fraccion_min"], 1) and 60 % p["fraccion_min"]:
                 errores.append("La fracción debe dividir la hora (15, 20, 30 o 60 minutos).")
         return errores

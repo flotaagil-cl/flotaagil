@@ -189,10 +189,11 @@ export function useCategorias() {
 
 export function useRevision(activa: boolean) {
   const api = useApi();
+  const resumen = useResumen();
   return useQuery({
     queryKey: [...CLAVE, 'revision'],
     queryFn: () => resultado(api.GET('/api/tarifas/validar/')),
-    enabled: activa,
+    enabled: activa && Boolean(resumen.data?.borrador),
   });
 }
 

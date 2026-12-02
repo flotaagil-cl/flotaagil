@@ -128,7 +128,7 @@ describe('reglas', () => {
     expect(within(tarjetas[0]).getByRole('heading', { name: /1\. Nocturna/ })).toBeInTheDocument();
     expect(within(tarjetas[0]).getByText('Horario entre 22:00 y 06:00')).toBeInTheDocument();
     expect(within(screen.getByRole('list', { name: 'Regla general' })).getByText('Se usa cuando ninguna otra calza')).toBeInTheDocument();
-    expect(screen.getByText(/Regla «Ejecutiva»: Nunca se usa/)).toBeInTheDocument();
+    expect(await screen.findByText(/Regla «Ejecutiva»: Nunca se usa/)).toBeInTheDocument();
     const bajar = within(tarjetas[0]).getByRole('button', { name: 'Bajar Nocturna' });
     bajar.focus();
     await userEvent.keyboard('{Enter}');
@@ -246,9 +246,16 @@ describe('revisar y publicar', () => {
     expect(tarifas.recibidos('POST /api/tarifas/publicar/')).toEqual([{ vigente_desde: null, nota: '' }]);
   });
 
-  it('con errores no deja publicar', async () => {
+  it('sin borrador no consulta validar', async () => {
+    const { servidor, tarifas } = montar();
+    tarifas.resumen = { ...tarifas.resumen, borrador: null };
+    expect(await screen.findByText(/Vigente: versión 1/)).toBeInTheDocument();
+    expect(servidor.urls.some((u) => u.includes('/api/tarifas/validar/'))).toBe(false);
+  });
+
+  it('con errores no deja publicar aunque tenga permiso', async () => {
     const { tarifas } = montar();
-    tarifas.revision = { ...tarifas.revision, errores: [{ donde: 'Reglas', mensaje: 'Falta la regla general.' }], puede_publicar: false };
+    tarifas.revision = { ...tarifas.revision, errores: [{ donde: 'Reglas', mensaje: 'Falta la regla general.' }], puede_publicar: true };
     await userEvent.click(await screen.findByRole('button', { name: 'Revisar y publicar' }));
     const dialogo = screen.getByRole('dialog', { name: 'Revisar y publicar' });
     expect(await within(dialogo).findByText('1 error impide publicar')).toBeInTheDocument();

@@ -604,7 +604,8 @@ def test_condiciones_no_lista():
     [
         ("FIJO", {"precio": 12000}, []),
         ("FIJO", {"precio": -1}, ["monto entero"]),
-        ("KM", {"banderazo": 1000}, ["Falta «por_km»"]),
+        ("KM", {"banderazo": 1000}, ["Falta «por km»"]),
+        ("KM_TIEMPO", {"banderazo": 1000, "por_km": 600}, ["Falta «por minuto»"]),
         ("POR_HORA", {"por_hora": 18000, "minimo_horas": 2, "fraccion_min": 30}, []),
         ("POR_HORA", {"por_hora": 18000, "fraccion_min": 7}, ["dividir la hora"]),
         ("POR_HORA", {"por_hora": 18000, "minimo_horas": 0}, ["mayor o igual a 1"]),
