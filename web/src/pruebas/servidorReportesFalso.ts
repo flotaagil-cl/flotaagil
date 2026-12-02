@@ -43,7 +43,7 @@ export const TRASLADOS = {
     { clave: 'diferencia', titulo: 'Diferencia', tipo: 'pesos' },
   ],
   filas: [
-    { id: 40, ruta: 'Aeropuerto → Providencia', precio_desde: 'Precio fijo Aeropuerto → Providencia', segun_tarifa: 20000, cobrado: 20000, diferencia: 0 },
+    { id: 40, ruta: 'Aeropuerto → Providencia', precio_desde: 'Precio por ruta Aeropuerto → Providencia', segun_tarifa: 20000, cobrado: 20000, diferencia: 0 },
     { id: 41, ruta: 'Las Condes → Santiago', precio_desde: 'Regla general', segun_tarifa: 12000, cobrado: 10000, diferencia: -2000 },
   ],
   totales: { id: 2, segun_tarifa: 32000, cobrado: 30000, diferencia: -2000 },

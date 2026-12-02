@@ -1964,6 +1964,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tarifas/avisos/aceptar/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marcar un aviso del borrador como intencional (auditado)
+         * @description DC-106: «Es intencional». Se guarda en el borrador (por versión) y queda en la auditoría.
+         */
+        post: operations["tarifas_avisos_aceptar_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tarifas/borrador/": {
         parameters: {
             query?: never;
@@ -2087,6 +2107,23 @@ export interface paths {
         get: operations["tarifas_geocercas_list"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/plantilla/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Llenar el borrador con una tarifa típica de aeropuerto (sin tarifa publicada; auditado) */
+        post: operations["tarifas_plantilla_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2221,6 +2258,26 @@ export interface paths {
          * @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría.
          */
         post: operations["tarifas_porticos_importar_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/precio-estimado/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Precio en vivo del formulario de reserva (sin guardar)
+         * @description Lo que costaría la reserva que se está escribiendo, con la tarifa vigente. No guarda nada.
+         */
+        post: operations["tarifas_precio_estimado_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2418,6 +2475,28 @@ export interface paths {
         patch: operations["tarifas_reglas_partial_update"];
         trace?: never;
     };
+    "/api/tarifas/reglas/ejemplo/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ejemplo en pesos de una regla
+         * @description Lo que cobra una regla (aún sin guardar) en un viaje de ejemplo, con el motor: base, mínimo, máximo,
+         *     descuento y redondeo. Sin recargos ni peajes. «La que corresponda» y «Tabla» dependen de otras reglas o
+         *     rutas: no tienen un ejemplo aislado.
+         */
+        post: operations["tarifas_reglas_ejemplo_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tarifas/reglas/reordenar/": {
         parameters: {
             query?: never;
@@ -2563,6 +2642,26 @@ export interface paths {
         head?: never;
         /** @description Contenido de la tarifa. Las escrituras van al borrador; `entidad` nombra las acciones de auditoría. */
         patch: operations["tarifas_zonas_partial_update"];
+        trace?: never;
+    };
+    "/api/tarifas/zonas/{id}/forma/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Forma de la zona para el mapa pequeño de su tarjeta
+         * @description Pulido de Tarifas: el área dibujada o la unión de sus comunas, simplificada (~100 m).
+         */
+        get: operations["tarifas_zonas_forma_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/turnos/": {
@@ -3193,6 +3292,9 @@ export interface components {
          * @enum {string}
          */
         AccionEnum: "ANULAR" | "CERRAR";
+        AceptarAvisoRequest: {
+            clave: string;
+        };
         AceptarPrivacidadRequest: {
             acepta: boolean;
         };
@@ -3886,17 +3988,40 @@ export interface components {
          */
         DecisionEnum: "autorizar" | "rechazar";
         /**
-         * @description * `PORCENTAJE` - Porcentaje
-         *     * `MONTO` - Monto
-         * @enum {string}
-         */
-        DescuentoTipoEnum: "PORCENTAJE" | "MONTO";
-        /**
          * @description * `ENTRANTE` - Entrante
          *     * `SALIENTE` - Saliente
          * @enum {string}
          */
         DireccionMensajeEnum: "ENTRANTE" | "SALIENTE";
+        /**
+         * @description * `PORCENTAJE` - PORCENTAJE
+         *     * `MONTO` - MONTO
+         * @enum {string}
+         */
+        EjemploReglaDescuentoTipoEnum: "PORCENTAJE" | "MONTO";
+        EjemploReglaRequest: {
+            formula: components["schemas"]["FormulaEjemploEnum"];
+            parametros: {
+                [key: string]: unknown;
+            };
+            minimo?: number | null;
+            maximo?: number | null;
+            redondeo?: number | null;
+            descuento_tipo?: (components["schemas"]["EjemploReglaDescuentoTipoEnum"] | components["schemas"]["NullEnum"]) | null;
+            descuento_valor?: number | null;
+            /**
+             * Format: decimal
+             * @default 15.0
+             */
+            km: string;
+            /** @default 25 */
+            minutos: number;
+            /**
+             * Format: decimal
+             * @default 2.0
+             */
+            horas: string;
+        };
         EmpresaPublica: {
             razon_social: string;
             slug: string;
@@ -3953,7 +4078,7 @@ export interface components {
         EstadoConvenioEnum: "EN_REVISION" | "APROBADO" | "RECHAZADO" | "INACTIVO";
         /**
          * @description * `ESTIMADA` - Estimada
-         *     * `FIJA` - Fija
+         *     * `FIJA` - Confirmada
          *     * `POR_CALCULAR` - Por calcular
          * @enum {string}
          */
@@ -4037,15 +4162,29 @@ export interface components {
             peajes_reales?: number | null;
             comprobante?: string | null;
         };
+        FormaZona: {
+            /** @description GeoJSON (WGS 84), simplificado; null sin forma */
+            geometria: unknown;
+        };
         /**
-         * @description * `FIJO` - Precio fijo
+         * @description * `FIJO` - FIJO
+         *     * `KM` - KM
+         *     * `TIEMPO` - TIEMPO
+         *     * `KM_TIEMPO` - KM_TIEMPO
+         *     * `TRAMOS` - TRAMOS
+         *     * `POR_HORA` - POR_HORA
+         * @enum {string}
+         */
+        FormulaEjemploEnum: "FIJO" | "KM" | "TIEMPO" | "KM_TIEMPO" | "TRAMOS" | "POR_HORA";
+        /**
+         * @description * `FIJO` - Monto fijo
          *     * `TABLA` - Tabla de rutas
          *     * `KM` - Por km
          *     * `TIEMPO` - Por minuto
          *     * `KM_TIEMPO` - Por km y minuto
          *     * `TRAMOS` - Por tramos de km
          *     * `POR_HORA` - Por hora
-         *     * `HEREDADA` - La que corresponda, con un porcentaje
+         *     * `HEREDADA` - Lo que corresponda, más o menos un %
          * @enum {string}
          */
         FormulaEnum: "FIJO" | "TABLA" | "KM" | "TIEMPO" | "KM_TIEMPO" | "TRAMOS" | "POR_HORA" | "HEREDADA";
@@ -4179,6 +4318,15 @@ export interface components {
         ItemRevision: {
             donde: string;
             mensaje: string;
+            /** @description Huella del aviso: cambia si cambia lo que lo produce (DC-106) */
+            clave: string;
+            /**
+             * @description Aviso marcado «Es intencional» en el borrador (los errores, nunca)
+             * @default false
+             */
+            aceptado: boolean;
+            /** @description Códigos CUT, en el aviso de comunas sin precio */
+            comunas?: string[];
         };
         LeidoRequest: {
             hasta: number;
@@ -4456,7 +4604,7 @@ export interface components {
          */
         OrigenCancelacionEnum: "PASAJERO" | "DESPACHADOR" | "ADMINISTRADOR" | "SUPERVISOR" | "SISTEMA" | "NO_CONFIRMADA" | "CONVENIO";
         /**
-         * @description * `PRECIO_FIJO` - Precio fijo
+         * @description * `PRECIO_FIJO` - Precio por ruta
          *     * `REGLA` - Regla
          *     * `GENERAL` - Regla general
          *     * `MANUAL` - Manual
@@ -4834,7 +4982,7 @@ export interface components {
             minimo?: number | null;
             maximo?: number | null;
             redondeo?: number | null;
-            descuento_tipo?: (components["schemas"]["DescuentoTipoEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
+            descuento_tipo?: (components["schemas"]["ReglaDescuentoTipoEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             descuento_valor?: number | null;
             recargos?: number[];
         };
@@ -5027,6 +5175,22 @@ export interface components {
             /** Format: date-time */
             registrada_en: string;
         };
+        PrecioEstimadoRequest: {
+            origen: components["schemas"]["PuntoRequest"];
+            destino: components["schemas"]["PuntoRequest"];
+            /** Format: date-time */
+            fecha_hora: string;
+            /** Format: decimal */
+            km?: string | null;
+            minutos?: number | null;
+            categoria?: number | null;
+            /** @default 1 */
+            pasajeros: number;
+            /** @default 0 */
+            maletas: number;
+            convenio?: number | null;
+            canal?: (components["schemas"]["CanalEnum"] | components["schemas"]["NullEnum"]) | null;
+        };
         /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
         PrecioFijo: {
             readonly id: number;
@@ -5125,6 +5289,19 @@ export interface components {
             /** Format: double */
             lng: number;
         };
+        PuntoRequest: {
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lon: number;
+        };
+        /**
+         * @description * `CONFIRMADO` - CONFIRMADO
+         *     * `AL_TERMINAR` - AL_TERMINAR
+         *     * `POR_CALCULAR` - POR_CALCULAR
+         * @enum {string}
+         */
+        QuedaEnum: "CONFIRMADO" | "AL_TERMINAR" | "POR_CALCULAR";
         /**
          * @description * `hoy` - hoy
          *     * `manana` - manana
@@ -5254,10 +5431,16 @@ export interface components {
             minimo?: number | null;
             maximo?: number | null;
             redondeo?: number | null;
-            descuento_tipo?: (components["schemas"]["DescuentoTipoEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
+            descuento_tipo?: (components["schemas"]["ReglaDescuentoTipoEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             descuento_valor?: number | null;
             recargos?: number[];
         };
+        /**
+         * @description * `PORCENTAJE` - Porcentaje
+         *     * `MONTO` - Monto
+         * @enum {string}
+         */
+        ReglaDescuentoTipoEnum: "PORCENTAJE" | "MONTO";
         /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
         ReglaRequest: {
             nombre: string;
@@ -5274,7 +5457,7 @@ export interface components {
             minimo?: number | null;
             maximo?: number | null;
             redondeo?: number | null;
-            descuento_tipo?: (components["schemas"]["DescuentoTipoEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
+            descuento_tipo?: (components["schemas"]["ReglaDescuentoTipoEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             descuento_valor?: number | null;
             recargos?: number[];
         };
@@ -5455,6 +5638,30 @@ export interface components {
         RespuestaCotizacion: {
             /** @description null si se tomó sin tarifa vigente */
             cotizacion: components["schemas"]["CotizacionViaje"] | null;
+        };
+        RespuestaEjemplo: {
+            /** @description Null si los parámetros están incompletos */
+            total: number | null;
+            /** Format: decimal */
+            km: string;
+            minutos: number;
+            /** Format: decimal */
+            horas: string;
+        };
+        RespuestaPrecioEstimado: {
+            /** @description La empresa aún no publica una tarifa */
+            sin_tarifa: boolean;
+            cotizacion: components["schemas"]["Cotizacion"] | null;
+            /**
+             * @description CONFIRMADO al confirmar la reserva; AL_TERMINAR con los km reales; POR_CALCULAR sin km
+             *
+             *     * `CONFIRMADO` - CONFIRMADO
+             *     * `AL_TERMINAR` - AL_TERMINAR
+             *     * `POR_CALCULAR` - POR_CALCULAR
+             */
+            queda: (components["schemas"]["QuedaEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** @description La regla cobra por km o minuto con los km del despacho */
+            pide_km: boolean;
         };
         RespuestaSugerencias: {
             /** @description False si el sugeridor está en «ninguno». */
@@ -6319,7 +6526,7 @@ export interface components {
         };
         /**
          * @description * `COMUNAS` - Por comunas
-         *     * `AREA` - Área
+         *     * `AREA` - Zona dibujada en el mapa
          * @enum {string}
          */
         ZonaTipoEnum: "COMUNAS" | "AREA";
@@ -9634,6 +9841,31 @@ export interface operations {
             };
         };
     };
+    tarifas_avisos_aceptar_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AceptarAvisoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AceptarAvisoRequest"];
+                "multipart/form-data": components["schemas"]["AceptarAvisoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revision"];
+                };
+            };
+        };
+    };
     tarifas_borrador_create: {
         parameters: {
             query?: never;
@@ -9944,6 +10176,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GeocercaOpcion"][];
+                };
+            };
+        };
+    };
+    tarifas_plantilla_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumenTarifas"];
                 };
             };
         };
@@ -10287,6 +10538,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InformeExcel"];
+                };
+            };
+        };
+    };
+    tarifas_precio_estimado_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrecioEstimadoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PrecioEstimadoRequest"];
+                "multipart/form-data": components["schemas"]["PrecioEstimadoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaPrecioEstimado"];
                 };
             };
         };
@@ -10826,6 +11102,31 @@ export interface operations {
             };
         };
     };
+    tarifas_reglas_ejemplo_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EjemploReglaRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["EjemploReglaRequest"];
+                "multipart/form-data": components["schemas"]["EjemploReglaRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaEjemplo"];
+                };
+            };
+        };
+    };
     tarifas_reglas_reordenar_create: {
         parameters: {
             query?: never;
@@ -11202,6 +11503,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Zona"];
+                };
+            };
+        };
+    };
+    tarifas_zonas_forma_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este zona. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormaZona"];
                 };
             };
         };

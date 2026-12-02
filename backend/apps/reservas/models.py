@@ -524,12 +524,12 @@ class SuscripcionPush(models.Model):
 
 class EstadoCotizacion(models.TextChoices):
     ESTIMADA = "ESTIMADA", "Estimada"
-    FIJA = "FIJA", "Fija"
+    FIJA = "FIJA", "Confirmada"
     POR_CALCULAR = "POR_CALCULAR", "Por calcular"
 
 
 class OrigenPrecio(models.TextChoices):
-    PRECIO_FIJO = "PRECIO_FIJO", "Precio fijo"
+    PRECIO_FIJO = "PRECIO_FIJO", "Precio por ruta"
     REGLA = "REGLA", "Regla"
     GENERAL = "GENERAL", "Regla general"
     MANUAL = "MANUAL", "Manual"

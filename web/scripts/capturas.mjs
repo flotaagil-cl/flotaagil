@@ -840,7 +840,8 @@ const PANTALLAS = {
   ],
   // CC-28 (HU-84): Tarifas en el panel, con la tarifa demo de Transportes Andes (vigente y un borrador).
   'HU-84': [
-    { nombre: 'tarifas-precios-fijos', ruta: '/tarifas', sesion: 'admin', destino: /^\/tarifas$/ },
+    { nombre: 'tarifas-precios-fijos', ruta: '/tarifas?pestana=rutas', sesion: 'admin', destino: /^\/tarifas$/ },
+    { nombre: 'tarifas-pasajero', ruta: '/tarifas?pestana=pasajero', sesion: 'admin', destino: /^\/tarifas$/ },
     {
       nombre: 'tarifas-reglas-simulador',
       ruta: '/tarifas?pestana=reglas',
@@ -857,7 +858,7 @@ const PANTALLAS = {
       sesion: 'admin',
       destino: /^\/tarifas\/reglas\/\d+$/,
       accion: async (pagina) => {
-        await pagina.getByRole('link', { name: 'Editar Fin de semana' }).click();
+        await pagina.getByRole('link', { name: 'Editar «Fin de semana»' }).click();
         await pagina.getByRole('heading', { name: 'Así queda' }).waitFor();
         await pagina.evaluate(() => window.scrollTo(0, 0));
       },
@@ -884,7 +885,7 @@ const PANTALLAS = {
     { nombre: 'reserva-por-calcular', ruta: '/reservas/5', sesion: 'admin' },
     { nombre: 'ajustes-por-aprobar', ruta: '/reservas/ajustes', sesion: 'admin' },
     { nombre: 'nueva-reserva-ruta', ruta: '/reservas/nueva', sesion: 'despacho' },
-    { nombre: 'tarifas-precio-al-pasajero', ruta: '/tarifas?pestana=cobro', sesion: 'admin', destino: /^\/tarifas$/ },
+    { nombre: 'tarifas-precio-al-pasajero', ruta: '/tarifas?pestana=pasajero', sesion: 'admin', destino: /^\/tarifas$/ },
     { nombre: 'tu-viaje-con-precio', ruta: '/mis-viajes/9', sesion: 'pasajero' },
   ],
   // CC-28 (HU-86): la app con el cobro al finalizar (viaje demo a bordo con precio fijo) y «Mi turno». Con

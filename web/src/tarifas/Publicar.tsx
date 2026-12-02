@@ -15,7 +15,7 @@ import { fechaHora } from './textos';
 import t from './tarifas.module.css';
 
 const NOMBRES_CAMBIOS: Record<keyof Revision['cambios'], string> = {
-  precios_fijos: 'Precios fijos',
+  precios_fijos: 'Precios por ruta',
   reglas: 'Reglas',
   recargos: 'Recargos',
   zonas: 'Zonas',

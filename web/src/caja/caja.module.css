@@ -615,3 +615,8 @@ a.badge {
 .listaAjustes li span {
   margin-right: var(--espacio-2);
 }
+
+.sinFoto {
+  color: var(--texto-suave);
+  font-size: 0.85rem;
+}

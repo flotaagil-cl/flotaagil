@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { Aviso } from '../componentes/Aviso';
 import panel from '../componentes/panel.module.css';
 import { Icono } from '../diseno/Icono';
@@ -17,8 +18,8 @@ type Ajuste = TurnoPorCerrar['tarifa']['ajustes_detalle'][number];
 function VerComprobante({ ajuste }: { ajuste: Ajuste }) {
   const ver = useVerComprobante(ajuste.viaje);
   return (
-    <button type="button" className={caja.botonLimpiar} onClick={() => ver.mutate(ajuste.linea)}>
-      Ver comprobante
+    <button type="button" className={caja.botonLimpiar} onClick={() => ver.mutate(ajuste.linea)} aria-label={`Ver la foto del comprobante del viaje #${ajuste.viaje}`}>
+      Ver foto
     </button>
   );
 }
@@ -61,10 +62,14 @@ function ContraLaTarifa({ tarifa }: { tarifa: TurnoPorCerrar['tarifa'] }) {
           {tarifa.ajustes_detalle.map((a) => (
             <li key={a.linea}>
               <span>
-                Viaje #{a.viaje} · {a.concepto} · {conSigno(a.monto)}
+                {/* Pulido de Tarifas: cada ajuste lleva a su viaje (se abre aparte: el cierre queda a medio llenar). */}
+                <Link to={`/reservas/${a.viaje}`} target="_blank" rel="noopener">
+                  Viaje #{a.viaje}
+                </Link>{' '}
+                · {a.concepto} · {conSigno(a.monto)}
                 {a.aplicado_por === 'DESPACHO' ? ' (despacho)' : ''}
               </span>
-              {a.tiene_comprobante && <VerComprobante ajuste={a} />}
+              {a.tiene_comprobante ? <VerComprobante ajuste={a} /> : <span className={caja.sinFoto}>Sin foto</span>}
             </li>
           ))}
         </ul>

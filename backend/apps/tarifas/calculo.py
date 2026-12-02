@@ -542,7 +542,7 @@ def cotizar(datos: DatosViaje, tarifa: Tarifa) -> Cotizacion:
         peajes, peaje_por = peajes_de(tarifa, datos)
     except SinDatos as error:
         return _por_calcular(str(error), datos)
-    nombre = fuente.nombre if isinstance(fuente, Regla) else fuente.nombre or "Precio fijo"
+    nombre = fuente.nombre if isinstance(fuente, Regla) else fuente.nombre or "Precio por ruta"
     publico = (fuente.nombre_publico or fuente.nombre) if isinstance(fuente, Regla) else nombre
     lineas = [Linea("BASE", nombre, base + descuento)]
     if descuento:

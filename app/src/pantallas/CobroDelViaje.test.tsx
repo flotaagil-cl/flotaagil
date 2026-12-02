@@ -107,13 +107,23 @@ describe('finalizar con tarifa', () => {
     await waitFor(() => expect(pagos).toEqual([{ metodo: 'EFECTIVO', monto: 23000 }]));
   });
 
-  it('sin ajuste permitido el monto no se edita', () => {
+  it('sin ajuste permitido no hay campo ni botón: el total va fijo', () => {
     montar(cobro({ ajuste_conductor: 'NINGUNO' }));
-    expect(monto().readOnly).toBe(true);
+    expect((monto().closest('.login-campo') as HTMLElement).hidden).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Cobré otro monto' })).toBeNull();
   });
 
-  it('con motivo: otro monto pide el motivo y avisa si supera el tope', async () => {
+  it('libre: el campo del monto se ve como antes', () => {
+    montar(cobro({ ajuste_conductor: 'LIBRE' }));
+    expect((monto().closest('.login-campo') as HTMLElement).hidden).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Cobré otro monto' })).toBeNull();
+  });
+
+  it('con motivo: el total va fijo y «Cobré otro monto» pide el motivo y avisa si supera el tope', async () => {
     const { pagos } = montar(cobro());
+    expect((monto().closest('.login-campo') as HTMLElement).hidden).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Cobré otro monto' }));
+    expect((monto().closest('.login-campo') as HTMLElement).hidden).toBe(false);
     fireEvent.change(monto(), { target: { value: '30.000' } });
     expect(screen.getByText(/Supera el tope de \$5\.000/)).toBeTruthy();
     finalizar();
@@ -121,6 +131,25 @@ describe('finalizar con tarifa', () => {
     fireEvent.change(screen.getByLabelText('Motivo del cambio de monto'), { target: { value: 'Tiempo de espera' } });
     finalizar();
     await waitFor(() => expect(pagos).toEqual([{ metodo: 'EFECTIVO', monto: 30000, motivo: 'Tiempo de espera' }]));
+  });
+
+  it('volver al monto calculado lo deja como estaba', () => {
+    montar(cobro());
+    fireEvent.click(screen.getByRole('button', { name: 'Cobré otro monto' }));
+    fireEvent.change(monto(), { target: { value: '30.000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Volver al monto calculado' }));
+    expect(monto().value).toBe('23000');
+    expect((monto().closest('.login-campo') as HTMLElement).hidden).toBe(true);
+  });
+
+  it('los recargos de monto definido son botones con su monto', async () => {
+    const { pagos } = montar(cobro({ recargos_conductor: [{ id: 5, nombre: 'Mascota', tipo: 'FIJO', valor: 2000 }] }));
+    const boton = screen.getByRole('button', { name: '+ Mascota $2.000' });
+    fireEvent.click(boton);
+    expect(boton.getAttribute('aria-pressed')).toBe('true');
+    expect(within(screen.getByRole('region', { name: 'A cobrar' })).getByText('$25.000')).toBeTruthy();
+    finalizar();
+    await waitFor(() => expect(pagos).toEqual([{ metodo: 'EFECTIVO', monto: 25000, recargos: [{ recargo: 5 }] }]));
   });
 
   it('un recargo del conductor sube el total y se envía', async () => {
@@ -195,7 +224,7 @@ describe('asignación y «Mi turno»', () => {
 
   it('la asignación muestra el precio y su origen', () => {
     render(<ViajeAsignado asignacion={{ ...asignacion, cobro: cobro() }} />);
-    expect(screen.getByText('$23.000 · Precio fijo')).toBeTruthy();
+    expect(screen.getByText('$23.000 · Precio por ruta')).toBeTruthy();
     cleanup();
     render(<ViajeAsignado asignacion={{ ...asignacion, cobro: cobro({ estado: 'ESTIMADA', al_terminar: true, tarifa: '$1.500 + $700 por km' }) }} />);
     expect(screen.getByText('Según los km: $1.500 + $700 por km')).toBeTruthy();

@@ -222,7 +222,7 @@ COLUMNAS_TRASLADOS = [
     Col("Turno", "entero", 9),
     Col("Versión de tarifa", "entero", 11),
     Col("Origen del precio", ancho=20),
-    Col("Regla o precio fijo", ancho=30),
+    Col("Regla o precio por ruta", ancho=30),
     Col("Estado del precio", ancho=14),
     Col("Precio base", "pesos", 13),
     Col("Recargos", "pesos", 12),
@@ -517,7 +517,7 @@ def _texto_regla(regla: Regla) -> str:
     if regla.condiciones:
         partes.append(f"{len(regla.condiciones)} condición(es)")
     if regla.pasa_sobre_precios_fijos:
-        partes.append("pasa por encima de los precios fijos")
+        partes.append("tiene prioridad sobre los precios por ruta")
     if not regla.activa:
         partes.append("inactiva")
     return " · ".join(partes)
@@ -533,13 +533,13 @@ def _filas_version(version: VersionTarifa) -> list[list]:
             f" (tope sin aprobación ${cobro.tope_ajuste:,}) · precio al pasajero: "
             f"{'se muestra' if cobro.mostrar_precio_pasajero else 'no se muestra'}"
         ).replace(",", ".")
-        filas.append([*base, "Cobro del conductor", "Política de cobro", detalle, None])
+        filas.append([*base, "Cobro del conductor", "Configuración de cobro", detalle, None])
     peajes = PoliticaPeajes.objects.filter(version=version).first()
     if peajes:
         detalle = f"{ModoPeajes(peajes.modo).label} · los paga {PagaPeajes(peajes.paga).label.lower()}"
         if peajes.paga == PagaPeajes.EMPRESA:
             detalle += f" · {ReembolsoPeajes(peajes.reembolso).label.lower()}"
-        filas.append([*base, "Peajes", "Política de peajes", detalle, peajes.monto_fijo])
+        filas.append([*base, "Peajes", "Configuración de peajes", detalle, peajes.monto_fijo])
     precios = PrecioFijo.objects.filter(version=version).select_related(
         "origen_comuna", "origen_zona", "destino_comuna", "destino_zona", "categoria"
     )
@@ -548,7 +548,7 @@ def _filas_version(version: VersionTarifa) -> list[list]:
         nombre = f"{desde} → {_lugar(precio.destino_comuna, precio.destino_zona)}"
         detalle = "Ambos sentidos" if precio.ambos_sentidos else "Solo en ese sentido"
         detalle += f" · {precio.categoria.nombre if precio.categoria else 'Todos los vehículos'}"
-        filas.append([*base, "Precio fijo", nombre, detalle, precio.precio])
+        filas.append([*base, "Precio por ruta", nombre, detalle, precio.precio])
     for regla in Regla.objects.filter(version=version).order_by("es_general", "orden", "pk"):
         nombre = f"{regla.nombre} (general)" if regla.es_general else regla.nombre
         monto = (regla.parametros or {}).get("precio") if regla.formula == Formula.FIJO else None

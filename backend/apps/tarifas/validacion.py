@@ -14,6 +14,7 @@ Avisos (se puede publicar):
 - Pórticos sin valor y precios fijos duplicados (la misma ruta en los dos sentidos).
 """
 
+import hashlib
 from datetime import timedelta
 from itertools import product
 
@@ -40,8 +41,13 @@ DIAS_RESERVAS = 30
 LUGARES = ("origen_comuna", "origen_zona", "destino_comuna", "destino_zona")
 
 
+def clave_aviso(donde: str, mensaje: str) -> str:
+    """Huella del aviso (DC-106): cambia si cambia lo que lo produce (el texto trae nombres y montos)."""
+    return hashlib.sha256(f"{donde}|{mensaje}".encode()).hexdigest()[:16]
+
+
 def _item(donde: str, mensaje: str) -> dict:
-    return {"donde": donde, "mensaje": mensaje}
+    return {"donde": donde, "mensaje": mensaje, "clave": clave_aviso(donde, mensaje)}
 
 
 def _lugar_texto(comuna, zona) -> str:
@@ -83,16 +89,16 @@ def _avisos_tapadas(version, reglas: list[Regla]) -> list[dict]:
                 avisos.append(
                     _item(
                         f"Regla «{regla.nombre}»",
-                        "Nunca se usa: todas sus rutas tienen precio fijo. "
-                        "Márcala «Pasa por encima de los precios fijos» si debe aplicar.",
+                        "Nunca se usa: todas sus rutas tienen precio por ruta. "
+                        "Márcala «Tiene prioridad sobre los precios por ruta» si debe aplicar.",
                     )
                 )
         elif origenes is None and destinos is None:
             avisos.append(
                 _item(
                     f"Regla «{regla.nombre}»",
-                    f"No se usa en las {len(rutas)} rutas con precio fijo. "
-                    "Márcala «Pasa por encima de los precios fijos» si debe aplicar también ahí.",
+                    f"No se usa en las {len(rutas)} rutas con precio por ruta. "
+                    "Márcala «Tiene prioridad sobre los precios por ruta» si debe aplicar también ahí.",
                 )
             )
     for grupo in (True, False):
@@ -106,8 +112,8 @@ def _avisos_tapadas(version, reglas: list[Regla]) -> list[dict]:
                     avisos.append(
                         _item(
                             f"Regla «{regla.nombre}»",
-                            f"Nunca se usa: «{previa.nombre}» va antes y calza "
-                            "siempre que calza esta. Cambia el orden o sus condiciones.",
+                            f"Nunca se usa: «{previa.nombre}» va antes y aplica "
+                            "siempre que aplica esta. Cambia el orden o sus condiciones.",
                         )
                     )
                     break
@@ -116,7 +122,7 @@ def _avisos_tapadas(version, reglas: list[Regla]) -> list[dict]:
 
 
 def _comunas_sin_precio(version) -> list[dict]:
-    """Comunas con reservas recientes (origen o destino) sin precio fijo que las cubra."""
+    """Comunas con reservas recientes (origen o destino) sin precio por ruta que las cubra."""
     cubiertas = set()
     for p in PrecioFijo.objects.filter(version=version).select_related(*LUGARES):
         for comuna, zona in ((p.origen_comuna, p.origen_zona), (p.destino_comuna, p.destino_zona)):
@@ -140,13 +146,13 @@ def _comunas_sin_precio(version) -> list[dict]:
     if not filas:
         return []
     lista = ", ".join(f"{nombre} ({n})" for _, nombre, n in filas[:10])
-    return [
-        _item(
-            "Precios fijos",
-            f"Comunas con reservas en los últimos {DIAS_RESERVAS} días sin precio fijo "
-            f"(caerán en las reglas): {lista}.",
-        )
-    ]
+    aviso = _item(
+        "Precios por ruta",
+        f"Comunas con reservas en los últimos {DIAS_RESERVAS} días sin precio por ruta "
+        f"(caerán en las reglas): {lista}.",
+    )
+    # Pulido (DC-106): los códigos, para «Agregar estas rutas» sin leer el texto.
+    return [{**aviso, "comunas": [codigo for codigo, _, _ in filas[:10]]}]
 
 
 def revisar(version: VersionTarifa) -> dict:
@@ -186,7 +192,7 @@ def revisar(version: VersionTarifa) -> dict:
         if clave in vistos and (p.ambos_sentidos or vistos[clave].ambos_sentidos):
             avisos.append(
                 _item(
-                    "Precios fijos",
+                    "Precios por ruta",
                     "La misma ruta tiene precio en los dos sentidos; se usa el del "
                     f"sentido del viaje ({vistos[clave].precio} y {p.precio}).",
                 )

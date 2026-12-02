@@ -207,6 +207,23 @@ export function useRevision(activa: boolean) {
   return hayBorrador ? consulta : { ...consulta, data: undefined };
 }
 
+/** DC-106: «Es intencional» para un aviso del borrador (se guarda por versión y en la auditoría). */
+export function useAceptarAviso() {
+  const api = useApi();
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (clave: string) => resultado(api.POST('/api/tarifas/avisos/aceptar/', { body: { clave } })),
+    onSuccess: (revision) => cliente.setQueryData([...CLAVE, 'revision'], revision),
+  });
+}
+
+/** DC-106: llena un borrador vacío con la tarifa típica de aeropuerto (sin tarifa publicada). */
+export function usePlantillaAeropuerto() {
+  const api = useApi();
+  const refrescar = useRefrescar();
+  return useMutation({ mutationFn: () => resultado(api.POST('/api/tarifas/plantilla/')), onSuccess: refrescar });
+}
+
 export function useSimular() {
   const api = useApi();
   return useMutation({ mutationFn: (cuerpo: Simulacion) => resultado(api.POST('/api/tarifas/simular/', { body: cuerpo })) });

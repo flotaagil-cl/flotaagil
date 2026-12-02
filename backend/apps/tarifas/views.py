@@ -6,6 +6,8 @@ Toda escritura ocurre sobre el borrador, que la primera edición crea copiando l
 con la versión como `entidad_id`.
 """
 
+import json
+
 from django.db import transaction
 from django.db.models import Max, ProtectedError
 from django.http import HttpResponse
@@ -303,10 +305,35 @@ EXPORTAR = {"summary": "Exportar a Excel", "responses": {(200, excel.TIPO_XLSX):
 LISTA = extend_schema(parameters=[VERSION])
 
 
+class FormaZonaSerializer(serializers.Serializer):
+    geometria = serializers.JSONField(
+        allow_null=True, help_text="GeoJSON (WGS 84), simplificado; null sin forma"
+    )
+
+
 @extend_schema(tags=ETIQUETA)
 @extend_schema_view(list=LISTA)
 class ZonaViewSet(_Contenido):
     modelo, entidad, serializer_class, relacionados = Zona, "ZONA", ZonaSerializer, ("comunas",)
+
+    @extend_schema(
+        summary="Forma de la zona para el mapa pequeño de su tarjeta", responses=FormaZonaSerializer
+    )
+    @action(detail=True, methods=["get"])
+    def forma(self, request, pk=None):
+        """Pulido de Tarifas: el área dibujada o la unión de sus comunas, simplificada (~100 m)."""
+        zona = self.get_object()
+        if zona.tipo == "AREA":
+            figura = zona.geocerca.poligono if zona.geocerca else None
+        else:
+            figuras = [c.geometria for c in zona.comunas.all() if c.geometria is not None]
+            figura = figuras[0] if figuras else None
+            for otra in figuras[1:]:
+                figura = figura.union(otra)
+        if figura is None:
+            return Response({"geometria": None})
+        figura = figura.simplify(0.001, preserve_topology=True)
+        return Response({"geometria": json.loads(figura.geojson)})
 
 
 @extend_schema(tags=ETIQUETA)

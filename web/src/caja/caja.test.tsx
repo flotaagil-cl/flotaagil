@@ -189,8 +189,10 @@ describe('contra la tarifa (HU-87)', () => {
     const dialogo = await abrirDialogo();
     expect(within(dialogo).getByText('Debía cobrar')).toBeInTheDocument();
     expect(within(dialogo).getByText('−$3.000 (se descuenta)')).toBeInTheDocument();
-    expect(within(dialogo).getByText('Viaje #40 · Tiempo de espera · +$2.000')).toBeInTheDocument();
-    expect(within(dialogo).getByRole('button', { name: 'Ver comprobante' })).toBeInTheDocument();
+    const ajustes = within(dialogo).getByRole('list', { name: 'Ajustes del conductor' });
+    expect(within(ajustes).getByRole('link', { name: 'Viaje #40' })).toHaveAttribute('href', '/reservas/40');
+    expect(within(ajustes).getByText(/Tiempo de espera · \+\$2\.000/)).toBeInTheDocument();
+    expect(within(dialogo).getByRole('button', { name: 'Ver la foto del comprobante del viaje #40' })).toBeInTheDocument();
     await userEvent.click(within(dialogo).getByRole('button', { name: /Igualar lo que debe rendir \(\$45\.000\)/ }));
     expect(within(dialogo).getByText('Cuadra con lo que debe rendir.')).toBeInTheDocument();
   });

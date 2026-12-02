@@ -1,14 +1,19 @@
-/** CC-28 (HU-84): pestaña «Precios fijos». */
+/**
+ * CC-28 (HU-84, pulido): pestaña «Precios por ruta» (en la API, precios-fijos). Un monto cerrado entre dos
+ * lugares. El precio de la tabla y el interruptor se guardan solos en el borrador.
+ */
 
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import panel from '../componentes/panel.module.css';
 import { Aviso } from '../componentes/Aviso';
 import { Boton } from '../diseno/Boton';
+import { CampoMonto } from '../diseno/CampoMonto';
 import { Casilla } from '../diseno/Campo';
 import { Dialogo } from '../diseno/Dialogo';
 import { Icono } from '../diseno/Icono';
+import { Interruptor } from '../diseno/Interruptor';
+import { MenuAcciones } from '../diseno/MenuAcciones';
 import { Segmentado } from '../diseno/Segmentado';
-import { Insignia } from '../diseno/Tarjeta';
 import { Celda, Esqueleto } from '../flota/componentes/comunes';
 import { Campo } from '../formularios/Campo';
 import {
@@ -25,75 +30,41 @@ import {
   type InformeExcel,
   type PrecioFijo,
 } from './api';
+import { useAutoguardado } from './autoguardado';
+import { CampoLugar } from './CampoLugar';
 import { erroresDeCampos, mensajeDeError } from './errores';
-import { ajustar, leerMonto, normalizarTexto, pesos } from './textos';
+import { Simulador } from './Simulador';
+import { ajustar, normalizarTexto, pesos } from './textos';
+import { viajeDeRuta, type Prueba } from './viajeDePrueba';
 import t from './tarifas.module.css';
 
 function CeldaPrecio({ precio }: { precio: PrecioFijo }) {
   const guardar = useGuardar('precios-fijos');
-  const [texto, setTexto] = useState(String(precio.precio));
+  const { guardar: autoguardar, pendiente } = useAutoguardado();
+  const [monto, setMonto] = useState<number | null>(precio.precio);
   const [error, setError] = useState<string>();
-  const etiqueta = `Precio de ${precio.origen_nombre} a ${precio.destino_nombre}`;
 
   function confirmar() {
-    const monto = leerMonto(texto);
-    if (monto === null) return setError('Indica un monto entero.');
+    if (monto === null) return setError('Indica un monto.');
     setError(undefined);
-    if (monto === precio.precio) return;
-    guardar.mutate({ id: precio.id, precio: monto }, { onError: (e) => setError(mensajeDeError(e)) });
+    if (monto === precio.precio) return pendiente(false);
+    void autoguardar(() => guardar.mutateAsync({ id: precio.id, precio: monto }));
   }
 
   return (
-    <div>
-      <input
-        className={t.precio}
-        aria-label={etiqueta}
-        inputMode="numeric"
-        value={texto}
-        aria-invalid={error ? true : undefined}
-        aria-busy={guardar.isPending || undefined}
-        onChange={(e) => setTexto(e.target.value)}
-        onBlur={confirmar}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            confirmar();
-          }
+    <div className={t.precioTabla}>
+      <CampoMonto
+        etiqueta={`Precio de ${precio.origen_nombre} a ${precio.destino_nombre}`}
+        etiquetaOculta
+        valor={monto}
+        onCambiar={(valor) => {
+          setMonto(valor);
+          pendiente(true);
         }}
+        onBlur={confirmar}
+        error={error}
       />
-      {error && <span className={panel.secundario} role="alert">{error}</span>}
     </div>
-  );
-}
-
-/** Origen o destino: una zona del borrador o una comuna del catálogo. */
-function SelectorLugar({ etiqueta, valor, onCambiar, error }: { etiqueta: string; valor: string; onCambiar: (v: string) => void; error?: string }) {
-  const zonas = useLista('zonas');
-  const comunas = useComunas();
-  return (
-    <Campo etiqueta={etiqueta} error={error}>
-      {(control) => (
-        <select {...control} value={valor} onChange={(e) => onCambiar(e.target.value)}>
-          <option value="">Elige…</option>
-          {(zonas.data ?? []).length > 0 && (
-            <optgroup label="Zonas">
-              {zonas.data!.map((z) => (
-                <option key={z.id} value={`z:${z.id}`}>
-                  {z.nombre}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          <optgroup label="Comunas">
-            {(comunas.data ?? []).map((c) => (
-              <option key={c.codigo} value={`c:${c.codigo}`}>
-                {c.nombre}
-              </option>
-            ))}
-          </optgroup>
-        </select>
-      )}
-    </Campo>
   );
 }
 
@@ -103,45 +74,51 @@ function lado(valor: string, prefijo: 'origen' | 'destino') {
   return {};
 }
 
+const valorLugar = (zona?: number | null, comuna?: string | null) => (zona ? `z:${zona}` : comuna ? `c:${comuna}` : '');
+
 const CAMPOS = ['origen_comuna', 'origen_zona', 'destino_comuna', 'destino_zona', 'precio', 'categoria', 'ambos_sentidos'];
 
-function DialogoAgregar({ abierto, onCerrar }: { abierto: boolean; onCerrar: () => void }) {
+/** Agregar o editar una ruta (Desde, Hasta, Precio, Vehículo y sentido). */
+function DialogoRuta({ ruta, onCerrar }: { ruta: PrecioFijo | 'nueva' | null; onCerrar: () => void }) {
+  const existente = ruta && ruta !== 'nueva' ? ruta : undefined;
+  return (
+    <Dialogo abierto={ruta !== null} titulo={existente ? 'Editar precio por ruta' : 'Agregar precio por ruta'} onCerrar={onCerrar}>
+      {ruta !== null && <FormularioRuta key={existente?.id ?? 'nueva'} ruta={existente} onCerrar={onCerrar} />}
+    </Dialogo>
+  );
+}
+
+function FormularioRuta({ ruta, onCerrar }: { ruta?: PrecioFijo; onCerrar: () => void }) {
   const guardar = useGuardar('precios-fijos');
   const categorias = useCategorias();
-  const [origen, setOrigen] = useState('');
-  const [destino, setDestino] = useState('');
-  const [precio, setPrecio] = useState('');
-  const [ambos, setAmbos] = useState(true);
-  const [categoria, setCategoria] = useState('');
-  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [origen, setOrigen] = useState(valorLugar(ruta?.origen_zona, ruta?.origen_comuna));
+  const [destino, setDestino] = useState(valorLugar(ruta?.destino_zona, ruta?.destino_comuna));
+  const [precio, setPrecio] = useState<number | null>(ruta?.precio ?? null);
+  const [ambos, setAmbos] = useState(ruta?.ambos_sentidos ?? true);
+  const [categoria, setCategoria] = useState(ruta?.categoria ? String(ruta.categoria) : '');
+  const [errores, setErrores] = useState<Record<string, string | undefined>>({});
   const [generales, setGenerales] = useState<string[]>([]);
-  const formulario = useRef<HTMLFormElement>(null);
 
   function enviar(evento: FormEvent) {
     evento.preventDefault();
-    const monto = leerMonto(precio);
     const locales: Record<string, string> = {};
     if (!origen) locales.origen = 'Elige el origen.';
     if (!destino) locales.destino = 'Elige el destino.';
-    if (monto === null) locales.precio = 'Indica un monto entero.';
+    if (precio === null) locales.precio = 'Indica el precio.';
     setErrores(locales);
     setGenerales([]);
     if (Object.keys(locales).length) return;
     guardar.mutate(
       {
+        ...(ruta ? { id: ruta.id } : {}),
         ...lado(origen, 'origen'),
         ...lado(destino, 'destino'),
-        precio: monto!,
+        precio: precio!,
         ambos_sentidos: ambos,
         categoria: categoria ? Number(categoria) : null,
-      } as Partial<PrecioFijo>,
+      } as Partial<PrecioFijo> & { id?: number },
       {
-        onSuccess: () => {
-          setOrigen('');
-          setDestino('');
-          setPrecio('');
-          onCerrar();
-        },
+        onSuccess: onCerrar,
         onError: (error) => {
           const r = erroresDeCampos(error, CAMPOS);
           setErrores({
@@ -157,40 +134,94 @@ function DialogoAgregar({ abierto, onCerrar }: { abierto: boolean; onCerrar: () 
   }
 
   return (
-    <Dialogo abierto={abierto} titulo="Agregar precio fijo" onCerrar={onCerrar}>
-      <form ref={formulario} onSubmit={enviar} noValidate>
-        <div className={t.cuerpoDialogo}>
-          <SelectorLugar etiqueta="Desde" valor={origen} onCambiar={setOrigen} error={errores.origen} />
-          <SelectorLugar etiqueta="Hasta" valor={destino} onCambiar={setDestino} error={errores.destino} />
-          <Campo etiqueta="Precio" error={errores.precio} ayuda="En pesos, sin decimales.">
-            {(control) => <input {...control} inputMode="numeric" value={precio} onChange={(e) => setPrecio(e.target.value)} />}
-          </Campo>
-          <Campo etiqueta="Vehículo" error={errores.categoria}>
-            {(control) => (
-              <select {...control} value={categoria} onChange={(e) => setCategoria(e.target.value)}>
-                <option value="">Todos</option>
-                {(categorias.data ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Campo>
-          <Casilla checked={ambos} onChange={(e) => setAmbos(e.target.checked)}>
-            También en el sentido contrario
-          </Casilla>
-          {generales.length > 0 && <Aviso tipo="error">{generales.join(' ')}</Aviso>}
+    <form onSubmit={enviar} noValidate>
+      <div className={t.cuerpoDialogo}>
+        <CampoLugar etiqueta="Desde" valor={origen} onCambiar={setOrigen} error={errores.origen} />
+        <CampoLugar etiqueta="Hasta" valor={destino} onCambiar={setDestino} error={errores.destino} />
+        <CampoMonto etiqueta="Precio" valor={precio} onCambiar={setPrecio} placeholder="$25.000" error={errores.precio} />
+        <Campo etiqueta="Vehículo" error={errores.categoria}>
+          {(control) => (
+            <select {...control} value={categoria} onChange={(e) => setCategoria(e.target.value)}>
+              <option value="">Todos</option>
+              {(categorias.data ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre}
+                </option>
+              ))}
+            </select>
+          )}
+        </Campo>
+        <Casilla checked={ambos} onChange={(e) => setAmbos(e.target.checked)}>
+          También en el sentido contrario
+        </Casilla>
+        {generales.length > 0 && <Aviso tipo="error">{generales.join(' ')}</Aviso>}
+      </div>
+      <div className={t.pieDialogo}>
+        <Boton variante="secundario" onClick={onCerrar}>
+          Cancelar
+        </Boton>
+        <Boton type="submit" cargando={guardar.isPending}>
+          {ruta ? 'Aplicar cambios' : 'Agregar'}
+        </Boton>
+      </div>
+    </form>
+  );
+}
+
+/** «Agregar estas rutas»: un precio desde un lugar a cada comuna con reservas y sin precio. */
+function DialogoComunasSinPrecio({ abierto, codigos, onCerrar }: { abierto: boolean; codigos: string[]; onCerrar: () => void }) {
+  const guardar = useGuardar('precios-fijos');
+  const comunas = useComunas();
+  const [origen, setOrigen] = useState('');
+  const [montos, setMontos] = useState<Record<string, number | null>>({});
+  const [error, setError] = useState<string>();
+  const [guardando, setGuardando] = useState(false);
+  const nombre = (codigo: string) => comunas.data?.find((c) => c.codigo === codigo)?.nombre ?? codigo;
+  const listos = codigos.filter((c) => montos[c] != null);
+
+  async function agregar() {
+    if (!origen) return setError('Elige desde dónde.');
+    if (!listos.length) return setError('Indica el precio de al menos una comuna.');
+    setError(undefined);
+    setGuardando(true);
+    try {
+      for (const codigo of listos) {
+        await guardar.mutateAsync({ ...lado(origen, 'origen'), destino_comuna: codigo, destino_zona: null, precio: montos[codigo]!, ambos_sentidos: true } as Partial<PrecioFijo>);
+      }
+      onCerrar();
+    } catch (e) {
+      setError(mensajeDeError(e));
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <Dialogo abierto={abierto} titulo="Agregar rutas a comunas sin precio" onCerrar={onCerrar}>
+      <div className={t.cuerpoDialogo}>
+        <CampoLugar etiqueta="Desde" valor={origen} onCambiar={setOrigen} />
+        <p className={t.ayuda}>Deja vacía una comuna para seguir cobrándola con las reglas. Los precios valen en los dos sentidos.</p>
+        <div className={t.grilla}>
+          {codigos.map((codigo) => (
+            <CampoMonto
+              key={codigo}
+              etiqueta={`Hasta ${nombre(codigo)}`}
+              valor={montos[codigo] ?? null}
+              placeholder="Sin precio"
+              onCambiar={(v) => setMontos((m) => ({ ...m, [codigo]: v }))}
+            />
+          ))}
         </div>
-        <div className={t.pieDialogo}>
-          <Boton variante="secundario" onClick={onCerrar}>
-            Cancelar
-          </Boton>
-          <Boton type="submit" cargando={guardar.isPending}>
-            Agregar
-          </Boton>
-        </div>
-      </form>
+        {error && <Aviso tipo="error">{error}</Aviso>}
+      </div>
+      <div className={t.pieDialogo}>
+        <Boton variante="secundario" onClick={onCerrar}>
+          Cancelar
+        </Boton>
+        <Boton onClick={() => void agregar()} cargando={guardando}>
+          Agregar {listos.length || ''} {listos.length === 1 ? 'ruta' : 'rutas'}
+        </Boton>
+      </div>
     </Dialogo>
   );
 }
@@ -283,7 +314,7 @@ function DialogoImportar({ abierto, onCerrar }: { abierto: boolean; onCerrar: ()
         {!informe?.guardadas &&
           (informe && informe.con_errores === 0 ? (
             <Boton onClick={() => revisar(true)} cargando={importar.isPending}>
-              Guardar {informe.validas} precios
+              Agregar {informe.validas} precios
             </Boton>
           ) : (
             <Boton onClick={() => revisar(false)} cargando={importar.isPending} disabled={!archivo}>
@@ -380,20 +411,25 @@ function DialogoAjustar({ abierto, onCerrar, precios }: { abierto: boolean; onCe
 
 export function PreciosFijos() {
   const lista = useLista('precios-fijos');
+  const zonas = useLista('zonas');
   const categorias = useCategorias();
   const resumen = useResumen();
   const revision = useRevision(true);
   const borrador = useEditarBorrador();
   const borrar = useBorrar('precios-fijos');
   const exportar = useExportarExcel('precios-fijos');
+  const { guardar: autoguardar } = useAutoguardado();
   const [busqueda, setBusqueda] = useState('');
   const [categoria, setCategoria] = useState('');
-  const [dialogo, setDialogo] = useState<'agregar' | 'importar' | 'ajustar' | null>(null);
+  const [dialogo, setDialogo] = useState<'importar' | 'ajustar' | 'sin-precio' | null>(null);
+  const [editando, setEditando] = useState<PrecioFijo | 'nueva' | null>(null);
   const [porBorrar, setPorBorrar] = useState<PrecioFijo | null>(null);
+  const [prueba, setPrueba] = useState<Prueba | null>(null);
 
   const nombresCategoria = useMemo(() => new Map((categorias.data ?? []).map((c) => [c.id, c.nombre])), [categorias.data]);
+  const nombresZonas = useMemo(() => new Map((zonas.data ?? []).map((z) => [z.id, z.nombre])), [zonas.data]);
   const usarPreciosFijos = resumen.data?.borrador?.usar_precios_fijos ?? true;
-  const avisosPrecios = (revision.data?.avisos ?? []).filter((a) => a.donde === 'Precios fijos');
+  const sinPrecio = (revision.data?.avisos ?? []).find((a) => a.donde === 'Precios por ruta' && a.comunas?.length && !a.aceptado);
 
   const filtrados = useMemo(() => {
     const termino = normalizarTexto(busqueda.trim());
@@ -404,20 +440,34 @@ export function PreciosFijos() {
     });
   }, [lista.data, busqueda, categoria]);
 
+  const opcionesExcel = [
+    { texto: 'Importar desde Excel', onSeleccionar: () => setDialogo('importar') },
+    { texto: 'Descargar Excel', onSeleccionar: () => exportar.mutate(), deshabilitada: !lista.data?.length },
+    { texto: 'Ajustar todos…', onSeleccionar: () => setDialogo('ajustar'), deshabilitada: !lista.data?.length },
+  ];
+
   return (
     <div className={t.conLateral}>
       <div className={t.columna}>
-        <Casilla
-          checked={usarPreciosFijos}
+        <Interruptor
+          etiqueta="Usar precios por ruta"
+          etiquetaVisible
+          activo={usarPreciosFijos}
           disabled={borrador.isPending}
-          onChange={(e) => borrador.mutate({ usar_precios_fijos: e.target.checked })}
-        >
-          Usar precios fijos (si los apagas, todo se calcula con las reglas)
-        </Casilla>
-        {borrador.isError && <Aviso tipo="error">{mensajeDeError(borrador.error)}</Aviso>}
-        {avisosPrecios.map((a) => (
-          <Aviso key={a.mensaje}>{a.mensaje}</Aviso>
-        ))}
+          onCambiar={(activo) => void autoguardar(() => borrador.mutateAsync({ usar_precios_fijos: activo }))}
+        />
+        <p className={t.ayuda}>Si los apagas, todos los viajes se calculan con las reglas.</p>
+        {sinPrecio && (
+          <details className={t.avisosBorrador}>
+            <summary>
+              {sinPrecio.comunas!.length} {sinPrecio.comunas!.length === 1 ? 'comuna' : 'comunas'} sin precio · Ver
+            </summary>
+            <p>{sinPrecio.mensaje}</p>
+            <Boton variante="secundario" onClick={() => setDialogo('sin-precio')}>
+              Agregar estas rutas
+            </Boton>
+          </details>
+        )}
         <div className={t.barra}>
           <Campo etiqueta="Buscar comuna o zona">
             {(control) => <input {...control} type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />}
@@ -425,8 +475,8 @@ export function PreciosFijos() {
           <Campo etiqueta="Vehículo">
             {(control) => (
               <select {...control} value={categoria} onChange={(e) => setCategoria(e.target.value)}>
-                <option value="">Todos los precios</option>
-                <option value="todos">Solo «Todos»</option>
+                <option value="">Todos</option>
+                <option value="todos">Sin vehículo específico</option>
                 {(categorias.data ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nombre}
@@ -438,16 +488,8 @@ export function PreciosFijos() {
         </div>
         <div className={t.barra}>
           <span />
-          <Boton variante="secundario" onClick={() => setDialogo('importar')}>
-            <Icono nombre="subir" /> Importar desde Excel
-          </Boton>
-          <Boton variante="secundario" onClick={() => exportar.mutate()} cargando={exportar.isPending} disabled={!lista.data?.length}>
-            <Icono nombre="descargar" /> Descargar Excel
-          </Boton>
-          <Boton variante="secundario" onClick={() => setDialogo('ajustar')} disabled={!lista.data?.length}>
-            Ajustar todos
-          </Boton>
-          <Boton onClick={() => setDialogo('agregar')}>
+          <MenuAcciones etiqueta="Excel y ajustes" texto="Excel y ajustes" opciones={opcionesExcel} />
+          <Boton onClick={() => setEditando('nueva')}>
             <Icono nombre="mas" /> Agregar precio
           </Boton>
         </div>
@@ -455,20 +497,20 @@ export function PreciosFijos() {
         {borrar.isError && <Aviso tipo="error">{mensajeDeError(borrar.error)}</Aviso>}
 
         {lista.isPending ? (
-          <Esqueleto etiqueta="Cargando precios fijos" columnas={6} />
+          <Esqueleto etiqueta="Cargando precios por ruta" columnas={6} />
         ) : lista.isError ? (
-          <Aviso tipo="error">{mensajeDeError(lista.error, 'los precios fijos')}</Aviso>
+          <Aviso tipo="error">{mensajeDeError(lista.error, 'los precios por ruta')}</Aviso>
         ) : !lista.data.length ? (
           <div className={panel.vacio}>
-            <p>Aún no hay precios fijos. Agrega el primero o impórtalos desde Excel.</p>
+            <p>Aún no hay precios por ruta. Agrega el primero o impórtalos desde Excel.</p>
           </div>
         ) : !filtrados.length ? (
           <div className={panel.vacio}>
-            <p>Ningún precio calza con la búsqueda.</p>
+            <p>Ningún precio aplica a la búsqueda.</p>
           </div>
         ) : (
           <div className={t.contenedorTabla}>
-            <table className={panel.tabla} aria-label="Precios fijos">
+            <table className={panel.tabla} aria-label="Precios por ruta">
               <thead>
                 <tr>
                   <th scope="col">Desde</th>
@@ -484,26 +526,26 @@ export function PreciosFijos() {
               <tbody>
                 {filtrados.map((p) => (
                   <tr key={p.id}>
-                    <Celda titulo="Desde">
-                      {p.origen_nombre} {p.origen_zona ? <Insignia tono="neutra">Zona</Insignia> : null}
-                    </Celda>
-                    <Celda titulo="Hasta">
-                      {p.destino_nombre} {p.destino_zona ? <Insignia tono="neutra">Zona</Insignia> : null}
-                    </Celda>
+                    <Celda titulo="Desde">{p.origen_nombre}</Celda>
+                    <Celda titulo="Hasta">{p.destino_nombre}</Celda>
                     <Celda titulo="Precio">
                       <CeldaPrecio key={`${p.id}-${p.precio}`} precio={p} />
                     </Celda>
                     <Celda titulo="Sentido">{p.ambos_sentidos ? 'Ida y vuelta' : 'Solo ida'}</Celda>
                     <Celda titulo="Vehículo">{p.categoria ? (nombresCategoria.get(p.categoria) ?? '—') : 'Todos'}</Celda>
                     <Celda titulo="Acciones">
-                      <button
-                        type="button"
-                        className={t.botonIcono}
-                        aria-label={`Quitar el precio de ${p.origen_nombre} a ${p.destino_nombre}`}
-                        onClick={() => setPorBorrar(p)}
-                      >
-                        <Icono nombre="basurero" />
-                      </button>
+                      <div className={t.accionesFila}>
+                        <Boton variante="secundario" onClick={() => setEditando(p)} aria-label={`Editar el precio de ${p.origen_nombre} a ${p.destino_nombre}`}>
+                          Editar
+                        </Boton>
+                        <MenuAcciones
+                          etiqueta={`Más acciones de ${p.origen_nombre} a ${p.destino_nombre}`}
+                          opciones={[
+                            { texto: 'Probar este viaje', onSeleccionar: () => setPrueba(viajeDeRuta(p, nombresZonas, Date.now())) },
+                            { texto: 'Quitar…', onSeleccionar: () => setPorBorrar(p), peligro: true },
+                          ]}
+                        />
+                      </div>
                     </Celda>
                   </tr>
                 ))}
@@ -513,36 +555,41 @@ export function PreciosFijos() {
         )}
       </div>
 
-      <aside className={t.lateral} aria-labelledby="como-se-calcula">
-        <h2 id="como-se-calcula">Cómo se calcula cada viaje</h2>
-        <ol>
-          <li>Una regla marcada «Pasa por encima de los precios fijos», si calza.</li>
-          <li>El precio fijo de la ruta: primero el del vehículo pedido, la comuna antes que la zona.</li>
-          <li>La primera regla que calce, en el orden de la lista.</li>
-          <li>La regla general.</li>
-        </ol>
-        <p className={t.ayuda}>Después se aplican mínimo y máximo, descuento, recargos, redondeo hacia arriba y peajes.</p>
-      </aside>
+      <div className={t.columna}>
+        <aside className={t.lateral} aria-labelledby="como-se-calcula">
+          <h2 id="como-se-calcula">Cómo se calcula cada viaje</h2>
+          <ol>
+            <li>Una regla que tiene prioridad sobre los precios por ruta, si aplica.</li>
+            <li>El precio por ruta: primero el del vehículo pedido, la comuna antes que la zona.</li>
+            <li>La primera regla que aplique, en el orden de la lista.</li>
+            <li>La regla general.</li>
+          </ol>
+          <p className={t.ayuda}>Después se aplican mínimo y máximo, descuento, recargos, redondeo hacia arriba y peajes.</p>
+        </aside>
+        <Simulador prueba={prueba} />
+      </div>
 
-      <DialogoAgregar abierto={dialogo === 'agregar'} onCerrar={() => setDialogo(null)} />
+      <DialogoRuta ruta={editando} onCerrar={() => setEditando(null)} />
       <DialogoImportar abierto={dialogo === 'importar'} onCerrar={() => setDialogo(null)} />
       <DialogoAjustar abierto={dialogo === 'ajustar'} onCerrar={() => setDialogo(null)} precios={lista.data ?? []} />
-      <Dialogo abierto={porBorrar !== null} titulo="Quitar precio fijo" onCerrar={() => setPorBorrar(null)}>
+      <DialogoComunasSinPrecio
+        key={sinPrecio?.clave ?? 'sin'}
+        abierto={dialogo === 'sin-precio'}
+        codigos={sinPrecio?.comunas ?? []}
+        onCerrar={() => setDialogo(null)}
+      />
+      <Dialogo abierto={porBorrar !== null} titulo="Quitar precio por ruta" onCerrar={() => setPorBorrar(null)}>
         <div className={t.cuerpoDialogo}>
           <p>
-            ¿Quitar el precio de {porBorrar?.origen_nombre} a {porBorrar?.destino_nombre} ({pesos(porBorrar?.precio)}) del
-            borrador?
+            ¿Quitar el precio de {porBorrar?.origen_nombre} a {porBorrar?.destino_nombre} ({pesos(porBorrar?.precio)}) del borrador?
           </p>
+          <p>Se usa en los viajes de esa ruta{porBorrar?.ambos_sentidos ? ', en los dos sentidos' : ''}: pasarán a calcularse con las reglas.</p>
         </div>
         <div className={t.pieDialogo}>
           <Boton variante="secundario" onClick={() => setPorBorrar(null)}>
             Cancelar
           </Boton>
-          <Boton
-            variante="peligro"
-            cargando={borrar.isPending}
-            onClick={() => borrar.mutate(porBorrar!.id, { onSettled: () => setPorBorrar(null) })}
-          >
+          <Boton variante="peligro" cargando={borrar.isPending} onClick={() => borrar.mutate(porBorrar!.id, { onSettled: () => setPorBorrar(null) })}>
             Quitar
           </Boton>
         </div>

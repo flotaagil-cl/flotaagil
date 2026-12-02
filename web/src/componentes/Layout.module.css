@@ -250,6 +250,7 @@
   color: var(--insignia-info-texto);
   font-size: var(--texto-etiqueta);
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .menu a[aria-current='page'] {

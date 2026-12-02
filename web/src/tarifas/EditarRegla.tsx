@@ -1,6 +1,9 @@
-/** CC-28 (HU-84): «Editar regla» (página propia). A la derecha, «Así queda»: la regla en una frase y un ejemplo. */
+/**
+ * CC-28 (HU-84, pulido): «Editar regla» (página propia). A la derecha, «Así queda»: la regla en una frase y un
+ * ejemplo en pesos calculado con el motor. Al agregar una, se puede partir de una plantilla.
+ */
 
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import panel from '../componentes/panel.module.css';
 import { Aviso } from '../componentes/Aviso';
@@ -10,10 +13,13 @@ import { Icono } from '../diseno/Icono';
 import { enfocarPrimerError } from '../diseno/enfocarError';
 import { Esqueleto } from '../flota/componentes/comunes';
 import { Campo } from '../formularios/Campo';
+import { useMutation } from '@tanstack/react-query';
+import { resultado } from '../api/resultado';
+import { useApi } from '../sesion/SesionProvider';
 import { useCategorias, useComunas, useGuardar, useLista, useRevision, type Condicion, type Formula, type Regla } from './api';
 import { EditorCondiciones } from './EditorCondiciones';
 import { erroresDeCampos } from './errores';
-import { cobraEnTexto, condicionEnTexto, ejemploDeRegla, FORMULAS, pesos, type Nombres } from './textos';
+import { cobraEnTexto, condicionEnTexto, FORMULAS, pesos, type Nombres } from './textos';
 import t from './tarifas.module.css';
 
 type Texto = Record<string, string>;
@@ -76,6 +82,80 @@ const deLugar = (l: unknown) => {
   return o.zona ? `z:${o.zona}` : o.comuna ? `c:${o.comuna}` : '';
 };
 
+interface Plantilla {
+  nombre: string;
+  texto: string;
+  condiciones: Condicion[];
+  formula: Formula;
+  parametros: Record<string, number>;
+}
+
+/** Puntos de partida al agregar una regla: valores de ejemplo, todos editables. */
+function plantillas(categoria?: number): Plantilla[] {
+  return [
+    {
+      nombre: 'Nocturno',
+      texto: 'De 22:00 a 06:00, por km y minuto',
+      condiciones: [{ dato: 'horario', operador: 'entre', valor: ['22:00', '06:00'] }],
+      formula: 'KM_TIEMPO',
+      parametros: { banderazo: 2000, por_km: 900, por_minuto: 180 },
+    },
+    {
+      nombre: 'Fin de semana',
+      texto: 'Sábado y domingo, 10 % más',
+      condiciones: [{ dato: 'dia_semana', operador: 'en', valor: [5, 6] }],
+      formula: 'HEREDADA',
+      parametros: { porcentaje: 10 },
+    },
+    {
+      nombre: 'Convenio con descuento',
+      texto: 'Viajes de convenio, 10 % menos',
+      condiciones: [{ dato: 'convenio', operador: 'existe', valor: true }],
+      formula: 'HEREDADA',
+      parametros: { porcentaje: -10 },
+    },
+    {
+      nombre: 'Van',
+      texto: 'Vehículo grande, 30 % más',
+      condiciones: categoria ? [{ dato: 'categoria', operador: 'es', valor: categoria }] : [{ dato: 'pasajeros', operador: 'mayor', valor: 4 }],
+      formula: 'HEREDADA',
+      parametros: { porcentaje: 30 },
+    },
+    {
+      nombre: 'Por hora',
+      texto: 'Reservas por hora (llegan en la versión 1.1)',
+      condiciones: [],
+      formula: 'POR_HORA',
+      parametros: { por_hora: 18000, minimo_horas: 2, fraccion_min: 30 },
+    },
+  ];
+}
+
+/** «Así queda»: el ejemplo en pesos lo calcula el motor (sin guardar), con un viaje de 15 km y 25 minutos. */
+function useEjemploDelMotor(borrador: { formula: Formula; parametros: Record<string, unknown>; minimo: number | null; maximo: number | null; redondeo: number | null }, descuento: { tipo: string; valor: number | null }) {
+  const api = useApi();
+  const calcular = useMutation({
+    mutationFn: (cuerpo: object) => resultado(api.POST('/api/tarifas/reglas/ejemplo/', { body: cuerpo as never })),
+  });
+  const clave = JSON.stringify([borrador, descuento]);
+  const aislada = borrador.formula !== 'HEREDADA' && borrador.formula !== 'TABLA';
+  const { mutate } = calcular;
+  useEffect(() => {
+    if (!aislada) return;
+    const espera = setTimeout(() => {
+      mutate({
+        ...borrador,
+        descuento_tipo: descuento.tipo || null,
+        descuento_valor: descuento.tipo ? descuento.valor : null,
+      });
+    }, 400);
+    return () => clearTimeout(espera);
+    // La clave resume borrador y descuento.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clave, aislada, mutate]);
+  return aislada ? calcular.data : undefined;
+}
+
 function Formulario({ regla }: { regla?: Regla }) {
   const navegar = useNavigate();
   const guardar = useGuardar('reglas');
@@ -118,6 +198,13 @@ function Formulario({ regla }: { regla?: Regla }) {
   const [conRecargos, setConRecargos] = useState<number[]>(regla?.recargos ?? []);
   const [errores, setErrores] = useState<Texto>({});
   const [generales, setGenerales] = useState<string[]>([]);
+
+  function usarPlantilla(plantilla: Plantilla) {
+    setNombre(plantilla.nombre);
+    setCondiciones(plantilla.condiciones);
+    setFormula(plantilla.formula);
+    setParametros(Object.fromEntries(Object.entries(plantilla.parametros).map(([k, v]) => [k, String(v)])));
+  }
 
   const nombres: Nombres = useMemo(
     () => ({
@@ -183,7 +270,7 @@ function Formulario({ regla }: { regla?: Regla }) {
     );
   }
 
-  const ejemplo = ejemploDeRegla(borrador);
+  const ejemplo = useEjemploDelMotor(borrador, { tipo: descuentoTipo, valor: entero(descuentoValor) });
   const opcionesLugar = (
     <>
       <option value="">Elige…</option>
@@ -208,6 +295,21 @@ function Formulario({ regla }: { regla?: Regla }) {
   return (
     <div className={t.conLateral}>
       <form ref={formulario} onSubmit={enviar} noValidate className={t.columna}>
+        {!regla && (
+          <section className={t.seccion} aria-labelledby="plantillas-titulo">
+            <h2 id="plantillas-titulo" className={t.tituloSeccion}>
+              Partir de una plantilla
+            </h2>
+            <div className={t.plantillas}>
+              {plantillas(categorias.data?.[0]?.id).map((p) => (
+                <button key={p.nombre} type="button" className={t.botonPlantilla} onClick={() => usarPlantilla(p)}>
+                  <strong>{p.nombre}</strong>
+                  <span>{p.texto}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
         <fieldset className={t.seccion}>
           <legend>1. Nombre</legend>
           <div className={t.grilla}>
@@ -227,7 +329,7 @@ function Formulario({ regla }: { regla?: Regla }) {
             <legend>2. Cuándo se usa</legend>
             <EditorCondiciones condiciones={condiciones} onCambiar={setCondiciones} error={errores.condiciones} />
             <Casilla checked={pasaSobre} onChange={(e) => setPasaSobre(e.target.checked)}>
-              Pasa por encima de los precios fijos
+              Tiene prioridad sobre los precios por ruta
             </Casilla>
           </fieldset>
         )}
@@ -335,13 +437,13 @@ function Formulario({ regla }: { regla?: Regla }) {
           <legend>{general ? '3' : '4'}. Límites, recargos y vigencia</legend>
           <div className={t.grilla}>
             <Campo etiqueta="Mínimo" error={errores.minimo}>
-              {(control) => <input {...control} inputMode="numeric" value={minimo} onChange={(e) => setMinimo(e.target.value)} />}
+              {(control) => <input {...control} inputMode="numeric" placeholder="Sin mínimo" value={minimo} onChange={(e) => setMinimo(e.target.value)} />}
             </Campo>
             <Campo etiqueta="Máximo" error={errores.maximo}>
-              {(control) => <input {...control} inputMode="numeric" value={maximo} onChange={(e) => setMaximo(e.target.value)} />}
+              {(control) => <input {...control} inputMode="numeric" placeholder="Sin máximo" value={maximo} onChange={(e) => setMaximo(e.target.value)} />}
             </Campo>
-            <Campo etiqueta="Redondear hacia arriba a" error={errores.redondeo} ayuda="Vacío = el de la política de cobro.">
-              {(control) => <input {...control} inputMode="numeric" value={redondeo} onChange={(e) => setRedondeo(e.target.value)} />}
+            <Campo etiqueta="Redondear hacia arriba a" error={errores.redondeo} ayuda="Vacío: el de la configuración de cobro.">
+              {(control) => <input {...control} inputMode="numeric" placeholder="Usa el general" value={redondeo} onChange={(e) => setRedondeo(e.target.value)} />}
             </Campo>
           </div>
           <div className={t.grilla}>
@@ -390,12 +492,12 @@ function Formulario({ regla }: { regla?: Regla }) {
         </fieldset>
 
         {generales.length > 0 && <Aviso tipo="error">{generales.join(' ')}</Aviso>}
-        <div className={t.pie}>
+        <div className={`${t.pie} ${t.barraFija}`}>
           <Link className={panel.botonSecundario} to="/tarifas?pestana=reglas">
             Cancelar
           </Link>
           <Boton type="submit" cargando={guardar.isPending}>
-            Guardar en el borrador
+            Guardar
           </Boton>
         </div>
       </form>
@@ -403,13 +505,18 @@ function Formulario({ regla }: { regla?: Regla }) {
       <aside className={t.lateral} aria-labelledby="asi-queda">
         <h2 id="asi-queda">Así queda</h2>
         <p className={t.frase}>
-          {general ? 'Cuando ninguna otra regla calza' : condiciones.length ? `Cuando se cumple «${condiciones.map((c) => condicionEnTexto(c, nombres)).join('» y «')}»` : 'En todos los viajes'}
-          {!general && pasaSobre ? ', aunque haya precio fijo' : ''}, cobra <strong>{cobraEnTexto(borrador)}</strong>.
+          {general ? 'Cuando ninguna otra regla aplica' : condiciones.length ? `Cuando se cumple «${condiciones.map((c) => condicionEnTexto(c, nombres)).join('» y «')}»` : 'En todos los viajes'}
+          {!general && pasaSobre ? ', aunque haya precio por ruta' : ''}, cobra <strong>{cobraEnTexto(borrador)}</strong>.
         </p>
-        {ejemplo !== null && (
-          <p className={t.ayuda}>
-            Ejemplo: un viaje de 10 km y 20 minutos cuesta <strong>{pesos(ejemplo)}</strong> antes de recargos.
+        {formula === 'HEREDADA' || formula === 'TABLA' ? (
+          <p className={t.ayuda}>El monto depende de las otras reglas o de la ruta: pruébalo en «Prueba un viaje» de la pestaña Reglas.</p>
+        ) : ejemplo?.total != null ? (
+          <p className={t.ejemploMotor}>
+            Ejemplo: un viaje de {String(ejemplo.km).replace('.0', '')} km y {ejemplo.minutos} minutos
+            {formula === 'POR_HORA' ? ` (${String(ejemplo.horas).replace('.0', '')} horas)` : ''} cuesta <strong>{pesos(ejemplo.total)}</strong> antes de recargos.
           </p>
+        ) : (
+          <p className={t.ayuda}>Completa los montos para ver un ejemplo en pesos.</p>
         )}
         <p className={t.ayuda}>El pasajero lo ve como «{nombrePublico.trim() || nombre.trim() || 'Tarifa'}».</p>
         {avisosRegla.length > 0 && (

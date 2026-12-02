@@ -1,12 +1,15 @@
 /** CC-28 (HU-85, CP-82): precio de la reserva en el panel, km de la ruta, precio manual y bandeja de ajustes. */
 
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { UseQueryResult } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { components } from '../../api/esquema';
 import { montarPanel } from '../../pruebas/montar';
 import { ServidorAuthFalso } from '../../pruebas/servidorAuthFalso';
 import { viajeDePrueba } from '../../pruebas/servidorViajesFalso';
+import type { PrecioEstimado } from './api';
+import { PrecioEnVivo } from './PrecioEnVivo';
 
 type Cotizacion = components['schemas']['CotizacionViaje'];
 type Linea = Cotizacion['lineas'][number];
@@ -84,7 +87,7 @@ function cuerpos(viajes: ReturnType<typeof montarPanel>['viajes'], ruta: string)
 describe('precio en el detalle', () => {
   it('muestra el estado, de dónde sale, el desglose y lo que se cobra', async () => {
     const { tarjeta } = await abrir(cotizacion());
-    expect(await within(tarjeta).findByText('Precio fijo', { selector: 'span' })).toBeInTheDocument();
+    expect(await within(tarjeta).findByText('Precio confirmado', { selector: 'span' })).toBeInTheDocument();
     expect(within(tarjeta).getByText(/«Aeropuerto → Providencia» · versión 2/)).toBeInTheDocument();
     const desglose = within(tarjeta).getByRole('list', { name: 'Desglose' });
     expect(within(desglose).getByText('Retiro en aeropuerto')).toBeInTheDocument();
@@ -103,7 +106,7 @@ describe('precio en el detalle', () => {
     });
     expect(await within(tarjeta).findByText(/Faltan los km del viaje/)).toBeInTheDocument();
     expect(within(tarjeta).getByRole('link', { name: 'Ingresar los km' })).toHaveAttribute('href', '/reservas/8/editar');
-    expect(within(tarjeta).getByText('—')).toBeInTheDocument();
+    expect(within(tarjeta).getByText('Sin precio hasta ingresar los km', { selector: 'strong' })).toBeInTheDocument();
   });
 
   it('aprueba un ajuste pendiente del conductor', async () => {
@@ -159,7 +162,7 @@ describe('bandeja de ajustes', () => {
     contexto.viajes.ajustesPendientes = [
       { ...linea({ id: 3, tipo: 'AJUSTE', concepto: 'Tiempo de espera', motivo: 'Tiempo de espera', monto: 8000, aplicado_por: 'CONDUCTOR', estado: 'PENDIENTE_APROBACION' }), viaje: 8, conductor: 'Carla Conductora', total_calculado: 23000 },
     ];
-    expect(await screen.findByText('Precio por calcular')).toBeInTheDocument();
+    expect(await screen.findByText('Sin precio hasta ingresar los km')).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('link', { name: '1 ajuste por aprobar' }));
     const tabla = await screen.findByRole('table', { name: 'Ajustes por aprobar' });
     expect(within(tabla).getByText('Carla Conductora')).toBeInTheDocument();
@@ -215,5 +218,67 @@ describe('km y minutos en el formulario', () => {
     await userEvent.clear(km);
     await userEvent.click(screen.getByRole('button', { name: /Guardar/ }));
     await waitFor(() => expect(cuerpos(viajes, 'PATCH /api/viajes/8/')).toEqual([{ km_estimados: null }]));
+  });
+});
+
+describe('pulido de Tarifas: precio en vivo, ajustes por aprobar', () => {
+  const PUNTO_A = { lat: -33.39, lon: -70.79 };
+  const PUNTO_B = { lat: -33.41, lon: -70.57 };
+  const consulta = (data: Partial<PrecioEstimado> | undefined) => ({ data, isError: false, isFetching: false }) as unknown as UseQueryResult<PrecioEstimado>;
+  const confirmado = {
+    sin_tarifa: false,
+    queda: 'CONFIRMADO' as const,
+    pide_km: false,
+    cotizacion: { total: 25000, origen_precio: 'PRECIO_FIJO', nombre: 'Precio por ruta Aeropuerto → Las Condes', por_calcular: null, lineas: [{ concepto: 'Aeropuerto → Las Condes', monto: 25000, cantidad: 1 }] },
+  } as unknown as PrecioEstimado;
+
+  it('sin puntos pide elegir las sugerencias; sin tarifa lo dice', () => {
+    const { rerender } = render(<PrecioEnVivo precio={consulta(undefined)} origen={null} destino={null} />);
+    expect(screen.getByText(/Elige el origen y el destino/)).toBeInTheDocument();
+    rerender(<PrecioEnVivo precio={consulta({ sin_tarifa: true, cotizacion: null, queda: null, pide_km: false })} origen={PUNTO_A} destino={PUNTO_B} />);
+    expect(screen.getByText(/aún no publica una tarifa/)).toBeInTheDocument();
+  });
+
+  it('confirmado: total, de dónde sale, desglose y la ruta en Google Maps', () => {
+    render(<PrecioEnVivo precio={consulta(confirmado)} origen={PUNTO_A} destino={PUNTO_B} />);
+    expect(screen.getByText('$25.000', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByText('Queda confirmado al confirmar la reserva.')).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Desglose del precio' })).getByText('Aeropuerto → Las Condes')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Ver ruta en Google Maps/ })).toHaveAttribute(
+      'href',
+      'https://www.google.com/maps/dir/?api=1&origin=-33.39,-70.79&destination=-33.41,-70.57',
+    );
+  });
+
+  it('por km: estimado al terminar, o sin precio y con el aviso de ingresar los km', () => {
+    const { rerender } = render(<PrecioEnVivo precio={consulta({ ...confirmado, queda: 'AL_TERMINAR' })} origen={PUNTO_A} destino={PUNTO_B} />);
+    expect(screen.getByText(/Precio estimado: queda confirmado al terminar/)).toBeInTheDocument();
+    rerender(
+      <PrecioEnVivo
+        precio={consulta({ sin_tarifa: false, queda: 'POR_CALCULAR', pide_km: true, cotizacion: { ...confirmado.cotizacion!, por_calcular: 'Faltan los km del viaje.' } })}
+        origen={PUNTO_A}
+        destino={PUNTO_B}
+      />,
+    );
+    expect(screen.getByText('Sin precio hasta ingresar los km')).toBeInTheDocument();
+    expect(screen.getByText('Esta tarifa cobra por km: ingresa los km y minutos de la ruta.')).toBeInTheDocument();
+  });
+
+  it('el detalle dice cuánto se cobra si se aprueba el ajuste', async () => {
+    const { tarjeta } = await abrir(
+      cotizacion({ lineas: [linea({}), linea({ id: 2, tipo: 'AJUSTE', monto: 3000, estado: 'PENDIENTE_APROBACION', aplicado_por: 'CONDUCTOR', motivo: 'Tiempo de espera' })] }),
+    );
+    expect(await within(tarjeta).findByText(/si se aprueba el ajuste/)).toHaveTextContent(/A cobrar \$\d[\d.]* · \$\d[\d.]* si se aprueba el ajuste/);
+  });
+
+  it('el menú y el Inicio avisan los ajustes por aprobar', async () => {
+    const servidor = new ServidorAuthFalso();
+    const contexto = montarPanel('/', { servidor });
+    contexto.viajes.ajustesPendientes = [
+      { ...linea({ id: 3, tipo: 'AJUSTE', concepto: 'Tiempo de espera', motivo: 'Tiempo de espera', monto: 3000, aplicado_por: 'CONDUCTOR', estado: 'PENDIENTE_APROBACION' }), viaje: 8, conductor: 'Carla Conductora', total_calculado: 23000 },
+    ];
+    const menu = await screen.findByRole('navigation', { name: 'Menú principal' });
+    expect(await within(menu).findByText(/1 por aprobar/)).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: '1 ajuste de conductor espera aprobación · Revisar' })).toHaveAttribute('href', '/reservas/ajustes');
   });
 });

@@ -7,6 +7,7 @@ import { hoy } from '../hora/hora';
 import { tieneModulo } from '../rutas/tabla';
 import { useSesion } from '../sesion/SesionProvider';
 import { TEXTO_FASE, type FaseIndicadores } from './conexionIndicadores';
+import { AvisoAjustesPorAprobar } from '../reservas/precio/AjustesPorAprobar';
 import { Indicadores } from './Indicadores';
 import estilos from './Inicio.module.css';
 
@@ -86,6 +87,7 @@ export function Inicio() {
       </header>
 
       {aviso && <Aviso tipo="error">{aviso}</Aviso>}
+      {conReservas && <AvisoAjustesPorAprobar className={estilos.avisoAjustes} />}
 
       <Indicadores alCambiarFase={setFase} />
 
