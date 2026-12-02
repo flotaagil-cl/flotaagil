@@ -560,6 +560,8 @@ CTX = Contexto(
     "condicion,esperado",
     [
         ({"dato": "origen_comuna", "operador": "es", "valor": "13101"}, None),
+        ({"dato": "origen_comuna", "operador": "es", "valor": ""}, "Elige una comuna"),
+        ({"dato": "origen_zona", "operador": "es", "valor": ""}, "Elige una zona"),
         ({"dato": "destino_zona", "operador": "en", "valor": ["Oriente"]}, None),
         ({"dato": "destino_zona", "operador": "en", "valor": []}, "al menos un valor"),
         ({"dato": "destino_zona", "operador": "es", "valor": ["Oriente"]}, "un solo valor"),
@@ -579,6 +581,7 @@ CTX = Contexto(
         ({"dato": "convenio", "operador": "es", "valor": 7}, None),
         ({"dato": "convenio", "operador": "existe", "valor": "x"}, "sí o no"),
         ({"dato": "convenio", "operador": "es", "valor": 8}, "Convenio desconocido"),
+        ({"dato": "canal", "operador": "es", "valor": ""}, "Elige un canal"),
         ({"dato": "canal", "operador": "es", "valor": "FAX"}, "Canal desconocido"),
         ({"dato": "categoria", "operador": "es", "valor": 4}, "Categoría de vehículo"),
         ({"dato": "tipo_reserva", "operador": "es", "valor": "POR_HORA"}, None),

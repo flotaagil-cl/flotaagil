@@ -367,16 +367,35 @@ function Franjas() {
   );
 }
 
-function FormularioPolitica({ politica }: { politica: PoliticaPeajes }) {
+type ModoPeaje = NonNullable<PoliticaPeajes['modo']>;
+type QuienPaga = NonNullable<PoliticaPeajes['paga']>;
+
+function FormularioPolitica({
+  politica,
+  onCambioVista,
+}: {
+  politica: PoliticaPeajes;
+  onCambioVista?: (vista: { modo: ModoPeaje; paga: QuienPaga }) => void;
+}) {
   const guardar = useGuardarPoliticaPeajes();
-  const [modo, setModo] = useState(politica.modo ?? 'INCLUIDOS');
+  const [modo, setModo] = useState<ModoPeaje>(politica.modo ?? 'INCLUIDOS');
   const [montoFijo, setMontoFijo] = useState(politica.monto_fijo ? String(politica.monto_fijo) : '');
-  const [paga, setPaga] = useState(politica.paga ?? 'PASAJERO');
+  const [paga, setPaga] = useState<QuienPaga>(politica.paga ?? 'PASAJERO');
   const [reembolso, setReembolso] = useState(politica.reembolso ?? 'DESCUENTO_EN_CAJA');
   const [tope, setTope] = useState(politica.tope_sin_aprobacion ? String(politica.tope_sin_aprobacion) : '');
   const [comprobante, setComprobante] = useState(politica.requiere_comprobante ?? false);
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [listo, setListo] = useState(false);
+
+  function cambiarModo(nuevo: ModoPeaje) {
+    setModo(nuevo);
+    onCambioVista?.({ modo: nuevo, paga });
+  }
+
+  function cambiarPaga(nuevo: QuienPaga) {
+    setPaga(nuevo);
+    onCambioVista?.({ modo, paga: nuevo });
+  }
 
   function enviar(evento: FormEvent) {
     evento.preventDefault();
@@ -409,7 +428,7 @@ function FormularioPolitica({ politica }: { politica: PoliticaPeajes }) {
         <legend className="solo-lector">Cómo se cobran los peajes</legend>
         {MODOS.map((m) => (
           <label key={m.valor} className={t.modo}>
-            <input type="radio" name="modo-peajes" value={m.valor} checked={modo === m.valor} onChange={() => setModo(m.valor)} />
+            <input type="radio" name="modo-peajes" value={m.valor} checked={modo === m.valor} onChange={() => cambiarModo(m.valor)} />
             <div>
               <strong>{m.titulo}</strong>
               <span>{m.texto}</span>
@@ -437,7 +456,7 @@ function FormularioPolitica({ politica }: { politica: PoliticaPeajes }) {
           <Segmentado
             etiqueta="¿Quién los paga?"
             valor={paga}
-            onCambiar={setPaga}
+            onCambiar={cambiarPaga}
             opciones={[
               { valor: 'PASAJERO', texto: 'El pasajero' },
               { valor: 'EMPRESA', texto: 'La empresa' },
@@ -469,7 +488,10 @@ function FormularioPolitica({ politica }: { politica: PoliticaPeajes }) {
 
 export function Peajes() {
   const politica = usePoliticaPeajes();
-  const modo = politica.data?.modo ?? 'INCLUIDOS';
+  const [vista, setVista] = useState<{ modo: ModoPeaje; paga: QuienPaga } | null>(null);
+  const modoGuardado = politica.data?.modo ?? 'INCLUIDOS';
+  const modoVista = vista?.modo ?? modoGuardado;
+  const pagaVista = vista?.paga ?? politica.data?.paga ?? 'PASAJERO';
   return (
     <div className={t.conLateral}>
       <div className={t.columna}>
@@ -478,9 +500,9 @@ export function Peajes() {
         ) : politica.isError ? (
           <Aviso tipo="error">{mensajeDeError(politica.error, 'la política de peajes')}</Aviso>
         ) : (
-          <FormularioPolitica politica={politica.data} />
+          <FormularioPolitica politica={politica.data} onCambioVista={setVista} />
         )}
-        {modo === 'ESTIMADOS' && (
+        {modoGuardado === 'ESTIMADOS' && (
           <>
             <Porticos />
             <Tramos />
@@ -491,9 +513,9 @@ export function Peajes() {
       <aside className={t.lateral} aria-labelledby="en-un-viaje">
         <h2 id="en-un-viaje">En un viaje</h2>
         <p className={t.ayuda}>
-          {modo === 'INCLUIDOS'
+          {modoVista === 'INCLUIDOS'
             ? 'El precio ya incluye los peajes: el total no cambia y no hay nada que rendir aparte.'
-            : politica.data?.paga === 'EMPRESA'
+            : pagaVista === 'EMPRESA'
               ? 'Los peajes no se suman al cobro del pasajero. En el cierre de caja se muestran aparte para devolvérselos al conductor.'
               : 'Los peajes se suman al total que cobra el conductor y aparecen en el desglose.'}
         </p>

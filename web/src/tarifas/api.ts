@@ -164,8 +164,16 @@ export function useEditarBorrador() {
 
 export function useDescartarBorrador() {
   const api = useApi();
-  const refrescar = useRefrescar();
-  return useMutation({ mutationFn: () => sinCuerpo(api.DELETE('/api/tarifas/borrador/')), onSuccess: refrescar });
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: () => sinCuerpo(api.DELETE('/api/tarifas/borrador/')),
+    onSuccess: async () => {
+      // Quita el borrador y la revisión en caché antes de invalidar para evitar refetch 404 y avisos viejos.
+      cliente.setQueryData<ResumenTarifas>([...CLAVE, 'resumen'], (prev) => (prev ? { ...prev, borrador: null } : prev));
+      cliente.removeQueries({ queryKey: [...CLAVE, 'revision'] });
+      await cliente.invalidateQueries({ queryKey: CLAVE });
+    },
+  });
 }
 
 export function useComunas() {
@@ -190,11 +198,13 @@ export function useCategorias() {
 export function useRevision(activa: boolean) {
   const api = useApi();
   const resumen = useResumen();
-  return useQuery({
+  const hayBorrador = Boolean(resumen.data?.borrador);
+  const consulta = useQuery({
     queryKey: [...CLAVE, 'revision'],
     queryFn: () => resultado(api.GET('/api/tarifas/validar/')),
-    enabled: activa && Boolean(resumen.data?.borrador),
+    enabled: activa && hayBorrador,
   });
+  return hayBorrador ? consulta : { ...consulta, data: undefined };
 }
 
 export function useSimular() {
