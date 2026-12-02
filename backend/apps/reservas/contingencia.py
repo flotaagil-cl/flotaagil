@@ -152,6 +152,10 @@ def crear(empresa, datos: dict, *, usuario, geocodificador=None) -> Viaje:
             PagoViaje.objects.create(
                 viaje=viaje, metodo=datos["metodo"], monto=datos["monto"], registrado_en=datos["termino_en"]
             )
+            # CC-28 (DC-93): con tarifa vigente, el precio es el de la hoja (origen MANUAL).
+            from .cotizacion import en_contingencia
+
+            en_contingencia(viaje, datos["monto"])
         else:
             HistorialEstado.objects.create(
                 estado_anterior=None,

@@ -124,6 +124,14 @@ class AcompananteSerializer(serializers.Serializer):
     correo = serializers.CharField(allow_blank=True)
 
 
+class PrecioResumenSerializer(serializers.Serializer):
+    estado = serializers.CharField(help_text="ESTIMADA, FIJA o POR_CALCULAR")
+    origen = serializers.CharField(allow_null=True)
+    nombre = serializers.CharField()
+    por_calcular = serializers.CharField(allow_null=True)
+    total = serializers.IntegerField()
+
+
 class ViajeSerializer(serializers.ModelSerializer):
     pasajero = PasajeroResumenSerializer()
     acompanantes = AcompananteSerializer(many=True, read_only=True)
@@ -140,6 +148,8 @@ class ViajeSerializer(serializers.ModelSerializer):
     destino = serializers.SerializerMethodField()
     editable = serializers.SerializerMethodField()
     cancelable = serializers.SerializerMethodField()
+    # CC-28 (HU-83): el estado del precio para la lista («por calcular», origen y nombre).
+    precio = serializers.SerializerMethodField()
 
     class Meta:
         model = Viaje
@@ -183,6 +193,11 @@ class ViajeSerializer(serializers.ModelSerializer):
             "pasajero_correo",
             "acompanantes",
             "grupo",
+            # CC-28 (DC-89, DC-90).
+            "km_estimados",
+            "minutos_estimados",
+            "categoria_pedida",
+            "precio",
         ]
 
     @extend_schema_field(serializers.BooleanField())
@@ -220,6 +235,19 @@ class ViajeSerializer(serializers.ModelSerializer):
     @extend_schema_field(UbicacionSerializer)
     def get_destino(self, viaje):
         return _ubicacion(viaje.destino_dir, viaje.destino_geo)
+
+    @extend_schema_field(PrecioResumenSerializer(allow_null=True))
+    def get_precio(self, viaje):
+        cotizacion = getattr(viaje, "cotizacion", None)
+        if cotizacion is None:
+            return None
+        return {
+            "estado": cotizacion.estado,
+            "origen": cotizacion.origen,
+            "nombre": cotizacion.nombre,
+            "por_calcular": cotizacion.por_calcular,
+            "total": cotizacion.total_calculado,
+        }
 
     def get_editable(self, viaje) -> bool:
         return viaje.estado in estados.EDITABLES
@@ -334,6 +362,28 @@ def numero_de_salida(**opciones):
 
 
 @extend_schema_field(OpenApiTypes.INT)
+class _CategoriaDeLaEmpresa(serializers.PrimaryKeyRelatedField):
+    """CC-28 (DC-90): solo categorías activas de la empresa del usuario (RN-13)."""
+
+    def get_queryset(self):
+        from apps.flota.models import CategoriaVehiculo
+
+        empresa_id = self.context["request"].user.empresa_id
+        return CategoriaVehiculo.objects.filter(empresa_id=empresa_id, activa=True)
+
+
+def km_de_ruta():
+    """CC-28 (DC-89): km de la ruta que el despachador saca de un mapa."""
+    return serializers.DecimalField(
+        max_digits=6, decimal_places=1, min_value=0, required=False, allow_null=True
+    )
+
+
+def minutos_de_ruta():
+    return serializers.IntegerField(min_value=0, max_value=1440, required=False, allow_null=True)
+
+
+@extend_schema_field(OpenApiTypes.INT)
 class _ConvenioDeLaEmpresa(serializers.PrimaryKeyRelatedField):
     """Solo convenios activos de la empresa del usuario (RN-08, RN-13)."""
 
@@ -344,6 +394,10 @@ class _ConvenioDeLaEmpresa(serializers.PrimaryKeyRelatedField):
 
 
 class ViajeCrearSerializer(serializers.Serializer):
+    # CC-28: km y minutos de la ruta y la categoría pedida (vacía = «Todos»).
+    km_estimados = km_de_ruta()
+    minutos_estimados = minutos_de_ruta()
+    categoria_pedida = _CategoriaDeLaEmpresa(required=False, allow_null=True)
     pasajero = PasajeroEntradaSerializer()
     canal = serializers.ChoiceField(
         choices=[Canal.TELEFONO, Canal.WHATSAPP, Canal.CONVENIO], default=Canal.TELEFONO
@@ -392,6 +446,10 @@ class ViajeCrearSerializer(serializers.Serializer):
 
 
 class ViajeEditarSerializer(serializers.Serializer):
+    # CC-28: km y minutos de la ruta y la categoría pedida (vacía = «Todos»).
+    km_estimados = km_de_ruta()
+    minutos_estimados = minutos_de_ruta()
+    categoria_pedida = _CategoriaDeLaEmpresa(required=False, allow_null=True)
     sentido = serializers.ChoiceField(choices=Sentido.choices, required=False)
     origen_dir = serializers.CharField(max_length=200, required=False)
     destino_dir = serializers.CharField(max_length=200, required=False)

@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/ajustes-pendientes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ajustes y peajes que esperan aprobación */
+        get: operations["ajustes_pendientes_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/alertas/": {
         parameters: {
             query?: never;
@@ -257,6 +274,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/viajes/{id}/comprobante/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Subir la foto de un comprobante
+         * @description CC-28 (HU-83, DC-100): la foto del comprobante de un peaje o un ajuste, antes de finalizar.
+         */
+        post: operations["app_viajes_comprobante_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app/viajes/{id}/en-camino/": {
         parameters: {
             query?: never;
@@ -285,7 +322,7 @@ export interface paths {
         put?: never;
         /**
          * Finalizar el viaje con el pago (RN-10)
-         * @description Método y monto obligatorios. El conductor queda Disponible.
+         * @description Método y monto obligatorios. El conductor queda Disponible. CC-28: con tarifa, el monto se valida contra la política de cobro; un ajuste sobre el tope responde 409 `ajuste_pendiente` hasta que el despacho lo resuelva o venza la espera.
          */
         post: operations["app_viajes_finalizar_create"];
         delete?: never;
@@ -2782,6 +2819,26 @@ export interface paths {
         patch: operations["viajes_partial_update"];
         trace?: never;
     };
+    "/api/viajes/{id}/ajustes/{linea}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aprobar o rechazar un ajuste del conductor
+         * @description DC-98: el despacho aprueba o rechaza (con motivo) el ajuste del conductor que supera el tope.
+         */
+        post: operations["viajes_ajustes_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/viajes/{id}/asignar/": {
         parameters: {
             query?: never;
@@ -2886,6 +2943,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/viajes/{id}/cotizacion/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Precio del viaje con su desglose */
+        get: operations["viajes_cotizacion_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/viajes/{id}/descartar-recogida/": {
         parameters: {
             query?: never;
@@ -2920,6 +2994,43 @@ export interface paths {
          * @description HU-05: solo con el pasajero a bordo, si el conductor no puede hacerlo desde la app. Anular exige motivo; cerrar exige además método y monto (RN-10). Queda en auditoría con el responsable (RN-11).
          */
         post: operations["viajes_forzar_cierre_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/viajes/{id}/lineas/{linea}/comprobante/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Foto del comprobante de una línea */
+        get: operations["viajes_lineas_comprobante_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/viajes/{id}/precio-manual/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fijar el precio a mano
+         * @description Si el precio ya estaba fijo, la diferencia queda como corrección. Queda en auditoría.
+         */
+        post: operations["viajes_precio_manual_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3055,6 +3166,48 @@ export interface components {
          * @enum {string}
          */
         AjusteConductorEnum: "NINGUNO" | "CON_MOTIVO" | "LIBRE";
+        AjusteEnEspera: {
+            linea: number;
+            monto: number;
+            /** @description PENDIENTE_APROBACION o RECHAZADO */
+            estado: string;
+            motivo_resolucion: string | null;
+            /** Format: date-time */
+            espera_hasta: string;
+        };
+        AjusteEnEsperaRespuesta: {
+            /** @description `ajuste_pendiente` */
+            code: string;
+            detail: string;
+            linea: number;
+            /**
+             * Format: date-time
+             * @description Desde esta hora se puede finalizar sin la aprobación
+             */
+            espera_hasta: string;
+        };
+        AjustePendiente: {
+            readonly id: number;
+            tipo: components["schemas"]["TipoLineaEnum"];
+            concepto: string;
+            cantidad?: number;
+            /** @description Con signo (CLP) */
+            monto: number;
+            aplicado_por?: components["schemas"]["AplicadoPorEnum"];
+            visible_pasajero?: boolean;
+            motivo?: string | null;
+            estado?: components["schemas"]["EstadoLineaEnum"];
+            readonly tiene_comprobante: boolean;
+            readonly resuelto_por: string | null;
+            /** Format: date-time */
+            resuelto_en?: string | null;
+            motivo_resolucion?: string | null;
+            /** Format: date-time */
+            readonly creado_en: string;
+            readonly viaje: number;
+            readonly conductor: string;
+            readonly total_calculado: number;
+        };
         AlertaVuelo: {
             readonly id: number;
             readonly viaje: number;
@@ -3086,6 +3239,14 @@ export interface components {
          * @enum {string}
          */
         AplicaEnum: "AUTOMATICO" | "DESPACHO" | "PASAJERO" | "CONDUCTOR";
+        /**
+         * @description * `SISTEMA` - Sistema
+         *     * `DESPACHO` - Despacho
+         *     * `PASAJERO` - Pasajero
+         *     * `CONDUCTOR` - Conductor
+         * @enum {string}
+         */
+        AplicadoPorEnum: "SISTEMA" | "DESPACHO" | "PASAJERO" | "CONDUCTOR";
         AprobacionRequest: {
             /** @description HU-53: ajusta los correos autorizados al aprobar (correos exactos o «@dominio.cl») */
             correos_autorizados?: string[];
@@ -3234,6 +3395,25 @@ export interface components {
             p256dh: string;
             auth: string;
         };
+        /** @description CC-28 (HU-83): el precio como lo ve el conductor y lo que puede cambiar al cobrar. */
+        CobroParaLaApp: {
+            /** @description ESTIMADA, FIJA o POR_CALCULAR */
+            estado: string;
+            origen: string | null;
+            nombre: string;
+            fuente_km: string | null;
+            por_calcular: string | null;
+            total: number;
+            cobro_esperado: number;
+            lineas: components["schemas"]["LineaParaLaApp"][];
+            /** @description NINGUNO, LIBRE o CON_MOTIVO */
+            ajuste_conductor: string;
+            tope_ajuste: number;
+            motivos_ajuste: string[];
+            recargos_conductor: components["schemas"]["RecargoParaLaApp"][];
+            peajes: components["schemas"]["PeajesParaLaApp"] | null;
+            ajuste_pendiente: components["schemas"]["AjusteEnEspera"] | null;
+        };
         Columna: {
             clave: string;
             titulo: string;
@@ -3249,6 +3429,16 @@ export interface components {
          * @enum {string}
          */
         ColumnaTipoEnum: "texto" | "entero" | "pesos" | "fecha" | "fecha_hora" | "porcentaje";
+        ComprobanteGuardado: {
+            comprobante: string;
+        };
+        ComprobanteRequest: {
+            /**
+             * Format: binary
+             * @description Foto JPG, PNG o WebP, hasta 5 MB
+             */
+            archivo: string;
+        };
         Comuna: {
             /** @description Código Único Territorial (CUT) */
             codigo: string;
@@ -3518,6 +3708,41 @@ export interface components {
             destino_zonas: string[];
             feriado: boolean;
         };
+        CotizacionViaje: {
+            readonly id: number;
+            readonly version: number | null;
+            readonly lineas: components["schemas"]["LineaCobro"][];
+            /** @description Total más recargos y peajes del conductor y ajustes aplicados */
+            readonly cobro_esperado: number;
+            estado: components["schemas"]["EstadoCotizacionEnum"];
+            /** @description Motivo, si faltan datos */
+            por_calcular?: string | null;
+            origen?: (components["schemas"]["OrigenEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** Format: int64 */
+            referencia_id?: number | null;
+            nombre?: string;
+            nombre_publico?: string;
+            origen_comuna?: string | null;
+            destino_comuna?: string | null;
+            metros?: number | null;
+            minutos?: number | null;
+            fuente_km?: string | null;
+            base?: number;
+            recargos?: number;
+            descuento?: number;
+            redondeo?: number;
+            subtotal?: number;
+            peajes?: number;
+            /** @description Lo que debe cobrar el conductor (CLP) */
+            total_calculado?: number;
+            peajes_los_paga?: string;
+            ajuste_conductor?: string;
+            tope_ajuste?: number;
+            /** Format: date-time */
+            calculada_en: string;
+            /** Format: date-time */
+            fijada_en?: string | null;
+        };
         /** @description HU-35: cuenta opcional del pasajero en la empresa del portal. */
         CrearCuentaRequest: {
             nombre: string;
@@ -3616,6 +3841,13 @@ export interface components {
          */
         EstadoConvenioEnum: "EN_REVISION" | "APROBADO" | "RECHAZADO" | "INACTIVO";
         /**
+         * @description * `ESTIMADA` - Estimada
+         *     * `FIJA` - Fija
+         *     * `POR_CALCULAR` - Por calcular
+         * @enum {string}
+         */
+        EstadoCotizacionEnum: "ESTIMADA" | "FIJA" | "POR_CALCULAR";
+        /**
          * @description * `QUEUED` - En cola
          *     * `SENT` - Enviado
          *     * `DELIVERED` - Entregado
@@ -3624,6 +3856,13 @@ export interface components {
          * @enum {string}
          */
         EstadoEntregaEnum: "QUEUED" | "SENT" | "DELIVERED" | "READ" | "FAILED";
+        /**
+         * @description * `APLICADO` - Aplicado
+         *     * `PENDIENTE_APROBACION` - Pendiente de aprobación
+         *     * `RECHAZADO` - Rechazado
+         * @enum {string}
+         */
+        EstadoLineaEnum: "APLICADO" | "PENDIENTE_APROBACION" | "RECHAZADO";
         EstadoViaje: {
             viaje: number;
             estado: string;
@@ -3682,6 +3921,10 @@ export interface components {
             metodo: components["schemas"]["MetodoEnum"];
             /** @description Monto cobrado en CLP */
             monto: number;
+            motivo?: string;
+            recargos?: components["schemas"]["RecargoConductorRequest"][];
+            peajes_reales?: number | null;
+            comprobante?: string | null;
         };
         /**
          * @description * `FIJO` - Precio fijo
@@ -3839,6 +4082,31 @@ export interface components {
             monto: number;
             aplicado_por: string;
             visible_pasajero: boolean;
+        };
+        LineaCobro: {
+            readonly id: number;
+            tipo: components["schemas"]["TipoLineaEnum"];
+            concepto: string;
+            cantidad?: number;
+            /** @description Con signo (CLP) */
+            monto: number;
+            aplicado_por?: components["schemas"]["AplicadoPorEnum"];
+            visible_pasajero?: boolean;
+            motivo?: string | null;
+            estado?: components["schemas"]["EstadoLineaEnum"];
+            readonly tiene_comprobante: boolean;
+            readonly resuelto_por: string | null;
+            /** Format: date-time */
+            resuelto_en?: string | null;
+            motivo_resolucion?: string | null;
+            /** Format: date-time */
+            readonly creado_en: string;
+        };
+        LineaParaLaApp: {
+            tipo: string;
+            concepto: string;
+            monto: number;
+            estado: string;
         };
         LoginRequest: {
             /** Format: email */
@@ -4053,6 +4321,14 @@ export interface components {
          * @enum {string}
          */
         OrigenCancelacionEnum: "PASAJERO" | "DESPACHADOR" | "ADMINISTRADOR" | "SUPERVISOR" | "SISTEMA" | "NO_CONFIRMADA" | "CONVENIO";
+        /**
+         * @description * `PRECIO_FIJO` - Precio fijo
+         *     * `REGLA` - Regla
+         *     * `GENERAL` - Regla general
+         *     * `MANUAL` - Manual
+         * @enum {string}
+         */
+        OrigenEnum: "PRECIO_FIJO" | "REGLA" | "GENERAL" | "MANUAL";
         /**
          * @description * `PASAJERO` - El pasajero
          *     * `EMPRESA` - La empresa
@@ -4449,6 +4725,10 @@ export interface components {
             activo?: boolean;
         };
         PatchedViajeEditarRequest: {
+            /** Format: decimal */
+            km_estimados?: string | null;
+            minutos_estimados?: number | null;
+            categoria_pedida?: number | null;
             sentido?: components["schemas"]["SentidoEnum"];
             origen_dir?: string;
             destino_dir?: string;
@@ -4476,6 +4756,11 @@ export interface components {
             /** @description Códigos CUT */
             comunas?: string[];
             geocerca?: number | null;
+        };
+        PeajesParaLaApp: {
+            modo: string;
+            paga: string;
+            requiere_comprobante: boolean;
         };
         /** @description HU-42: con cuenta, la respuesta trae el número de la reserva (el pasajero solo ve las suyas). */
         PedidoRecibido: {
@@ -4629,6 +4914,18 @@ export interface components {
             categoria?: number | null;
             recargos?: number[];
         };
+        PrecioManualRequest: {
+            monto: number;
+            motivo: string;
+        };
+        PrecioResumen: {
+            /** @description ESTIMADA, FIJA o POR_CALCULAR */
+            estado: string;
+            origen: string | null;
+            nombre: string;
+            por_calcular: string | null;
+            total: number;
+        };
         PrivacidadAceptada: {
             /** Format: date-time */
             aceptada_en: string;
@@ -4687,10 +4984,21 @@ export interface components {
             activo?: boolean;
             orden?: number;
         };
+        RecargoConductorRequest: {
+            recargo: number;
+            cantidad?: number;
+            monto?: number;
+        };
         RecargoManualRequest: {
             recargo: number;
             cantidad?: number;
             monto?: number;
+        };
+        RecargoParaLaApp: {
+            id: number;
+            nombre: string;
+            tipo: string;
+            valor: number;
         };
         /** @description Los serializadores de contenido reciben la versión en el contexto y limitan las relaciones a ella. */
         RecargoRequest: {
@@ -4960,11 +5268,19 @@ export interface components {
             estado: components["schemas"]["EstadoViajeEnum"];
             cantidad: number;
         };
+        ResolverAjusteRequest: {
+            aprobar: boolean;
+            motivo?: string;
+        };
         RespuestaAsignacion: {
             asignacion: number;
             viaje: number;
             resultado: string;
             estado_viaje: string;
+        };
+        RespuestaCotizacion: {
+            /** @description null si se tomó sin tarifa vigente */
+            cotizacion: components["schemas"]["CotizacionViaje"] | null;
         };
         RespuestaSugerencias: {
             /** @description False si el sugeridor está en «ninguno». */
@@ -5244,6 +5560,16 @@ export interface components {
          * @enum {string}
          */
         TipoAlertaVueloEnum: "ETA_CAMBIADA" | "VUELO_CANCELADO" | "VUELO_DESVIADO" | "SIN_DATOS";
+        /**
+         * @description * `BASE` - Precio base
+         *     * `RECARGO` - Recargo
+         *     * `DESCUENTO` - Descuento
+         *     * `REDONDEO` - Redondeo
+         *     * `PEAJE` - Peaje
+         *     * `AJUSTE` - Ajuste
+         * @enum {string}
+         */
+        TipoLineaEnum: "BASE" | "RECARGO" | "DESCUENTO" | "REDONDEO" | "PEAJE" | "AJUSTE";
         /**
          * @description * `NORMAL` - NORMAL
          *     * `POR_HORA` - POR_HORA
@@ -5553,6 +5879,11 @@ export interface components {
             readonly acompanantes: components["schemas"]["Acompanante"][];
             /** Format: uuid */
             grupo?: string | null;
+            /** Format: decimal */
+            km_estimados?: string | null;
+            minutos_estimados?: number | null;
+            categoria_pedida?: number | null;
+            readonly precio: components["schemas"]["PrecioResumen"] | null;
         };
         ViajeActivo: {
             id: number;
@@ -5576,6 +5907,8 @@ export interface components {
             en_aeropuerto_a_las: string | null;
             /** @description Tarifa acordada (CLP), si la hay */
             tarifa: number | null;
+            /** @description CC-28: null si la empresa no usa tarifas */
+            cobro: components["schemas"]["CobroParaLaApp"] | null;
             /** @description El viaje pertenece a un convenio */
             convenio: boolean;
             /** @description A dónde navegar ahora: el origen hasta subir el pasajero, luego el destino */
@@ -5589,6 +5922,10 @@ export interface components {
             navegar_con: components["schemas"]["NavegarConEnum"];
         };
         ViajeCrearRequest: {
+            /** Format: decimal */
+            km_estimados?: string | null;
+            minutos_estimados?: number | null;
+            categoria_pedida?: number | null;
             pasajero: components["schemas"]["PasajeroEntradaRequest"];
             /** @default TELEFONO */
             canal: components["schemas"]["CanalPanelEnum"];
@@ -5674,6 +6011,11 @@ export interface components {
             readonly acompanantes: components["schemas"]["Acompanante"][];
             /** Format: uuid */
             grupo?: string | null;
+            /** Format: decimal */
+            km_estimados?: string | null;
+            minutos_estimados?: number | null;
+            categoria_pedida?: number | null;
+            readonly precio: components["schemas"]["PrecioResumen"] | null;
             readonly historial: components["schemas"]["Historial"][];
             /** @description Puntaje del pasajero, de 1 a 5 (RN-14) */
             readonly calificacion: number | null;
@@ -5803,6 +6145,25 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    ajustes_pendientes_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AjustePendiente"][];
+                };
+            };
+        };
+    };
     alertas_list: {
         parameters: {
             query?: {
@@ -6159,6 +6520,31 @@ export interface operations {
             };
         };
     };
+    app_viajes_comprobante_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ComprobanteRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComprobanteGuardado"];
+                };
+            };
+        };
+    };
     app_viajes_en_camino_create: {
         parameters: {
             query?: never;
@@ -6212,12 +6598,13 @@ export interface operations {
                     "application/json": components["schemas"]["EstadoViaje"];
                 };
             };
-            /** @description `estado_no_permitido`: el viaje no está en el estado previo. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AjusteEnEsperaRespuesta"];
+                };
             };
         };
     };
@@ -11129,6 +11516,34 @@ export interface operations {
             };
         };
     };
+    viajes_ajustes_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                linea: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolverAjusteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ResolverAjusteRequest"];
+                "multipart/form-data": components["schemas"]["ResolverAjusteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaCotizacion"];
+                };
+            };
+        };
+    };
     viajes_asignar_create: {
         parameters: {
             query?: never;
@@ -11333,6 +11748,27 @@ export interface operations {
             };
         };
     };
+    viajes_cotizacion_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaCotizacion"];
+                };
+            };
+        };
+    };
     viajes_descartar_recogida_create: {
         parameters: {
             query?: never;
@@ -11400,6 +11836,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    viajes_lineas_comprobante_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                linea: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+        };
+    };
+    viajes_precio_manual_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrecioManualRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PrecioManualRequest"];
+                "multipart/form-data": components["schemas"]["PrecioManualRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaCotizacion"];
+                };
             };
         };
     };

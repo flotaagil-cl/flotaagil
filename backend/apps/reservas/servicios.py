@@ -218,6 +218,9 @@ def crear_viaje(
             destino_geo=destino,
             recogida_en=datos["recogida_en"],
             tarifa=datos.get("tarifa"),
+            km_estimados=datos.get("km_estimados"),
+            minutos_estimados=datos.get("minutos_estimados"),
+            categoria_pedida=datos.get("categoria_pedida"),
             pasajeros=datos.get("pasajeros", 1),
             maletas=datos.get("maletas", 0),
             # HU-69: el portal los trae dentro de `vuelo_salida`; el panel, como campos sueltos (DC-70).
@@ -229,6 +232,10 @@ def crear_viaje(
         )
         _guardar_vuelo(viaje, vuelo)
         estados.registrar_inicial(viaje, actor=actor, usuario=usuario)
+        # CC-28 (HU-83): con tarifa vigente se cotiza; nace fijo si la reserva ya está confirmada.
+        from .cotizacion import cotizar_sin_fallar
+
+        cotizar_sin_fallar(viaje, fijar=viaje.estado != EstadoViaje.PENDIENTE_CONFIRMACION)
     return viaje
 
 
@@ -252,7 +259,11 @@ def editar_viaje(viaje: Viaje, datos: dict, *, geocodificador=None) -> Viaje:
     if "recogida_en" in datos:
         _validar_recogida(datos["recogida_en"])
 
-    campos = {k: datos[k] for k in ("sentido", "recogida_en", "tarifa") if k in datos}
+    campos = {
+        k: datos[k]
+        for k in ("sentido", "recogida_en", "tarifa", "km_estimados", "minutos_estimados", "categoria_pedida")
+        if k in datos
+    }
     # HU-69 (DC-70): vuelo de salida (hora, tipo y número), solo hacia el aeropuerto; si no, se borra.
     if sentido != Sentido.HACIA_AEROPUERTO:
         for campo in CAMPOS_SALIDA:
@@ -292,6 +303,11 @@ def editar_viaje(viaje: Viaje, datos: dict, *, geocodificador=None) -> Viaje:
             _guardar_vuelo(viaje, datos.get("vuelo"))
         if "recogida_en" in campos:
             estados._avisar_indicadores(viaje.empresa_id)  # Puede entrar o salir de las reservas del día.
+        if campos or reemplazar_vuelo:
+            # CC-28 (HU-83): un precio que aún no está fijo se recalcula; uno fijo no cambia (RN-22).
+            from .cotizacion import cotizar_sin_fallar
+
+            cotizar_sin_fallar(viaje, fijar=viaje.estado == EstadoViaje.SOLICITADO)
     return Viaje.objects.get(pk=viaje.pk)
 
 
@@ -423,6 +439,10 @@ def cerrar_forzado(viaje: Viaje, *, motivo: str, metodo: str, monto: int, usuari
     if metodo == MetodoPago.CONVENIO and viaje.convenio_id is None:
         raise ValidationError({"metodo": ["Este viaje no pertenece a un convenio."]})
     conductor = viaje.conductor
+    # CC-28 (HU-83): la diferencia contra la tarifa queda como ajuste del despacho, con el motivo.
+    from .cotizacion import en_cierre_forzado
+
+    en_cierre_forzado(viaje, monto=monto, motivo=motivo, usuario=usuario)
     PagoViaje.objects.create(viaje=viaje, metodo=metodo, monto=monto)
     viaje = estados.transicionar(
         viaje,

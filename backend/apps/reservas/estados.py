@@ -104,6 +104,11 @@ def transicionar(
             **(historial or {}),
         )
         _avisar_indicadores(actual.empresa_id)
+        if anterior == EstadoViaje.PENDIENTE_CONFIRMACION and nuevo == EstadoViaje.SOLICITADO:
+            # CC-28 (HU-83): al confirmar la reserva se fija su precio.
+            from .cotizacion import cotizar_sin_fallar
+
+            cotizar_sin_fallar(actual, fijar=True)
         # HU-65 (CC-19): «Tu viaje» del portal se actualiza en vivo.
         from .avisos_pasajero import programar_en_vivo
 

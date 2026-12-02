@@ -126,7 +126,19 @@ class Viaje(models.Model):
         default=EstadoViaje.PENDIENTE_CONFIRMACION,
         db_default=EstadoViaje.PENDIENTE_CONFIRMACION,
     )
+    # DC-95 (CC-28): espejo del total a cobrar de la cotización (COTIZACION_VIAJE), para la app y el panel.
     tarifa = models.IntegerField(null=True, blank=True, validators=[MinValueValidator(0)])
+    # DC-89 (CC-28): km y minutos de la ruta que ingresa el despachador (los saca de un mapa).
+    km_estimados = models.DecimalField(
+        max_digits=6, decimal_places=1, null=True, blank=True, validators=[MinValueValidator(0)]
+    )
+    minutos_estimados = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MaxValueValidator(1440)]
+    )
+    # DC-90 (CC-28): categoría de vehículo pedida (vacía = «Todos»); el vehículo se asigna después.
+    categoria_pedida = models.ForeignKey(
+        "flota.CategoriaVehiculo", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
     # DC-42 (HU-39): titular más acompañantes y equipaje declarados al pedir.
     pasajeros = models.PositiveSmallIntegerField(
         default=1, db_default=1, validators=[MinValueValidator(1), MaxValueValidator(MAX_PASAJEROS)]
@@ -505,3 +517,138 @@ class SuscripcionPush(models.Model):
 
     def __str__(self):
         return f"Push de {self.usuario_id}"
+
+
+# --- CC-28 (HU-83, DC-97): el precio guardado en cada viaje ------------------------------------------------
+
+
+class EstadoCotizacion(models.TextChoices):
+    ESTIMADA = "ESTIMADA", "Estimada"
+    FIJA = "FIJA", "Fija"
+    POR_CALCULAR = "POR_CALCULAR", "Por calcular"
+
+
+class OrigenPrecio(models.TextChoices):
+    PRECIO_FIJO = "PRECIO_FIJO", "Precio fijo"
+    REGLA = "REGLA", "Regla"
+    GENERAL = "GENERAL", "Regla general"
+    MANUAL = "MANUAL", "Manual"
+
+
+class CotizacionViaje(models.Model):
+    """COTIZACION_VIAJE: la foto del precio de un viaje. Una vez fija no se recalcula aunque cambie la tarifa
+    (RN-22); un ajuste o una corrección es una línea nueva (LINEA_COBRO)."""
+
+    viaje = models.OneToOneField(Viaje, on_delete=models.CASCADE, related_name="cotizacion")
+    version = models.ForeignKey(
+        "tarifas.VersionTarifa", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    estado = models.CharField(max_length=12, choices=EstadoCotizacion.choices)
+    por_calcular = models.CharField(
+        max_length=200, null=True, blank=True, help_text="Motivo, si faltan datos"
+    )
+    origen = models.CharField(max_length=11, choices=OrigenPrecio.choices, null=True, blank=True)
+    referencia_id = models.BigIntegerField(null=True, blank=True)
+    nombre = models.CharField(max_length=160, blank=True, default="")
+    nombre_publico = models.CharField(max_length=160, blank=True, default="")
+    origen_comuna = models.CharField(max_length=5, null=True, blank=True)
+    destino_comuna = models.CharField(max_length=5, null=True, blank=True)
+    metros = models.PositiveIntegerField(null=True, blank=True)
+    minutos = models.PositiveIntegerField(null=True, blank=True)
+    # «GPS» si los km y minutos vienen del recorrido real; «DESPACHADOR» si los ingresó el despacho.
+    fuente_km = models.CharField(max_length=11, null=True, blank=True)
+    base = models.IntegerField(default=0)
+    recargos = models.IntegerField(default=0)
+    descuento = models.IntegerField(default=0)
+    redondeo = models.IntegerField(default=0)
+    subtotal = models.IntegerField(default=0)
+    peajes = models.IntegerField(default=0)
+    total_calculado = models.IntegerField(default=0, help_text="Lo que debe cobrar el conductor (CLP)")
+    peajes_los_paga = models.CharField(max_length=8, default="PASAJERO")
+    # Política de cobro vigente al fijar el precio: la que valida el pago al finalizar.
+    ajuste_conductor = models.CharField(max_length=10, default="LIBRE")
+    tope_ajuste = models.PositiveIntegerField(default=0)
+    espera_aprobacion_min = models.PositiveSmallIntegerField(default=5)
+    motivos_ajuste = models.JSONField(default=list, blank=True)
+    calculada_en = models.DateTimeField()
+    fijada_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "cotizacion_viaje"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(estado__in=EstadoCotizacion.values), name="cotizacion_estado_valido"
+            ),
+            models.CheckConstraint(
+                condition=Q(estado=EstadoCotizacion.FIJA, fijada_en__isnull=False)
+                | (~Q(estado=EstadoCotizacion.FIJA) & Q(fijada_en__isnull=True)),
+                name="cotizacion_fijada_en_si_fija",
+            ),
+            models.CheckConstraint(condition=Q(total_calculado__gte=0), name="cotizacion_total_no_negativo"),
+        ]
+
+    def __str__(self):
+        return f"Cotización del viaje {self.viaje_id}: {self.total_calculado}"
+
+
+class TipoLinea(models.TextChoices):
+    BASE = "BASE", "Precio base"
+    RECARGO = "RECARGO", "Recargo"
+    DESCUENTO = "DESCUENTO", "Descuento"
+    REDONDEO = "REDONDEO", "Redondeo"
+    PEAJE = "PEAJE", "Peaje"
+    AJUSTE = "AJUSTE", "Ajuste"
+
+
+class AplicadoPor(models.TextChoices):
+    SISTEMA = "SISTEMA", "Sistema"
+    DESPACHO = "DESPACHO", "Despacho"
+    PASAJERO = "PASAJERO", "Pasajero"
+    CONDUCTOR = "CONDUCTOR", "Conductor"
+
+
+class EstadoLinea(models.TextChoices):
+    APLICADO = "APLICADO", "Aplicado"
+    PENDIENTE_APROBACION = "PENDIENTE_APROBACION", "Pendiente de aprobación"
+    RECHAZADO = "RECHAZADO", "Rechazado"
+
+
+class LineaCobro(models.Model):
+    """LINEA_COBRO: una línea del desglose. El concepto se copia (no es una referencia viva). Las líneas de un
+    viaje fijado no se editan: solo se resuelve el estado de un ajuste pendiente (RN-23)."""
+
+    cotizacion = models.ForeignKey(CotizacionViaje, on_delete=models.CASCADE, related_name="lineas")
+    tipo = models.CharField(max_length=9, choices=TipoLinea.choices)
+    concepto = models.CharField(max_length=160)
+    cantidad = models.IntegerField(default=1)
+    monto = models.IntegerField(help_text="Con signo (CLP)")
+    aplicado_por = models.CharField(max_length=9, choices=AplicadoPor.choices, default=AplicadoPor.SISTEMA)
+    visible_pasajero = models.BooleanField(default=True)
+    motivo = models.CharField(max_length=200, null=True, blank=True)
+    comprobante = models.CharField(
+        max_length=200, null=True, blank=True, help_text="Ruta en el almacenamiento"
+    )
+    estado = models.CharField(max_length=20, choices=EstadoLinea.choices, default=EstadoLinea.APLICADO)
+    resuelto_por = models.ForeignKey(
+        "cuentas.Usuario", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    resuelto_en = models.DateTimeField(null=True, blank=True)
+    motivo_resolucion = models.CharField(max_length=200, null=True, blank=True)
+    creado_en = models.DateTimeField(db_default=Now(), editable=False)
+
+    class Meta:
+        db_table = "linea_cobro"
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(condition=Q(tipo__in=TipoLinea.values), name="linea_cobro_tipo_valido"),
+            models.CheckConstraint(
+                condition=Q(estado__in=EstadoLinea.values), name="linea_cobro_estado_valido"
+            ),
+            models.CheckConstraint(
+                condition=~Q(tipo=TipoLinea.AJUSTE) | (Q(motivo__isnull=False) & ~Q(motivo="")),
+                name="linea_cobro_ajuste_con_motivo",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} {self.concepto}: {self.monto}"

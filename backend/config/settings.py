@@ -297,6 +297,10 @@ SPECTACULAR_SETTINGS = {
         "RolEnum": "apps.cuentas.models.Rol",
         "RolPanelEnum": ["ADMINISTRADOR", "DESPACHADOR"],
         "TipoVueloEnum": "apps.reservas.models.TipoVuelo",
+        # CC-28 (HU-83): el precio del viaje.
+        "TipoLineaEnum": "apps.reservas.models.TipoLinea",
+        "EstadoLineaEnum": "apps.reservas.models.EstadoLinea",
+        "EstadoCotizacionEnum": "apps.reservas.models.EstadoCotizacion",
     },
 }
 

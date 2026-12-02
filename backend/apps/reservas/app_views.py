@@ -2,6 +2,7 @@
 
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -78,9 +79,37 @@ class EstadoViajeSerializer(serializers.Serializer):
     estado = serializers.CharField()
 
 
+class RecargoConductorSerializer(serializers.Serializer):
+    recargo = serializers.IntegerField()
+    cantidad = serializers.IntegerField(min_value=0, required=False)
+    monto = serializers.IntegerField(min_value=0, max_value=MONTO_MAXIMO, required=False)
+
+
 class FinalizarSerializer(serializers.Serializer):
     metodo = serializers.ChoiceField(choices=MetodoPago.choices)
     monto = serializers.IntegerField(min_value=0, max_value=MONTO_MAXIMO, help_text="Monto cobrado en CLP")
+    # CC-28 (HU-83): motivo si cobra otro monto, recargos del conductor, peajes de costo real y comprobante.
+    motivo = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    recargos = RecargoConductorSerializer(many=True, required=False)
+    peajes_reales = serializers.IntegerField(
+        min_value=0, max_value=MONTO_MAXIMO, required=False, allow_null=True
+    )
+    comprobante = serializers.CharField(max_length=200, required=False, allow_null=True, allow_blank=True)
+
+
+class AjusteEnEsperaRespuestaSerializer(serializers.Serializer):
+    code = serializers.CharField(help_text="`ajuste_pendiente`")
+    detail = serializers.CharField()
+    linea = serializers.IntegerField()
+    espera_hasta = serializers.DateTimeField(help_text="Desde esta hora se puede finalizar sin la aprobación")
+
+
+class ComprobanteSerializer(serializers.Serializer):
+    archivo = serializers.ImageField(help_text="Foto JPG, PNG o WebP, hasta 5 MB")
+
+
+class ComprobanteGuardadoSerializer(serializers.Serializer):
+    comprobante = serializers.CharField()
 
 
 ESTADO_NO_PERMITIDO = OpenApiResponse(
@@ -125,10 +154,56 @@ class FinalizarView(_VistaViaje):
         tags=["app"],
         summary="Finalizar el viaje con el pago (RN-10)",
         request=FinalizarSerializer,
-        responses={200: EstadoViajeSerializer, 409: ESTADO_NO_PERMITIDO},
-        description="Método y monto obligatorios. El conductor queda Disponible.",
+        responses={200: EstadoViajeSerializer, 409: AjusteEnEsperaRespuestaSerializer},
+        description="Método y monto obligatorios. El conductor queda Disponible. CC-28: con tarifa, el monto "
+        "se valida contra la política de cobro; un ajuste sobre el tope responde 409 `ajuste_pendiente` "
+        "hasta que el despacho lo resuelva o venza la espera.",
     )
     def post(self, request, pk):
+        from .cotizacion import AjustePendiente, Extra
+
         entrada = FinalizarSerializer(data=request.data)
         entrada.is_valid(raise_exception=True)
-        return _respuesta(ejecucion.finalizar(pk, usuario=request.user, **entrada.validated_data))
+        datos = dict(entrada.validated_data)
+        datos["recargos"] = [
+            Extra(r["recargo"], r.get("cantidad"), r.get("monto")) for r in datos.get("recargos", [])
+        ]
+        datos["motivo"] = (datos.get("motivo") or "").strip() or None
+        datos["comprobante"] = datos.get("comprobante") or None
+        try:
+            return _respuesta(ejecucion.finalizar(pk, usuario=request.user, **datos))
+        except AjustePendiente as pendiente:
+            return Response(
+                {
+                    "code": "ajuste_pendiente",
+                    "detail": "El ajuste espera la aprobación del despacho.",
+                    "linea": pendiente.linea.pk,
+                    "espera_hasta": pendiente.espera_hasta,
+                },
+                status=409,
+            )
+
+
+class ComprobanteView(_VistaViaje):
+    """CC-28 (HU-83, DC-100): la foto del comprobante de un peaje o un ajuste, antes de finalizar."""
+
+    parser_classes = [MultiPartParser]
+
+    @extend_schema(
+        tags=["app"],
+        summary="Subir la foto de un comprobante",
+        request={"multipart/form-data": ComprobanteSerializer},
+        responses={201: ComprobanteGuardadoSerializer},
+    )
+    def post(self, request, pk):
+        from apps.reservas.models import Viaje
+
+        from .cotizacion import guardar_comprobante
+
+        viaje = Viaje.objects.filter(pk=pk, conductor__usuario=request.user).first()
+        if viaje is None or viaje.estado != "PASAJERO_A_BORDO":
+            return Response({"detail": "No encontrado."}, status=404)
+        archivo = request.FILES.get("archivo")
+        if archivo is None:
+            raise serializers.ValidationError({"archivo": ["Adjunta la foto del comprobante."]})
+        return Response({"comprobante": guardar_comprobante(viaje, archivo)}, status=201)

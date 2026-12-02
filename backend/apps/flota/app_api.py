@@ -478,6 +478,53 @@ class VueloParaLaAppSerializer(serializers.Serializer):
     estado_vuelo = serializers.CharField()
 
 
+class LineaParaLaAppSerializer(serializers.Serializer):
+    tipo = serializers.CharField()
+    concepto = serializers.CharField()
+    monto = serializers.IntegerField()
+    estado = serializers.CharField()
+
+
+class RecargoParaLaAppSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    nombre = serializers.CharField()
+    tipo = serializers.CharField()
+    valor = serializers.IntegerField()
+
+
+class PeajesParaLaAppSerializer(serializers.Serializer):
+    modo = serializers.CharField()
+    paga = serializers.CharField()
+    requiere_comprobante = serializers.BooleanField()
+
+
+class AjusteEnEsperaSerializer(serializers.Serializer):
+    linea = serializers.IntegerField()
+    monto = serializers.IntegerField()
+    estado = serializers.CharField(help_text="PENDIENTE_APROBACION o RECHAZADO")
+    motivo_resolucion = serializers.CharField(allow_null=True)
+    espera_hasta = serializers.DateTimeField()
+
+
+class CobroParaLaAppSerializer(serializers.Serializer):
+    """CC-28 (HU-83): el precio como lo ve el conductor y lo que puede cambiar al cobrar."""
+
+    estado = serializers.CharField(help_text="ESTIMADA, FIJA o POR_CALCULAR")
+    origen = serializers.CharField(allow_null=True)
+    nombre = serializers.CharField()
+    fuente_km = serializers.CharField(allow_null=True)
+    por_calcular = serializers.CharField(allow_null=True)
+    total = serializers.IntegerField()
+    cobro_esperado = serializers.IntegerField()
+    lineas = LineaParaLaAppSerializer(many=True)
+    ajuste_conductor = serializers.CharField(help_text="NINGUNO, LIBRE o CON_MOTIVO")
+    tope_ajuste = serializers.IntegerField()
+    motivos_ajuste = serializers.ListField(child=serializers.CharField())
+    recargos_conductor = RecargoParaLaAppSerializer(many=True)
+    peajes = PeajesParaLaAppSerializer(allow_null=True)
+    ajuste_pendiente = AjusteEnEsperaSerializer(allow_null=True)
+
+
 class ViajeActivoSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     estado = serializers.CharField()
@@ -497,6 +544,7 @@ class ViajeActivoSerializer(serializers.Serializer):
         help_text="HU-69: en las salidas, cuándo debe estar el pasajero en el aeropuerto",
     )
     tarifa = serializers.IntegerField(allow_null=True, help_text="Tarifa acordada (CLP), si la hay")
+    cobro = CobroParaLaAppSerializer(allow_null=True, help_text="CC-28: null si la empresa no usa tarifas")
     convenio = serializers.BooleanField(help_text="El viaje pertenece a un convenio")
     hacia = PuntoSerializer(
         help_text="A dónde navegar ahora: el origen hasta subir el pasajero, luego el destino"
@@ -535,6 +583,7 @@ class ViajeActivoView(_VistaApp):
         if viaje is None:
             return Response({"viaje": None})
         from apps.aeropuerto.informacion import en_aeropuerto_a_las
+        from apps.reservas.cotizacion import para_la_app
 
         vuelo = getattr(viaje, "vuelo", None)
         detalle_vuelo = (
@@ -564,6 +613,7 @@ class ViajeActivoView(_VistaApp):
                     "detalle_vuelo": detalle_vuelo,
                     "en_aeropuerto_a_las": en_aeropuerto_a_las(viaje, viaje.empresa.configuracion),
                     "tarifa": viaje.tarifa,
+                    "cobro": para_la_app(viaje),
                     "convenio": viaje.convenio_id is not None,
                     "hacia": destino if viaje.estado == EstadoViaje.PASAJERO_A_BORDO else origen,
                     "navegar_con": "COORDENADAS" if coordenadas_reales() else "DIRECCION",

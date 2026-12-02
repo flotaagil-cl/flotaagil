@@ -120,21 +120,51 @@ def pasajero_a_bordo(viaje_id: int, *, usuario) -> Viaje:
     return _cambiar(viaje, EstadoViaje.PASAJERO_A_BORDO, actor=Actor.CONDUCTOR, usuario=usuario)
 
 
-@transaction.atomic
-def finalizar(viaje_id: int, *, usuario, metodo: str, monto: int) -> Viaje:
-    """RN-10: ningún viaje se finaliza sin método de pago y monto. El conductor queda Disponible (RN-03)."""
-    viaje = _del_conductor(viaje_id, usuario)
-    if viaje.estado != EstadoViaje.PASAJERO_A_BORDO:
-        raise EstadoNoPermitido(f"Solo se finaliza con el pasajero a bordo; el viaje está en {viaje.estado}.")
-    if metodo == MetodoPago.CONVENIO and viaje.convenio_id is None:
-        raise ValidationError({"metodo": ["Este viaje no pertenece a un convenio."]})
-    PagoViaje.objects.create(viaje=viaje, metodo=metodo, monto=monto)
-    _avisar_a_la_app(viaje)
-    conductor_id = viaje.conductor_id
-    viaje = _cambiar(viaje, EstadoViaje.FINALIZADO, actor=Actor.CONDUCTOR, usuario=usuario)
-    Conductor.objects.filter(pk=conductor_id).update(estado=EstadoConductor.DISPONIBLE)
-    notificar_conductor(Conductor.objects.get(pk=conductor_id))
-    avisos.programar(viaje.pk, AVISO_ENCUESTA)  # HU-24: si falla, el viaje igual queda cerrado (RN-14)
+def finalizar(
+    viaje_id: int,
+    *,
+    usuario,
+    metodo: str,
+    monto: int,
+    motivo: str | None = None,
+    recargos=(),
+    peajes_reales: int | None = None,
+    comprobante: str | None = None,
+) -> Viaje:
+    """RN-10: ningún viaje se finaliza sin método de pago y monto. El conductor queda Disponible (RN-03).
+
+    CC-28 (HU-83): con tarifa, el monto se valida contra la política de cobro. Un ajuste sobre el tope se
+    guarda pendiente y se lanza `AjustePendiente` después de confirmar la transacción, sin finalizar."""
+    from .cotizacion import AjustePendiente, al_finalizar
+
+    with transaction.atomic():
+        viaje = _del_conductor(viaje_id, usuario)
+        if viaje.estado != EstadoViaje.PASAJERO_A_BORDO:
+            raise EstadoNoPermitido(
+                f"Solo se finaliza con el pasajero a bordo; el viaje está en {viaje.estado}."
+            )
+        if metodo == MetodoPago.CONVENIO and viaje.convenio_id is None:
+            raise ValidationError({"metodo": ["Este viaje no pertenece a un convenio."]})
+        pendiente = al_finalizar(
+            viaje,
+            usuario=usuario,
+            monto=monto,
+            motivo=motivo,
+            extras=recargos,
+            peajes_reales=peajes_reales,
+            comprobante=comprobante,
+        )
+        if pendiente is None:
+            PagoViaje.objects.create(viaje=viaje, metodo=metodo, monto=monto)
+            _avisar_a_la_app(viaje)
+            conductor_id = viaje.conductor_id
+            viaje = _cambiar(viaje, EstadoViaje.FINALIZADO, actor=Actor.CONDUCTOR, usuario=usuario)
+            Conductor.objects.filter(pk=conductor_id).update(estado=EstadoConductor.DISPONIBLE)
+            notificar_conductor(Conductor.objects.get(pk=conductor_id))
+            # HU-24: si falla, el viaje igual queda cerrado (RN-14).
+            avisos.programar(viaje.pk, AVISO_ENCUESTA)
+    if pendiente is not None:
+        raise AjustePendiente(*pendiente)
     return viaje
 
 
