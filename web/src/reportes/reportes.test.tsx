@@ -203,3 +203,74 @@ describe('mejoras UX/UI (CC-20)', () => {
     expect(within(contenido).getByText('Total: 1', { selector: 'tfoot *' })).toBeInTheDocument();
   });
 });
+
+describe('traslados con detalle de cobro (HU-88)', () => {
+  it('muestra las métricas contra la tarifa y la diferencia negativa', async () => {
+    const { reportes } = montar('/reportes?tipo=traslados');
+    const contenido = await tabla('Traslados con detalle de cobro');
+    const resumen = screen.getByLabelText('Resumen del reporte');
+    expect(within(resumen).getByText('Según tarifa')).toBeInTheDocument();
+    expect(within(resumen).getByText('$32.000')).toBeInTheDocument();
+    expect(within(resumen).getByText('Cobrado de menos sin motivo')).toBeInTheDocument();
+    expect(within(resumen).getByText('$1.500')).toBeInTheDocument();
+    const fila = within(contenido).getByText('Regla general').closest('tr')!;
+    expect(within(fila).getByText('−$2.000')).toBeInTheDocument();
+    expect(within(contenido).getByText('Total: 2', { selector: 'tfoot *' })).toBeInTheDocument();
+    expect(reportes.consultas[0]).toBe(`traslados?desde=${hoy()}&hasta=${hoy()}`);
+  });
+});
+
+describe('exportar Excel (HU-88)', () => {
+  async function abrir() {
+    await userEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }));
+    return screen.findByRole('dialog', { name: 'Exportar Excel' });
+  }
+
+  it('resume los filtros, ofrece las 5 hojas y descarga las elegidas', async () => {
+    const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const { reportes } = montar('/reportes?desde=2026-07-01&hasta=2026-07-31&conductor=3');
+    await tabla('Liquidación por conductor');
+    await within(screen.getByRole('combobox', { name: 'Conductor' })).findByRole('option', { name: 'Ana Conductora' });
+    const dialogo = await abrir();
+    const filtros = within(dialogo).getByLabelText('Filtros activos');
+    expect(within(filtros).getByText('01-07-2026 al 31-07-2026 (31 días)')).toBeInTheDocument();
+    expect(within(filtros).getByText('Ana Conductora')).toBeInTheDocument();
+    const casillas = within(dialogo).getAllByRole('checkbox');
+    expect(casillas).toHaveLength(5);
+    expect(within(dialogo).getByRole('checkbox', { name: /Tarifas usadas/ })).not.toBeChecked();
+    expect(within(dialogo).getByRole('checkbox', { name: /Traslados/ })).toBeChecked();
+    await userEvent.click(within(dialogo).getByRole('checkbox', { name: /Cierres de caja/ }));
+    await userEvent.click(within(dialogo).getByRole('checkbox', { name: /Tarifas usadas/ }));
+    expect(within(dialogo).getByText(/puede tardar unos segundos/)).toBeInTheDocument();
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Descargar .xlsx' }));
+    await waitFor(() => expect(clic).toHaveBeenCalled());
+    expect(reportes.descargas).toEqual([
+      'excel?desde=2026-07-01&hasta=2026-07-31&conductor=3&hojas=traslados&hojas=detalle&hojas=resumen&hojas=tarifas',
+    ]);
+    expect((clic.mock.contexts[0] as HTMLAnchorElement).download).toBe('flotaagil-traslados-2026-07-01_2026-07-31.xlsx');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('más de 31 días se explica y no deja descargar', async () => {
+    montar('/reportes?desde=2026-07-01&hasta=2026-08-01');
+    await tabla('Liquidación por conductor');
+    const dialogo = await abrir();
+    expect(within(dialogo).getByRole('alert')).toHaveTextContent('El Excel abarca hasta 31 días');
+    expect(within(dialogo).getByRole('button', { name: 'Descargar .xlsx' })).toBeDisabled();
+  });
+
+  it('sin hojas no deja descargar, y una falla se informa', async () => {
+    const { reportes } = montar();
+    reportes.siguiente('/api/reportes/excel/', { estado: 400, cuerpo: { hasta: ['El Excel abarca hasta 31 días.'] } });
+    await tabla('Liquidación por conductor');
+    const dialogo = await abrir();
+    for (const casilla of within(dialogo).getAllByRole('checkbox', { checked: true })) await userEvent.click(casilla);
+    expect(within(dialogo).getByText('Elige al menos una hoja.')).toBeInTheDocument();
+    expect(within(dialogo).getByRole('button', { name: 'Descargar .xlsx' })).toBeDisabled();
+    await userEvent.click(within(dialogo).getByRole('checkbox', { name: /Resumen/ }));
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Descargar .xlsx' }));
+    expect(await within(dialogo).findByRole('alert')).toBeInTheDocument();
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});

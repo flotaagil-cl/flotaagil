@@ -7,13 +7,17 @@ Cada reporte define sus columnas, y con ellas se arman la pantalla y el CSV: se 
 - Los cierres forzados (HU-05) entran a la liquidación, identificados como tales.
 
 DC-29 detalla estas definiciones.
+
+CC-28 (HU-88, DC-104): «Traslados con detalle de cobro» (los finalizados con recogida en el periodo, contra su
+tarifa) y columnas de tarifa en liquidación, facturación e historial. Esas columnas son de la pantalla: el CSV
+de los reportes que ya existían sigue igual.
 """
 
 import csv
 import io
 from datetime import date, datetime
 
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Prefetch
 from django.db.models.functions import TruncDate
 from django.http import Http404, HttpResponse
 from django.utils import timezone
@@ -30,15 +34,19 @@ from apps.convenios.models import Convenio
 from apps.cuentas.models import Modulo
 from apps.flota.models import Conductor
 
-from .models import Canal, EstadoViaje, MetodoPago, OrigenCancelacion, Viaje
+from . import contra_tarifa
+from .models import Canal, EstadoViaje, LineaCobro, MetodoPago, OrigenCancelacion, Viaje
 
 CIERRE = "CIERRE_FORZADO"
 ANULACION = "ANULACION_FORZADA"
 TEXTO_FORZADO = {CIERRE: "Cierre forzado", ANULACION: "Anulación forzada"}
 
 
-def _col(clave: str, titulo: str, tipo: str = "texto") -> dict:
-    return {"clave": clave, "titulo": titulo, "tipo": tipo}
+def _col(clave: str, titulo: str, tipo: str = "texto", *, solo_pantalla: bool = False) -> dict:
+    columna = {"clave": clave, "titulo": titulo, "tipo": tipo}
+    if solo_pantalla:
+        columna["solo_pantalla"] = True  # DC-104: no entra al CSV, que sigue igual
+    return columna
 
 
 _DESGLOSE = [_col(m.value.lower(), m.label, "pesos") for m in MetodoPago]
@@ -49,9 +57,16 @@ _MONTOS = [
     _col("cierres_forzados", "Cierres forzados", "entero"),
     _col("monto_cierres_forzados", "Monto de cierres forzados", "pesos"),
 ]
+# CC-28 (HU-88): contra la tarifa, de los viajes con precio guardado.
+_TARIFA = [
+    _col("con_tarifa", "Viajes con tarifa", "entero", solo_pantalla=True),
+    _col("segun_tarifa", "Según tarifa", "pesos", solo_pantalla=True),
+    _col("ajustes", "Ajustes con motivo", "pesos", solo_pantalla=True),
+    _col("sin_motivo", "Diferencia sin motivo", "pesos", solo_pantalla=True),
+]
 COLUMNAS = {
-    "liquidacion": [_col("dia", "Día", "fecha"), _col("conductor", "Conductor"), *_MONTOS],
-    "facturacion": [_col("cliente", "Convenio"), _col("rut", "RUT"), *_MONTOS],
+    "liquidacion": [_col("dia", "Día", "fecha"), _col("conductor", "Conductor"), *_MONTOS, *_TARIFA],
+    "facturacion": [_col("cliente", "Convenio"), _col("rut", "RUT"), *_MONTOS, *_TARIFA],
     "cancelaciones": [
         _col("origen", "Origen"),
         _col("cantidad", "Cancelaciones", "entero"),
@@ -70,6 +85,24 @@ COLUMNAS = {
         _col("monto", "Monto", "pesos"),
         _col("forzado", "Cierre o anulación forzada"),
         _col("calificacion", "Calificación", "entero"),
+        _col("precio_desde", "Precio desde", solo_pantalla=True),
+        _col("segun_tarifa", "Según tarifa", "pesos", solo_pantalla=True),
+        _col("ajustes", "Ajustes", "pesos", solo_pantalla=True),
+        _col("diferencia", "Diferencia con la tarifa", "pesos", solo_pantalla=True),
+    ],
+    # CC-28 (HU-88): un viaje finalizado por fila, contra su tarifa.
+    "traslados": [
+        _col("id", "Reserva", "entero"),
+        _col("recogida", "Recogida", "fecha_hora"),
+        _col("conductor", "Conductor"),
+        _col("ruta", "Ruta"),
+        _col("precio_desde", "Precio desde"),
+        _col("segun_tarifa", "Según tarifa", "pesos"),
+        _col("peajes", "Peajes", "pesos"),
+        _col("ajustes", "Ajustes", "pesos"),
+        _col("cobrado", "Cobrado", "pesos"),
+        _col("metodo", "Método"),
+        _col("diferencia", "Diferencia", "pesos"),
     ],
     # HU-32 (DC-33): conciliación de las reservas de contingencia con la hoja en papel, por folio.
     "contingencia": [
@@ -110,10 +143,21 @@ class ColumnaSerializer(serializers.Serializer):
     tipo = serializers.ChoiceField(choices=["texto", "entero", "pesos", "fecha", "fecha_hora", "porcentaje"])
 
 
+class MetricasTrasladosSerializer(serializers.Serializer):
+    cobrado = serializers.IntegerField()
+    segun_tarifa = serializers.IntegerField()
+    peajes = serializers.IntegerField()
+    ajustes = serializers.IntegerField(help_text="Ajustes con motivo aplicados")
+    cobrado_de_menos = serializers.IntegerField(help_text="Lo cobrado de menos sin motivo (DC-101)")
+
+
 class ReporteSerializer(serializers.Serializer):
     columnas = ColumnaSerializer(many=True)
     filas = serializers.ListField(child=serializers.DictField())
     totales = serializers.DictField(help_text="De todo el período, con las mismas claves de las columnas")
+    metricas = MetricasTrasladosSerializer(
+        required=False, help_text="Solo en «traslados»: los indicadores del período (HU-88)"
+    )
     count = serializers.IntegerField()
     next = serializers.CharField(allow_null=True, help_text="Solo el historial se pagina")
     previous = serializers.CharField(allow_null=True)
@@ -141,6 +185,23 @@ def _filtrar(viajes, filtros):
     return viajes
 
 
+_LINEAS = Prefetch("cotizacion__lineas", queryset=LineaCobro.objects.order_by("pk"))
+
+
+def _con_cotizacion(viajes):
+    return viajes.select_related("cotizacion").prefetch_related(_LINEAS)
+
+
+def _cuenta(viaje) -> contra_tarifa.ContraTarifa | None:
+    """El viaje contra su tarifa (None sin tarifa o por calcular). Se calcula una vez por viaje."""
+    if not hasattr(viaje, "_contra_tarifa"):
+        cotizacion = getattr(viaje, "cotizacion", None)
+        pago = getattr(viaje, "pago", None)
+        lineas = list(cotizacion.lineas.all()) if cotizacion else []
+        viaje._contra_tarifa = contra_tarifa.calcular(cotizacion, lineas, pago.monto if pago else 0)
+    return viaje._contra_tarifa
+
+
 def _finalizados(empresa_id: int, filtros: dict):
     viajes = Viaje.objects.filter(
         empresa_id=empresa_id,
@@ -148,7 +209,7 @@ def _finalizados(empresa_id: int, filtros: dict):
         pago__registrado_en__date__gte=filtros["desde"],
         pago__registrado_en__date__lte=filtros["hasta"],
     )
-    return _filtrar(viajes, filtros).select_related("pago").annotate(cierre=_forzado(CIERRE))
+    return _con_cotizacion(_filtrar(viajes, filtros).select_related("pago")).annotate(cierre=_forzado(CIERRE))
 
 
 def _acumulado() -> dict:
@@ -158,6 +219,10 @@ def _acumulado() -> dict:
         "total": 0,
         "cierres_forzados": 0,
         "monto_cierres_forzados": 0,
+        "con_tarifa": 0,
+        "segun_tarifa": 0,
+        "ajustes": 0,
+        "sin_motivo": 0,
     }
 
 
@@ -169,6 +234,12 @@ def _sumar(acumulado: dict, viaje) -> None:
     if viaje.cierre:
         acumulado["cierres_forzados"] += 1
         acumulado["monto_cierres_forzados"] += pago.monto
+    cuenta = _cuenta(viaje)
+    if cuenta:
+        acumulado["con_tarifa"] += 1
+        acumulado["segun_tarifa"] += cuenta.segun_tarifa
+        acumulado["ajustes"] += cuenta.ajustes
+        acumulado["sin_motivo"] += cuenta.sin_motivo
 
 
 def liquidacion(empresa_id: int, filtros: dict) -> tuple[list, dict]:
@@ -250,7 +321,7 @@ def cancelaciones(empresa_id: int, filtros: dict) -> tuple[list, dict]:
 
 def _consulta_historial(empresa_id: int, filtros: dict):
     return (
-        _por_recogida(empresa_id, filtros)
+        _con_cotizacion(_por_recogida(empresa_id, filtros))
         .select_related("pasajero", "conductor__usuario", "convenio", "pago", "calificacion")
         .annotate(cierre=_forzado(CIERRE), anulacion=_forzado(ANULACION))
         .order_by("-recogida_en", "-id")
@@ -261,6 +332,7 @@ def _fila_historial(viaje) -> dict:
     pago = getattr(viaje, "pago", None)
     calificacion = getattr(viaje, "calificacion", None)
     forzado = TEXTO_FORZADO[CIERRE] if viaje.cierre else TEXTO_FORZADO[ANULACION] if viaje.anulacion else None
+    cuenta = _cuenta(viaje)
     return {
         "id": viaje.pk,
         "recogida": viaje.recogida_en,
@@ -274,12 +346,73 @@ def _fila_historial(viaje) -> dict:
         "monto": pago.monto if pago else None,
         "forzado": forzado,
         "calificacion": calificacion.puntaje if calificacion else None,
+        "precio_desde": contra_tarifa.precio_desde(getattr(viaje, "cotizacion", None)),
+        "segun_tarifa": cuenta.segun_tarifa if cuenta else None,
+        "ajustes": cuenta.ajustes if cuenta else None,
+        "diferencia": cuenta.diferencia if cuenta and pago else None,
     }
 
 
-def _totales_historial(viajes) -> dict:
+def _totales_historial(viajes) -> tuple[dict, None]:
     montos = viajes.filter(pago__isnull=False).values_list("pago__monto", flat=True)
-    return {"id": viajes.count(), "monto": sum(montos)}
+    return {"id": viajes.count(), "monto": sum(montos)}, None
+
+
+def _consulta_traslados(empresa_id: int, filtros: dict):
+    """CC-28 (HU-88): los finalizados con recogida en el periodo, como el Historial (DC-104)."""
+    return (
+        _con_cotizacion(_por_recogida(empresa_id, filtros))
+        .filter(estado=EstadoViaje.FINALIZADO, pago__isnull=False)
+        .select_related("pago", "conductor__usuario")
+        .order_by("recogida_en", "id")
+    )
+
+
+def _fila_traslado(viaje) -> dict:
+    cuenta = _cuenta(viaje)
+    return {
+        "id": viaje.pk,
+        "recogida": viaje.recogida_en,
+        "conductor": viaje.conductor.usuario.nombre if viaje.conductor else None,
+        "ruta": f"{viaje.origen_dir} → {viaje.destino_dir}",
+        "precio_desde": contra_tarifa.precio_desde(getattr(viaje, "cotizacion", None)),
+        "segun_tarifa": cuenta.segun_tarifa if cuenta else None,
+        "peajes": cuenta.peajes if cuenta else None,
+        "ajustes": cuenta.ajustes if cuenta else None,
+        "cobrado": viaje.pago.monto,
+        "metodo": MetodoPago(viaje.pago.metodo).label,
+        "diferencia": cuenta.diferencia if cuenta else None,
+    }
+
+
+def _totales_traslados(viajes) -> tuple[dict, dict]:
+    totales = {"id": 0, "segun_tarifa": 0, "peajes": 0, "ajustes": 0, "cobrado": 0, "diferencia": 0}
+    de_menos = 0
+    for viaje in viajes.iterator(chunk_size=500):
+        totales["id"] += 1
+        totales["cobrado"] += viaje.pago.monto
+        cuenta = _cuenta(viaje)
+        if cuenta:
+            totales["segun_tarifa"] += cuenta.segun_tarifa
+            totales["peajes"] += cuenta.peajes
+            totales["ajustes"] += cuenta.ajustes
+            totales["diferencia"] += cuenta.diferencia
+            de_menos += max(-cuenta.sin_motivo, 0)
+    metricas = {
+        "cobrado": totales["cobrado"],
+        "segun_tarifa": totales["segun_tarifa"],
+        "peajes": totales["peajes"],
+        "ajustes": totales["ajustes"],
+        "cobrado_de_menos": de_menos,
+    }
+    return totales, metricas
+
+
+# Los que se paginan: (consulta, fila, totales y métricas).
+PAGINADOS = {
+    "historial": (_consulta_historial, _fila_historial, _totales_historial),
+    "traslados": (_consulta_traslados, _fila_traslado, _totales_traslados),
+}
 
 
 def contingencia(empresa_id: int, filtros: dict) -> tuple[list, dict]:
@@ -345,6 +478,7 @@ def _texto_csv(valor, tipo: str) -> str:
 
 
 def armar_csv(columnas: list, filas, totales: dict) -> str:
+    columnas = [c for c in columnas if not c.get("solo_pantalla")]
     salida = io.StringIO()
     salida.write("﻿")  # Excel reconoce el UTF-8.
     escritor = csv.writer(salida, delimiter=";", lineterminator="\r\n")
@@ -387,12 +521,13 @@ class ReporteView(_VistaReporte):
     def get(self, request, tipo):
         filtros = self._filtros(request, tipo)
         empresa_id = request.user.empresa_id
-        siguiente = anterior = None
-        if tipo == "historial":
-            viajes = _consulta_historial(empresa_id, filtros)
+        siguiente = anterior = metricas = None
+        if tipo in PAGINADOS:
+            consulta, fila, sumar = PAGINADOS[tipo]
+            viajes = consulta(empresa_id, filtros)
             paginador = PageNumberPagination()
-            filas = [_fila_historial(v) for v in paginador.paginate_queryset(viajes, request, self)]
-            totales = _totales_historial(viajes)
+            filas = [fila(v) for v in paginador.paginate_queryset(viajes, request, self)]
+            totales, metricas = sumar(viajes)
             cuenta, siguiente, anterior = (
                 totales["id"],
                 paginador.get_next_link(),
@@ -401,16 +536,17 @@ class ReporteView(_VistaReporte):
         else:
             filas, totales = CALCULOS[tipo](empresa_id, filtros)
             cuenta = len(filas)
-        return Response(
-            {
-                "columnas": COLUMNAS[tipo],
-                "filas": filas,
-                "totales": totales,
-                "count": cuenta,
-                "next": siguiente,
-                "previous": anterior,
-            }
-        )
+        respuesta = {
+            "columnas": ColumnaSerializer(COLUMNAS[tipo], many=True).data,
+            "filas": filas,
+            "totales": totales,
+            "count": cuenta,
+            "next": siguiente,
+            "previous": anterior,
+        }
+        if metricas is not None:
+            respuesta["metricas"] = metricas
+        return Response(respuesta)
 
 
 class ReporteCsvView(_VistaReporte):
@@ -424,9 +560,10 @@ class ReporteCsvView(_VistaReporte):
     def get(self, request, tipo):
         filtros = self._filtros(request, tipo)
         empresa_id = request.user.empresa_id
-        if tipo == "historial":
-            viajes = _consulta_historial(empresa_id, filtros)
-            filas, totales = map(_fila_historial, viajes.iterator(chunk_size=500)), _totales_historial(viajes)
+        if tipo in PAGINADOS:
+            consulta, fila, sumar = PAGINADOS[tipo]
+            viajes = consulta(empresa_id, filtros)
+            filas, (totales, _) = map(fila, viajes.iterator(chunk_size=500)), sumar(viajes)
         else:
             filas, totales = CALCULOS[tipo](empresa_id, filtros)
         respuesta = HttpResponse(

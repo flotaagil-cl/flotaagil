@@ -9,8 +9,17 @@ import type { EstadoViaje } from '../../reservas/api';
 import { EstadoEtiqueta } from '../../reservas/componentes/EstadoEtiqueta';
 import { mensajeDeErrorApi } from '../../reservas/errores';
 import { ESTADOS } from '../../reservas/etiquetas';
-import { useDescargarCsv, useOpcionesReporte, useReporte, type Columna, type FiltrosReporte, type TipoReporte } from '../api';
+import {
+  useDescargarCsv,
+  useOpcionesReporte,
+  useReporte,
+  type Columna,
+  type FiltrosReporte,
+  type MetricasTraslados,
+  type TipoReporte,
+} from '../api';
 import propios from '../reportes.module.css';
+import { DialogoExcel } from './DialogoExcel';
 
 const TIPOS: { valor: TipoReporte; texto: string; ayuda: string }[] = [
   { valor: 'liquidacion', texto: 'Liquidación por conductor', ayuda: 'Viajes finalizados por día del pago. Incluye los cierres forzados, identificados en sus columnas.' },
@@ -22,6 +31,11 @@ const TIPOS: { valor: TipoReporte; texto: string; ayuda: string }[] = [
     texto: 'Conciliación de contingencia',
     ayuda: 'Reservas de contingencia por folio, según el día de recogida real, con sus montos. «Sin turno»: el conductor no tenía un turno que contuviera la hora real.',
   },
+  {
+    valor: 'traslados',
+    texto: 'Traslados con detalle de cobro',
+    ayuda: 'Viajes finalizados con recogida en el período, contra su tarifa: de dónde salió el precio, lo que debía cobrarse, los ajustes y la diferencia.',
+  },
 ];
 
 const ESTADO_POR_ETIQUETA = Object.fromEntries(
@@ -32,7 +46,7 @@ const numero = new Intl.NumberFormat('es-CL');
 
 function formatear(valor: unknown, tipo: Columna['tipo']): string {
   if (valor === null || valor === undefined || valor === '') return '—';
-  if (tipo === 'pesos') return `$${numero.format(Number(valor))}`;
+  if (tipo === 'pesos') return `${Number(valor) < 0 ? '−' : ''}$${numero.format(Math.abs(Number(valor)))}`;
   if (tipo === 'entero') return numero.format(Number(valor));
   if (tipo === 'porcentaje') return `${numero.format(Number(valor))} %`;
   if (tipo === 'fecha') return String(valor).split('-').reverse().join('-');
@@ -44,6 +58,7 @@ interface Metrica {
   etiqueta: string;
   valor: string;
   destacada?: boolean;
+  alerta?: boolean;
 }
 
 function metricasDe(
@@ -51,7 +66,22 @@ function metricasDe(
   totales: Record<string, unknown>,
   consulta: FiltrosReporte,
   count: number,
+  traslados?: MetricasTraslados,
 ): Metrica[] {
+  if (tipo === 'traslados' && traslados) {
+    // CC-28 (HU-88, DC-101): lo cobrado contra la tarifa.
+    return [
+      { etiqueta: 'Cobrado', valor: formatear(traslados.cobrado, 'pesos'), destacada: true },
+      { etiqueta: 'Según tarifa', valor: formatear(traslados.segun_tarifa, 'pesos') },
+      { etiqueta: 'Peajes', valor: formatear(traslados.peajes, 'pesos') },
+      { etiqueta: 'Ajustes con motivo', valor: formatear(traslados.ajustes, 'pesos') },
+      {
+        etiqueta: 'Cobrado de menos sin motivo',
+        valor: formatear(traslados.cobrado_de_menos, 'pesos'),
+        alerta: traslados.cobrado_de_menos > 0,
+      },
+    ];
+  }
   if (tipo === 'liquidacion' || tipo === 'facturacion') {
     const cierres = formatear(totales.cierres_forzados, 'entero');
     const montoCierres =
@@ -92,7 +122,7 @@ function metricasDe(
 function renderValor(columna: Columna, valor: unknown, esTotal: boolean, tipo: TipoReporte): ReactNode {
   if (esTotal) {
     const texto = formatear(valor, columna.tipo);
-    if (tipo === 'historial' && columna.clave === 'id') return <span className={propios.sinCorte}>Total: {texto}</span>;
+    if ((tipo === 'historial' || tipo === 'traslados') && columna.clave === 'id') return <span className={propios.sinCorte}>Total: {texto}</span>;
     if (columna.tipo === 'texto') return <span className={propios.textoTotal}>{texto}</span>;
     return <span className={propios.sinCorte}>{texto}</span>;
   }
@@ -104,11 +134,13 @@ function renderValor(columna: Columna, valor: unknown, esTotal: boolean, tipo: T
 
   const texto = formatear(valor, columna.tipo);
   if (columna.tipo === 'pesos' && valor !== null && valor !== undefined && valor !== '') {
-    return <span className={Number(valor) > 0 ? propios.montoPositivo : propios.montoCero}>{texto}</span>;
+    const clase = Number(valor) < 0 ? propios.montoNegativo : Number(valor) > 0 ? propios.montoPositivo : propios.montoCero;
+    return <span className={clase}>{texto}</span>;
   }
   if (columna.tipo === 'fecha' || columna.tipo === 'fecha_hora' || columna.tipo === 'entero' || columna.tipo === 'porcentaje' || columna.clave === 'rut') {
     return <span className={propios.sinCorte}>{texto}</span>;
   }
+  if (columna.clave === 'ruta') return <span className={propios.celdaRuta}>{texto}</span>;
   if (columna.clave === 'origen' || columna.clave === 'destino') {
     return <span className={propios.celdaDireccion}>{texto}</span>;
   }
@@ -120,6 +152,7 @@ export function Reportes() {
   const filtros = useFiltrosUrl(['tipo', 'desde', 'hasta', 'conductor', 'convenio'] as const);
   const { valores } = filtros;
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
+  const [exportandoExcel, setExportandoExcel] = useState(false);
   const hoyTexto = hoy();
   const hace7Dias = sumarDias(hoyTexto, -6);
   const hace30Dias = sumarDias(hoyTexto, -29);
@@ -154,8 +187,10 @@ export function Reportes() {
 
   const metricas =
     reporte.data && reporte.data.filas.length > 0
-      ? metricasDe(tipo, reporte.data.totales, consulta, reporte.data.count)
+      ? metricasDe(tipo, reporte.data.totales, consulta, reporte.data.count, reporte.data.metricas)
       : null;
+  const nombreConductor = opciones.data?.conductores.find((o) => o.id === consulta.conductor)?.nombre;
+  const nombreConvenio = opciones.data?.convenios.find((o) => o.id === consulta.convenio)?.nombre;
 
   return (
     <section>
@@ -164,16 +199,34 @@ export function Reportes() {
           <h1>Reportes</h1>
           <p className={propios.subtitulo}>{definicion.ayuda}</p>
         </div>
-        <button
-          type="button"
-          className={`${estilos.boton} ${propios.botonExportar}`}
-          disabled={descargar.isPending || reporte.isError || !fechasValidas}
-          onClick={() => descargar.mutate({ tipo, filtros: consulta })}
-        >
-          <Icono nombre="descargar" tamano={18} />
-          <span>{descargar.isPending ? 'Preparando…' : 'Exportar CSV'}</span>
-        </button>
+        <div className={propios.botonesExportar}>
+          <button
+            type="button"
+            className={`${estilos.boton} ${propios.botonExportar}`}
+            disabled={descargar.isPending || reporte.isError || !fechasValidas}
+            onClick={() => descargar.mutate({ tipo, filtros: consulta })}
+          >
+            <Icono nombre="descargar" tamano={18} />
+            <span>{descargar.isPending ? 'Preparando…' : 'Exportar CSV'}</span>
+          </button>
+          <button
+            type="button"
+            className={`${estilos.boton} ${propios.botonExportar}`}
+            disabled={!fechasValidas}
+            onClick={() => setExportandoExcel(true)}
+          >
+            <Icono nombre="descargar" tamano={18} />
+            <span>Exportar Excel</span>
+          </button>
+        </div>
       </div>
+      <DialogoExcel
+        abierto={exportandoExcel}
+        onCerrar={() => setExportandoExcel(false)}
+        filtros={consulta}
+        conductor={nombreConductor}
+        convenio={nombreConvenio}
+      />
       {descargar.isError && <Aviso tipo="error">{mensajeDeErrorApi(descargar.error)}</Aviso>}
 
       <div className={propios.filtros}>
@@ -297,7 +350,10 @@ export function Reportes() {
           {metricas && (
             <div className={propios.resumenMetricas} aria-label="Resumen del reporte">
               {metricas.map((m) => (
-                <div key={m.etiqueta} className={`${propios.tarjetaMetrica} ${m.destacada ? propios.tarjetaMetricaDestacada : ''}`}>
+                <div
+                  key={m.etiqueta}
+                  className={`${propios.tarjetaMetrica} ${m.destacada ? propios.tarjetaMetricaDestacada : ''} ${m.alerta ? propios.tarjetaMetricaAlerta : ''}`}
+                >
                   <span className={propios.etiquetaMetrica}>{m.etiqueta}</span>
                   <strong className={propios.valorMetrica}>{m.valor}</strong>
                 </div>

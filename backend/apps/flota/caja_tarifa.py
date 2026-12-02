@@ -13,6 +13,7 @@ No se cierra con ajustes o peajes esperando aprobación ni con viajes «por calc
 resuelve el despacho. KPI-05 sigue sobre lo rendido contra lo registrado (DC-101).
 """
 
+from apps.reservas import contra_tarifa
 from apps.reservas.models import (
     CotizacionViaje,
     EstadoCotizacion,
@@ -76,42 +77,28 @@ def resumen(turno_id: int) -> dict:
         if cotizacion.estado == EstadoCotizacion.POR_CALCULAR:
             total["viajes_sin_km"] += 1
             continue
-        aplicadas = [linea for linea in lineas if linea.estado == EstadoLinea.APLICADO]
-        peajes_conductor = sum(
-            linea.monto
-            for linea in aplicadas
-            if linea.tipo == TipoLinea.PEAJE and linea.aplicado_por == "CONDUCTOR"
-        )
-        recargos_conductor = sum(
-            linea.monto
-            for linea in aplicadas
-            if linea.tipo == TipoLinea.RECARGO and linea.aplicado_por == "CONDUCTOR"
-        )
-        ajustes = [linea for linea in aplicadas if linea.tipo == TipoLinea.AJUSTE]
-        al_pasajero = cotizacion.peajes_los_paga == "PASAJERO"
-        peajes_pasajero = (cotizacion.total_calculado - cotizacion.subtotal) + (
-            peajes_conductor if al_pasajero else 0
-        )
-        segun_tarifa = cotizacion.subtotal + recargos_conductor
-        debia = segun_tarifa + peajes_pasajero
-        suma_ajustes = sum(linea.monto for linea in ajustes)
-        diferencia = viaje.pago.monto - debia
+        cuenta = contra_tarifa.calcular(cotizacion, lineas, viaje.pago.monto)
+        ajustes = [
+            linea
+            for linea in lineas
+            if linea.estado == EstadoLinea.APLICADO and linea.tipo == TipoLinea.AJUSTE
+        ]
         total["con_tarifa"] += 1
-        total["segun_tarifa"] += segun_tarifa
-        total["peajes_pasajero"] += peajes_pasajero
-        total["debia_cobrar"] += debia
+        total["segun_tarifa"] += cuenta.segun_tarifa
+        total["peajes_pasajero"] += cuenta.peajes
+        total["debia_cobrar"] += cuenta.debia
         if viaje.pago.metodo == MetodoPago.EFECTIVO:
-            total["debia_efectivo"] += debia + suma_ajustes
+            total["debia_efectivo"] += cuenta.debia + cuenta.ajustes
         total["cobrado_con_tarifa"] += viaje.pago.monto
-        total["ajustes"] += suma_ajustes
-        total["diferencia_tarifa"] += diferencia
-        total["sin_motivo"] += diferencia - suma_ajustes
-        if not al_pasajero:
+        total["ajustes"] += cuenta.ajustes
+        total["diferencia_tarifa"] += cuenta.diferencia
+        total["sin_motivo"] += cuenta.sin_motivo
+        if not cuenta.al_pasajero:
             politica = politicas.get(cotizacion.version_id)
             modo = politica.reembolso if politica else ReembolsoPeajes.DESCUENTO_EN_CAJA
             reembolsos.add(modo)
             # El conductor pagó los peajes de su bolsillo, cualquiera sea el método de pago del pasajero.
-            total["reembolso_peajes"] += peajes_conductor + max(cotizacion.peajes, 0)
+            total["reembolso_peajes"] += cuenta.peajes_conductor + max(cotizacion.peajes, 0)
         detalle_ajustes += [
             {
                 "viaje": viaje.pk,
