@@ -13,3 +13,7 @@ CELERY_BROKER_URL = "memory://"
 # Origen del panel en las pruebas (el mismo ORIGEN_PANEL de conftest.py). Las rutas WebSocket lo leen al
 # importarse (apps/flota/routing.py), antes de que un fixture pueda cambiarlo: no puede depender del .env.
 PANEL_ORIGENES = ["http://localhost:5173"]
+
+# DC-105: la base de pruebas parte sin comunas. Los fixtures crean comunas sintéticas con códigos reales
+# (13101, 13123…) que chocarían con el catálogo; la prueba de la migración lo activa a propósito.
+CARGAR_COMUNAS_AL_MIGRAR = False

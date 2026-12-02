@@ -362,3 +362,5 @@ WEBPUSH_SERVICIOS = env.list(
 AVISO_PRIVACIDAD_VERSION = env("AVISO_PRIVACIDAD_VERSION", default="2026-11")
 # Correo de soporte de FlotaÁgil para los administradores (ingreso del panel). Vacío: no se muestra.
 SOPORTE_CORREO = env("SOPORTE_CORREO", default="")
+# DC-105: la migración de tarifas carga las 52 comunas de la RM (apps/tarifas/datos/) si no hay ninguna.
+CARGAR_COMUNAS_AL_MIGRAR = env.bool("CARGAR_COMUNAS_AL_MIGRAR", default=True)
