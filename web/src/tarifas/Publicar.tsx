@@ -161,7 +161,7 @@ export function DialogoPublicar({ abierto, onCerrar }: { abierto: boolean; onCer
           {listo ? 'Cerrar' : 'Cancelar'}
         </Boton>
         {!listo && (
-          <Boton onClick={confirmar} cargando={publicar.isPending} disabled={!datos?.puede_publicar}>
+          <Boton onClick={confirmar} cargando={publicar.isPending} disabled={!datos?.puede_publicar || datos.errores.length > 0}>
             {cuando === 'ahora' ? 'Publicar ahora' : 'Programar'}
           </Boton>
         )}

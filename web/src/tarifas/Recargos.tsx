@@ -192,7 +192,7 @@ function Feriados() {
     <section className={t.seccion} aria-labelledby="feriados-titulo">
       <h2 id="feriados-titulo">Feriados de la empresa</h2>
       <p className={t.ayuda}>Los feriados nacionales ya están incluidos. Agrega aquí los propios (por ejemplo, un aniversario de la ciudad).</p>
-      <form onSubmit={agregar} className={t.barra} noValidate>
+      <form onSubmit={agregar} className={`${t.barra} ${t.barraFeriados}`} noValidate>
         <Campo etiqueta="Fecha" error={errores.fecha}>
           {(control) => <input {...control} type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />}
         </Campo>
