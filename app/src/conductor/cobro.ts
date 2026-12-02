@@ -57,7 +57,7 @@ export interface Extra {
 }
 
 export const ORIGENES: Record<string, string> = {
-  PRECIO_FIJO: 'Precio fijo',
+  PRECIO_FIJO: 'Precio por ruta',
   REGLA: 'Regla',
   GENERAL: 'Tarifa general',
   MANUAL: 'Precio acordado',

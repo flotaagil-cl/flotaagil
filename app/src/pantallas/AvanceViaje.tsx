@@ -56,6 +56,11 @@ export function AvanceViaje({ viaje, avanzar, servicioCobro }: Props) {
   }
 
   const leidoAhora = leerMonto(monto);
+  // Pulido de Tarifas: con un precio ya calculado, «con motivo» muestra el total fijo y «Cobré otro monto»;
+  // «no puede cambiar» no deja editarlo; «libre» (o sin precio) lo deja escribir como antes.
+  const [otroMonto, setOtroMonto] = useState(false);
+  const conPrecio = Boolean(cobro && cobro.estado !== 'POR_CALCULAR' && !cobro.al_terminar);
+  const montoFijo = conPrecio && cobro!.ajuste_conductor !== 'LIBRE' && !otroMonto;
   const actual = cobro ? evaluarCobro(cobro, leidoAhora.monto ?? null, motivo, extras, peajes, comprobante) : null;
 
   function finalizar(evento: FormEvent) {
@@ -163,7 +168,33 @@ export function AvanceViaje({ viaje, avanzar, servicioCobro }: Props) {
         </div>
       </div>
 
-      <div className="login-campo">
+      {montoFijo && cobro!.ajuste_conductor === 'CON_MOTIVO' && (
+        <button
+          className="principal secundaria cobro-otro-monto"
+          type="button"
+          onClick={() => {
+            setOtroMonto(true);
+            setTimeout(() => document.getElementById('monto')?.focus(), 0);
+          }}
+        >
+          Cobré otro monto
+        </button>
+      )}
+      {otroMonto && (
+        <button
+          className="boton-secundario-ancho"
+          type="button"
+          onClick={() => {
+            setOtroMonto(false);
+            if (actual) setMonto(String(actual.debe));
+            setMotivo('');
+          }}
+        >
+          Volver al monto calculado
+        </button>
+      )}
+
+      <div className="login-campo" hidden={montoFijo}>
         <label htmlFor="monto">Monto cobrado (CLP)</label>
         <div className={errorMonto ? 'campo-entrada campo-entrada-error' : 'campo-entrada'}>
           <span className="campo-prefijo" aria-hidden="true">

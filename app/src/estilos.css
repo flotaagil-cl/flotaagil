@@ -833,7 +833,13 @@ button.principal.rechazar {
 }
 
 .app-cuerpo-con-barra {
-  padding-bottom: 5.5rem;
+  /* Pulido de Tarifas: la barra inferior y la zona segura del teléfono no tapan el cobro ni «Finalizar». */
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+}
+
+.app-cuerpo-con-barra .avance {
+  scroll-margin-bottom: calc(6.5rem + env(safe-area-inset-bottom));
 }
 
 .app-cuerpo .tarjeta,
@@ -2508,4 +2514,44 @@ button.principal.asignado-aceptar {
 
 .precio-asignado {
   font-variant-numeric: tabular-nums;
+}
+
+/* Pulido de Tarifas: el total en grande, «Cobré otro monto» y los recargos como botones. */
+.cobro-total-grande {
+  display: block;
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.cobro-otro-monto {
+  align-self: flex-start;
+}
+
+.cobro-recargos-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cobro-recargo {
+  min-height: 44px;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  font-weight: 700;
+}
+
+.cobro-recargo[aria-pressed='true'] {
+  border-color: var(--acento);
+  background: var(--acento);
+  color: var(--sobre-acento);
+}
+
+.cobro-recargo:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
 }

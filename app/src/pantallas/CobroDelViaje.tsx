@@ -84,7 +84,7 @@ export function CobroDelViaje({
     <section className="cobro" aria-labelledby="cobro-titulo">
       <div className="cobro-cabecera">
         <h3 id="cobro-titulo">{cobro.estado === 'POR_CALCULAR' ? 'Precio por calcular' : cobro.al_terminar ? 'Precio estimado' : 'A cobrar'}</h3>
-        {cobro.estado !== 'POR_CALCULAR' && !cobro.al_terminar && <strong className="cobro-total">{pesos(estado.debe)}</strong>}
+        {cobro.estado !== 'POR_CALCULAR' && !cobro.al_terminar && <strong className="cobro-total cobro-total-grande">{pesos(estado.debe)}</strong>}
       </div>
       {cobro.origen && !cobro.al_terminar && (
         <p className="secundario">
@@ -126,6 +126,26 @@ export function CobroDelViaje({
       {cobro.recargos_conductor.length > 0 && (
         <fieldset className="cobro-extras">
           <legend>Recargos que agregas</legend>
+          {/* Pulido de Tarifas: los de monto definido son botones («+ Mascota $2.000»); tócalo otra vez para quitarlo. */}
+          <div className="cobro-recargos-botones">
+            {cobro.recargos_conductor
+              .filter((recargo) => !conCantidad(recargo) && !conMonto(recargo))
+              .map((recargo) => {
+                const puesto = extras.some((e) => e.recargo === recargo.id);
+                const valor = recargo.tipo === 'FIJO' ? pesos(recargo.valor) : `${recargo.valor} %`;
+                return (
+                  <button
+                    key={recargo.id}
+                    type="button"
+                    className="cobro-recargo"
+                    aria-pressed={puesto}
+                    onClick={() => cambiarExtra(recargo.id, puesto ? null : {})}
+                  >
+                    {puesto ? '✓' : '+'} {recargo.nombre} {valor}
+                  </button>
+                );
+              })}
+          </div>
           {cobro.recargos_conductor.map((recargo) => {
             const actual = extras.find((e) => e.recargo === recargo.id);
             if (conCantidad(recargo) || conMonto(recargo)) {
@@ -151,14 +171,7 @@ export function CobroDelViaje({
                 </div>
               );
             }
-            return (
-              <label key={recargo.id} className="cobro-casilla">
-                <input type="checkbox" checked={Boolean(actual)} onChange={(e) => cambiarExtra(recargo.id, e.target.checked ? {} : null)} />
-                <span>
-                  {recargo.nombre} ({recargo.tipo === 'FIJO' ? pesos(recargo.valor) : `${recargo.valor} %`})
-                </span>
-              </label>
-            );
+            return null;
           })}
         </fieldset>
       )}
