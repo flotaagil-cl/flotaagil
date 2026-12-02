@@ -84,9 +84,13 @@ def _error_valor(dato: str, operador: str, valor, ctx: Contexto) -> str | None:
     if operador in ("es", "no_es") and isinstance(valor, list):
         return "Elige un solo valor (o usa «está en»)."
     if dato in ("origen_comuna", "destino_comuna"):
+        if valor in (None, ""):
+            return "Elige una comuna."
         malos = [v for v in valores if v not in ctx.comunas]
         return f"Comuna desconocida: {', '.join(map(str, malos))}." if malos else None
     if dato in ("origen_zona", "destino_zona"):
+        if valor in (None, ""):
+            return "Elige una zona."
         malos = [v for v in valores if v not in ctx.zonas]
         return f"Zona desconocida: {', '.join(map(str, malos))}." if malos else None
     if dato in ("distancia_km", "pasajeros", "maletas"):
@@ -121,15 +125,23 @@ def _error_valor(dato: str, operador: str, valor, ctx: Contexto) -> str | None:
     if dato == "convenio":
         if operador == "existe":
             return None if isinstance(valor, bool) else "Indica sí o no."
+        if valor in (None, ""):
+            return "Elige un convenio."
         malos = [v for v in valores if v not in ctx.convenios]
         return "Convenio desconocido." if malos else None
     if dato == "canal":
+        if valor in (None, ""):
+            return "Elige un canal."
         malos = [v for v in valores if v not in ctx.canales]
         return f"Canal desconocido: {', '.join(map(str, malos))}." if malos else None
     if dato == "categoria":
+        if valor in (None, ""):
+            return "Elige una categoría de vehículo."
         malos = [v for v in valores if v not in ctx.categorias]
         return "Categoría de vehículo desconocida." if malos else None
     if dato == "tipo_reserva":
+        if valor in (None, ""):
+            return "Elige un tipo de reserva."
         return None if valor in TIPOS_RESERVA else "Tipo de reserva desconocido."
     return None  # pragma: no cover - DATOS ya filtró el dato
 

@@ -34,7 +34,7 @@ import { useAutoguardado } from './autoguardado';
 import { CampoLugar } from './CampoLugar';
 import { erroresDeCampos, mensajeDeError } from './errores';
 import { Simulador } from './Simulador';
-import { ajustar, pesos } from './textos';
+import { ajustar, normalizarTexto, pesos } from './textos';
 import { viajeDeRuta, type Prueba } from './viajeDePrueba';
 import t from './tarifas.module.css';
 
@@ -432,11 +432,11 @@ export function PreciosFijos() {
   const sinPrecio = (revision.data?.avisos ?? []).find((a) => a.donde === 'Precios por ruta' && a.comunas?.length && !a.aceptado);
 
   const filtrados = useMemo(() => {
-    const termino = busqueda.trim().toLowerCase();
+    const termino = normalizarTexto(busqueda.trim());
     return (lista.data ?? []).filter((p) => {
       if (categoria === 'todos' && p.categoria !== null && p.categoria !== undefined) return false;
       if (categoria && categoria !== 'todos' && String(p.categoria) !== categoria) return false;
-      return !termino || `${p.origen_nombre} ${p.destino_nombre}`.toLowerCase().includes(termino);
+      return !termino || normalizarTexto(`${p.origen_nombre} ${p.destino_nombre}`).includes(termino);
     });
   }, [lista.data, busqueda, categoria]);
 

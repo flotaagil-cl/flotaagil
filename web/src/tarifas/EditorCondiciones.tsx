@@ -5,7 +5,7 @@ import { Boton } from '../diseno/Boton';
 import { Icono } from '../diseno/Icono';
 import { Campo } from '../formularios/Campo';
 import { useCategorias, useComunas, useLista, type Condicion } from './api';
-import { CANALES, DATOS, DIAS, OPERADORES, valorInicial, type Dato } from './textos';
+import { CANALES, DATOS, DIAS, normalizarTexto, OPERADORES, valorInicial, type Dato } from './textos';
 import t from './tarifas.module.css';
 
 interface Opcion {
@@ -114,7 +114,8 @@ function ValorCondicion({ dato, condicion, onCambiar, error }: { dato: Dato; con
 
   if (varios) {
     const elegidos = new Set((Array.isArray(condicion.valor) ? condicion.valor : []).map(String));
-    const visibles = opciones.filter((o) => !filtro || o.texto.toLowerCase().includes(filtro.toLowerCase()));
+    const termino = normalizarTexto(filtro.trim());
+    const visibles = opciones.filter((o) => !termino || normalizarTexto(o.texto).includes(termino));
     return (
       <fieldset className={t.seccion} aria-describedby={error ? `${id}-error` : undefined}>
         <legend>Valores</legend>
@@ -240,7 +241,7 @@ export function EditorCondiciones({ condiciones, onCambiar, error, sinDatos = []
         );
       })}
       {error && (
-        <p className={t.errores} role="alert">
+        <p className={t.errores} role="alert" tabIndex={-1}>
           {error}
         </p>
       )}

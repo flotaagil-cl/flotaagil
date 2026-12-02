@@ -427,7 +427,7 @@ function Formulario({ regla }: { regla?: Regla }) {
             </>
           )}
           {errores.parametros && (
-            <p className={t.errores} role="alert">
+            <p className={t.errores} role="alert" tabIndex={-1}>
               {errores.parametros}
             </p>
           )}

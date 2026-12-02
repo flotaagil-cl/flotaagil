@@ -15,7 +15,7 @@ import { Campo } from '../formularios/Campo';
 import { useBorrar, useComunas, useGeocercas, useGuardar, useLista, type Zona } from './api';
 import { erroresDeCampos, mensajeDeError } from './errores';
 import { MapaZona } from './MapaZona';
-import { condiciones } from './textos';
+import { condiciones, normalizarTexto } from './textos';
 import t from './tarifas.module.css';
 
 function FormularioZona({ zona, tipo, onCerrar }: { zona?: Zona; tipo: Zona['tipo']; onCerrar: () => void }) {
@@ -29,7 +29,8 @@ function FormularioZona({ zona, tipo, onCerrar }: { zona?: Zona; tipo: Zona['tip
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [generales, setGenerales] = useState<string[]>([]);
 
-  const visibles = (comunas.data ?? []).filter((c) => !filtro || c.nombre.toLowerCase().includes(filtro.toLowerCase()));
+  const termino = normalizarTexto(filtro.trim());
+  const visibles = (comunas.data ?? []).filter((c) => !termino || normalizarTexto(c.nombre).includes(termino));
 
   function enviar(evento: FormEvent) {
     evento.preventDefault();

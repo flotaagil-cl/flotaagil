@@ -219,13 +219,18 @@ describe('encabezado, recargos y feriados', () => {
     await waitFor(() => expect(tarifas.recibidos('POST /api/tarifas/programada/cancelar/')).toHaveLength(1));
   });
 
-  it('descartar el borrador pide confirmación', async () => {
-    const { tarifas } = montar();
-    await userEvent.click(await screen.findByRole('button', { name: /Más/ }));
+  it('descartar el borrador pide confirmación y no vuelve a consultar validar', async () => {
+    const { servidor, tarifas } = montar();
+    tarifas.revision = { ...tarifas.revision, avisos: [{ donde: 'Precios fijos', mensaje: 'Comunas sin precio fijo.', clave: 'sin-precio', aceptado: false }] };
+    expect(await screen.findByText(/Comunas sin precio fijo\./)).toBeInTheDocument();
+    const previas = servidor.urls.filter((u) => u.includes('/api/tarifas/validar/')).length;
+    await userEvent.click(screen.getByRole('button', { name: /Más/ }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Descartar borrador…' }));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Descartar el borrador' })).getByRole('button', { name: 'Descartar' }));
     await waitFor(() => expect(screen.queryByText(/Borrador con/)).not.toBeInTheDocument());
+    expect(screen.queryByText(/Comunas sin precio fijo\./)).not.toBeInTheDocument();
     expect(tarifas.recibidos('DELETE /api/tarifas/borrador/')).toHaveLength(1);
+    expect(servidor.urls.filter((u) => u.includes('/api/tarifas/validar/')).length).toBe(previas);
   });
 
   it('edita y quita un recargo, y agrega un feriado', async () => {

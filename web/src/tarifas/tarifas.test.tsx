@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { montarPanel } from '../pruebas/montar';
 import { ServidorAuthFalso } from '../pruebas/servidorAuthFalso';
 import { REGLA_EJECUTIVA, REGLA_NOCTURNA, ServidorTarifasFalso } from '../pruebas/servidorTarifasFalso';
-import { ajustar, cobraEnTexto, condicionEnTexto, ejemploDeRegla, estadoRegla, leerMonto, valorRecargo } from './textos';
+import { ajustar, cobraEnTexto, condicionEnTexto, ejemploDeRegla, estadoRegla, leerMonto, normalizarTexto, valorRecargo } from './textos';
 
 const ADMIN = 'admin@andes.example';
 
@@ -23,6 +23,8 @@ describe('textos', () => {
       'Comuna de origen está en Providencia o Santiago',
     );
     expect(condicionEnTexto({ dato: 'feriado', operador: 'es', valor: true })).toBe('Feriado');
+    expect(condicionEnTexto({ dato: 'origen_comuna', operador: 'es', valor: '' })).toBe('Comuna de origen es …');
+    expect(normalizarTexto('Ñuñoa Alhué')).toBe('nunoa alhue');
     expect(cobraEnTexto(REGLA_NOCTURNA)).toBe('$2.000 + $800 por km + $150 por minuto (mínimo $7.000)');
     expect(valorRecargo({ tipo: 'POR_UNIDAD', valor: 1000, unidad: 'MALETAS', cantidad_incluida: 2, tope: null })).toBe('$1.000 por maleta (incluye 2)');
   });
