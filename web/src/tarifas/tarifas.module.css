@@ -232,12 +232,23 @@
 .chip {
   display: inline-flex;
   align-items: center;
+  gap: var(--espacio-1);
   min-height: 28px;
   padding: 0 var(--espacio-2);
   border: 1px solid var(--borde);
   border-radius: 999px;
   background: var(--fondo);
   font-size: 0.825rem;
+}
+
+.chip .botonIcono {
+  min-width: 24px;
+  min-height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  padding: 0;
+  margin-right: -4px;
 }
 
 .cobra {
@@ -310,7 +321,7 @@
 }
 
 .multiple {
-  max-height: 16rem;
+  max-height: min(12rem, 26vh);
   overflow-y: auto;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
@@ -459,7 +470,12 @@
 @media (max-width: 599px) {
   .conPestanas [role='tablist'] {
     overflow-x: auto;
-    scrollbar-width: thin;
+  }
+
+  @supports (scrollbar-width: thin) {
+    .conPestanas [role='tablist'] {
+      scrollbar-width: thin;
+    }
   }
 
   .conPestanas [role='tab'] {

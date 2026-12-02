@@ -26,7 +26,7 @@ import {
   type PrecioFijo,
 } from './api';
 import { erroresDeCampos, mensajeDeError } from './errores';
-import { ajustar, leerMonto, pesos } from './textos';
+import { ajustar, leerMonto, normalizarTexto, pesos } from './textos';
 import t from './tarifas.module.css';
 
 function CeldaPrecio({ precio }: { precio: PrecioFijo }) {
@@ -396,11 +396,11 @@ export function PreciosFijos() {
   const avisosPrecios = (revision.data?.avisos ?? []).filter((a) => a.donde === 'Precios fijos');
 
   const filtrados = useMemo(() => {
-    const termino = busqueda.trim().toLowerCase();
+    const termino = normalizarTexto(busqueda.trim());
     return (lista.data ?? []).filter((p) => {
       if (categoria === 'todos' && p.categoria !== null && p.categoria !== undefined) return false;
       if (categoria && categoria !== 'todos' && String(p.categoria) !== categoria) return false;
-      return !termino || `${p.origen_nombre} ${p.destino_nombre}`.toLowerCase().includes(termino);
+      return !termino || normalizarTexto(`${p.origen_nombre} ${p.destino_nombre}`).includes(termino);
     });
   }, [lista.data, busqueda, categoria]);
 

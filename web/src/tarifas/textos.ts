@@ -82,12 +82,25 @@ export interface Nombres {
   categorias?: Map<number, string>;
 }
 
+/** Minúsculas sin tildes ni diacríticos (p. ej. "nunoa" calza con "Ñuñoa"). */
+export function normalizarTexto(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
 function lista(valor: unknown): unknown[] {
   return Array.isArray(valor) ? valor : [valor];
 }
 
+function vacio(valor: unknown): boolean {
+  return valor === '' || valor === null || valor === undefined || (Array.isArray(valor) && !valor.length);
+}
+
 function valorEnTexto(dato: Dato | undefined, valor: unknown, nombres: Nombres): string {
   if (!dato) return String(valor);
+  if (dato.tipo !== 'sino' && dato.tipo !== 'convenio' && vacio(valor)) return '…';
   const unir = (textos: string[]) => (textos.length > 1 ? `${textos.slice(0, -1).join(', ')} o ${textos.at(-1)}` : (textos[0] ?? ''));
   switch (dato.tipo) {
     case 'comuna':
@@ -103,7 +116,7 @@ function valorEnTexto(dato: Dato | undefined, valor: unknown, nombres: Nombres):
     case 'horas':
     case 'fechas':
     case 'numero':
-      return Array.isArray(valor) ? `${String(valor[0])} y ${String(valor[1])}` : String(valor);
+      return Array.isArray(valor) ? `${String(valor[0] || '…')} y ${String(valor[1] || '…')}` : String(valor);
     case 'sino':
     case 'convenio':
       return valor ? 'sí' : 'no';
