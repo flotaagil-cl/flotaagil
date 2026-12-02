@@ -455,6 +455,30 @@ paths:
               schema:
                 $ref: '#/components/schemas/AjusteEnEsperaRespuesta'
           description: ''
+  /api/app/viajes/{id}/precio-final/:
+    post:
+      operationId: app_viajes_precio_final_create
+      description: |-
+        CC-28 (HU-86): con los km del GPS el precio se fija al terminar. El conductor lo pide al llegar al
+        destino para saber cuánto cobrar; después ya no cambia (RN-22).
+      summary: Calcular el precio final con el recorrido
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - app
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrecioFinal'
+          description: ''
   /api/auth/app/logout/:
     post:
       operationId: auth_app_logout_create
@@ -6890,6 +6914,13 @@ components:
         por_calcular:
           type: string
           nullable: true
+        al_terminar:
+          type: boolean
+          description: 'HU-86: el precio se fija al llegar, con los km del GPS'
+        tarifa:
+          type: string
+          nullable: true
+          description: La tarifa en palabras mientras no está fijo
         total:
           type: integer
         cobro_esperado:
@@ -6922,6 +6953,7 @@ components:
       required:
       - ajuste_conductor
       - ajuste_pendiente
+      - al_terminar
       - cobro_esperado
       - estado
       - fuente_km
@@ -6932,6 +6964,7 @@ components:
       - peajes
       - por_calcular
       - recargos_conductor
+      - tarifa
       - tope_ajuste
       - total
     Columna:
@@ -9026,11 +9059,20 @@ components:
           description: Para rendir caja, solo los métodos usados
         total:
           type: integer
+        total_debia:
+          type: integer
+          nullable: true
+          description: 'CC-28: suma de lo que debía cobrarse; null si ningún viaje
+            tiene tarifa'
+        total_ajustes:
+          type: integer
       required:
       - en_turno
       - fin
       - inicio
       - total
+      - total_ajustes
+      - total_debia
       - totales
       - viajes
     ModoEnum:
@@ -10564,6 +10606,16 @@ components:
             type: integer
       required:
       - precio
+    PrecioFinal:
+      type: object
+      properties:
+        cobro:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          description: El cobro como en el viaje activo (null sin tarifa)
+      required:
+      - cobro
     PrecioManualRequest:
       type: object
       properties:
@@ -13247,8 +13299,20 @@ components:
         cerrado_por_central:
           type: boolean
           description: Cierre forzado desde el panel (HU-05)
+        debia:
+          type: integer
+          nullable: true
+        ajustes:
+          type: integer
+          description: Ajustes del conductor aplicados o en espera (con signo)
+        ajuste_pendiente:
+          type: boolean
+          description: Un ajuste espera la aprobación del despacho
       required:
+      - ajuste_pendiente
+      - ajustes
       - cerrado_por_central
+      - debia
       - destino
       - finalizado_en
       - id

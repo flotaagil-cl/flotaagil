@@ -15,6 +15,7 @@ urlpatterns = [
     path("viajes/<int:pk>/a-bordo/", asignaciones.ABordoView.as_view(), name="app-a-bordo"),
     path("viajes/<int:pk>/finalizar/", asignaciones.FinalizarView.as_view(), name="app-finalizar"),
     path("viajes/<int:pk>/comprobante/", asignaciones.ComprobanteView.as_view(), name="app-comprobante"),
+    path("viajes/<int:pk>/precio-final/", asignaciones.PrecioFinalView.as_view(), name="app-precio-final"),
     path("asignaciones/<int:pk>/aceptar/", asignaciones.AceptarView.as_view(), name="app-aceptar"),
     path("asignaciones/<int:pk>/rechazar/", asignaciones.RechazarView.as_view(), name="app-rechazar"),
 ]

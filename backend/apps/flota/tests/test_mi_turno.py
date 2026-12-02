@@ -146,6 +146,8 @@ class TestMiTurno:
             "viajes": [],
             "totales": [],
             "total": 0,
+            "total_debia": None,  # CC-28: sin tarifa
+            "total_ajustes": 0,
         }
 
     def test_turno_actual_solo_sus_viajes_en_orden(self, app, chofer, empresa):

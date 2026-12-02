@@ -331,6 +331,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/viajes/{id}/precio-final/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Calcular el precio final con el recorrido
+         * @description CC-28 (HU-86): con los km del GPS el precio se fija al terminar. El conductor lo pide al llegar al
+         *     destino para saber cuánto cobrar; después ya no cambia (RN-22).
+         */
+        post: operations["app_viajes_precio_final_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/app/logout/": {
         parameters: {
             query?: never;
@@ -3423,6 +3444,10 @@ export interface components {
             nombre: string;
             fuente_km: string | null;
             por_calcular: string | null;
+            /** @description HU-86: el precio se fija al llegar, con los km del GPS */
+            al_terminar: boolean;
+            /** @description La tarifa en palabras mientras no está fijo */
+            tarifa: string | null;
             total: number;
             cobro_esperado: number;
             lineas: components["schemas"]["LineaParaLaApp"][];
@@ -4275,6 +4300,9 @@ export interface components {
             /** @description Para rendir caja, solo los métodos usados */
             totales: components["schemas"]["TotalPorMetodo"][];
             total: number;
+            /** @description CC-28: suma de lo que debía cobrarse; null si ningún viaje tiene tarifa */
+            total_debia: number | null;
+            total_ajustes: number;
         };
         /**
          * @description * `INCLUIDOS` - Incluidos en el precio
@@ -4949,6 +4977,12 @@ export interface components {
             /** @description Vacía = «Todos» */
             categoria?: number | null;
             recargos?: number[];
+        };
+        PrecioFinal: {
+            /** @description El cobro como en el viaje activo (null sin tarifa) */
+            cobro: {
+                [key: string]: unknown;
+            } | null;
         };
         PrecioManualRequest: {
             monto: number;
@@ -6031,6 +6065,11 @@ export interface components {
             metodo: components["schemas"]["MetodoEnum"];
             /** @description Cierre forzado desde el panel (HU-05) */
             cerrado_por_central: boolean;
+            debia: number | null;
+            /** @description Ajustes del conductor aplicados o en espera (con signo) */
+            ajustes: number;
+            /** @description Un ajuste espera la aprobación del despacho */
+            ajuste_pendiente: boolean;
         };
         ViajeDetalle: {
             readonly id: number;
@@ -6674,6 +6713,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AjusteEnEsperaRespuesta"];
+                };
+            };
+        };
+    };
+    app_viajes_precio_final_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrecioFinal"];
                 };
             };
         };

@@ -184,6 +184,39 @@ class FinalizarView(_VistaViaje):
             )
 
 
+class PrecioFinalSerializer(serializers.Serializer):
+    cobro = serializers.DictField(
+        allow_null=True, help_text="El cobro como en el viaje activo (null sin tarifa)"
+    )
+
+
+class PrecioFinalView(_VistaViaje):
+    """CC-28 (HU-86): con los km del GPS el precio se fija al terminar. El conductor lo pide al llegar al
+    destino para saber cuánto cobrar; después ya no cambia (RN-22)."""
+
+    @extend_schema(
+        tags=["app"],
+        summary="Calcular el precio final con el recorrido",
+        request=None,
+        responses={200: PrecioFinalSerializer},
+    )
+    def post(self, request, pk):
+        from django.db import transaction
+
+        from apps.reservas.models import CotizacionViaje, Viaje
+
+        from .cotizacion import fijar_al_terminar, para_la_app
+
+        with transaction.atomic():
+            viaje = Viaje.objects.select_for_update().filter(pk=pk, conductor__usuario=request.user).first()
+            if viaje is None or viaje.estado != "PASAJERO_A_BORDO":
+                return Response({"detail": "No encontrado."}, status=404)
+            cotizacion = CotizacionViaje.objects.filter(viaje=viaje).first()
+            if cotizacion is not None:
+                fijar_al_terminar(viaje, cotizacion)
+        return Response({"cobro": para_la_app(viaje)})
+
+
 class ComprobanteView(_VistaViaje):
     """CC-28 (HU-83, DC-100): la foto del comprobante de un peaje o un ajuste, antes de finalizar."""
 

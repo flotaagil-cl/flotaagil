@@ -16,6 +16,7 @@ import { AvanceViaje, type Pago } from './AvanceViaje';
 import { Responder } from './Responder';
 import { ViajeAsignado } from './ViajeAsignado';
 import { ViajeEnCurso } from './ViajeEnCurso';
+import type { ServicioCobro } from '../conductor/cobro';
 
 const ESTADOS = { DISPONIBLE: 'Disponible', NO_DISPONIBLE: 'No disponible', EN_VIAJE: 'En viaje' } as const;
 /** CC-27: cada estado se distingue por ícono y texto, no solo por el color. */
@@ -26,6 +27,8 @@ interface Props {
   perfil: Perfil;
   viaje: ViajeActivo | null;
   avanzar: (accion: Accion | 'finalizar', pago?: Pago) => Promise<string | null>;
+  /** CC-28 (HU-86): precio final con el GPS y foto del comprobante. */
+  servicioCobro?: ServicioCobro;
   asignacion: Asignacion | null;
   responder: (id: number, aceptar: boolean) => Promise<string | null>;
   ocultarAsignacion: (id: number) => void;
@@ -47,6 +50,7 @@ export function Inicio({
   perfil,
   viaje,
   avanzar,
+  servicioCobro,
   asignacion,
   responder,
   ocultarAsignacion,
@@ -113,7 +117,7 @@ export function Inicio({
         <div className="app-cuerpo app-cuerpo-con-barra">
           {viaje && (
             <ViajeEnCurso viaje={viaje}>
-              <AvanceViaje key={`${viaje.id}-${viaje.estado}`} viaje={viaje} avanzar={avanzar} />
+              <AvanceViaje key={`${viaje.id}-${viaje.estado}`} viaje={viaje} avanzar={avanzar} servicioCobro={servicioCobro} />
             </ViajeEnCurso>
           )}
 

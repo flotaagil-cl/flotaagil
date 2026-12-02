@@ -152,3 +152,25 @@ describe('logout (PR-02)', () => {
     expect(almacen.valor).toBeNull();
   });
 });
+
+describe('subir archivos (HU-86)', () => {
+  it('sube en multipart, renueva el access si venció y devuelve la ruta', async () => {
+    const { backend, sesion, api } = armar();
+    await sesion.login('conductor1@andes.example', 'clave');
+    backend.vencerAccess();
+    const formulario = new FormData();
+    formulario.append('archivo', new File(['x'], 'boleta.png', { type: 'image/png' }));
+    await expect(api.subir('/api/app/viajes/8/comprobante/', formulario)).resolves.toEqual({ comprobante: 'comprobantes/1/8/boleta.png' });
+    expect(backend.llamadas.filter((l) => l === 'POST /api/auth/app/refresh/')).toHaveLength(1);
+  });
+
+  it('un archivo que no es foto responde el error del servidor; sin red, SinRed', async () => {
+    const { backend, sesion, api } = armar();
+    await sesion.login('conductor1@andes.example', 'clave');
+    const formulario = new FormData();
+    formulario.append('archivo', new File(['x'], 'boleta.pdf', { type: 'application/pdf' }));
+    await expect(api.subir('/api/app/viajes/8/comprobante/', formulario)).rejects.toMatchObject({ estado: 400 });
+    backend.sinRed = true;
+    await expect(api.subir('/api/app/viajes/8/comprobante/', formulario)).rejects.toThrow('Sin conexión');
+  });
+});

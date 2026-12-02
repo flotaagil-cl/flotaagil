@@ -3,6 +3,7 @@ import { Icono } from '../componentes/Icono';
 import { segundosRestantes, type Asignacion } from '../conductor/canal';
 import { fechaYHora, pesos } from '../hora';
 import { VueloDelViaje } from './VueloDelViaje';
+import { ORIGENES, type Cobro } from '../conductor/cobro';
 
 const RADIO = 46;
 const PERIMETRO = 2 * Math.PI * RADIO;
@@ -12,6 +13,13 @@ const PLAZO_S = 60;
  * Pantalla prioritaria de viaje asignado (HU-14, maquetas 06 y 11): ocupa toda la pantalla con fondo degradado,
  * anillo de cuenta regresiva de 60 s, ficha blanca centrada y botones Rechazar / Aceptar en la zona inferior.
  */
+function textoDelPrecio(cobro: Cobro): string {
+  if (cobro.estado === 'POR_CALCULAR') return 'Por calcular';
+  if (cobro.al_terminar) return cobro.tarifa ? `Según los km: ${cobro.tarifa}` : 'Según los km recorridos';
+  const origen = cobro.origen ? ORIGENES[cobro.origen] : null;
+  return `${pesos(cobro.cobro_esperado)}${origen ? ` · ${origen}` : ''}`;
+}
+
 export function ViajeAsignado({ asignacion, acciones }: { asignacion: Asignacion; acciones?: ReactNode }) {
   const [ahora, setAhora] = useState(() => Date.now());
   useEffect(() => {
@@ -81,8 +89,18 @@ export function ViajeAsignado({ asignacion, acciones }: { asignacion: Asignacion
             <dd>{asignacion.destino.direccion}</dd>
             <dt>Pasajero</dt>
             <dd>{asignacion.pasajero}</dd>
-            <dt>Tarifa</dt>
-            <dd>{asignacion.tarifa === null ? 'Por definir' : pesos(asignacion.tarifa)}</dd>
+            {asignacion.cobro ? (
+              <>
+                {/* CC-28 (HU-86): el precio lo calcula la tarifa de la empresa. */}
+                <dt>Precio</dt>
+                <dd className="precio-asignado">{textoDelPrecio(asignacion.cobro)}</dd>
+              </>
+            ) : (
+              <>
+                <dt>Tarifa</dt>
+                <dd>{asignacion.tarifa === null ? 'Por definir' : pesos(asignacion.tarifa)}</dd>
+              </>
+            )}
           </dl>
         </div>
       </div>
