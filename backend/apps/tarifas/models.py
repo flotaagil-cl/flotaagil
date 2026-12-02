@@ -40,6 +40,9 @@ class VersionTarifa(models.Model):
     vigente_desde = models.DateTimeField(null=True, blank=True)
     usar_precios_fijos = models.BooleanField(default=True, db_default=True)
     nota = models.CharField(max_length=200, blank=True, default="")
+    # Pulido de Tarifas (DC-106): claves de los avisos marcados «Es intencional» en esta versión. La clave
+    # sale del texto del aviso: si cambia lo que lo produce, cambia la clave y el aviso vuelve a mostrarse.
+    avisos_aceptados = models.JSONField(default=list, blank=True)
     creada_por = models.ForeignKey(
         "cuentas.Usuario", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
@@ -87,7 +90,7 @@ class Comuna(models.Model):
 
 class TipoZona(models.TextChoices):
     COMUNAS = "COMUNAS", "Por comunas"
-    AREA = "AREA", "Área"
+    AREA = "AREA", "Zona dibujada en el mapa"
 
 
 class Zona(models.Model):
@@ -234,14 +237,14 @@ class PrecioFijo(models.Model):
 
 
 class Formula(models.TextChoices):
-    FIJO = "FIJO", "Precio fijo"
+    FIJO = "FIJO", "Monto fijo"
     TABLA = "TABLA", "Tabla de rutas"
     KM = "KM", "Por km"
     TIEMPO = "TIEMPO", "Por minuto"
     KM_TIEMPO = "KM_TIEMPO", "Por km y minuto"
     TRAMOS = "TRAMOS", "Por tramos de km"
     POR_HORA = "POR_HORA", "Por hora"
-    HEREDADA = "HEREDADA", "La que corresponda, con un porcentaje"
+    HEREDADA = "HEREDADA", "Lo que corresponda, más o menos un %"
 
 
 class TipoDescuento(models.TextChoices):

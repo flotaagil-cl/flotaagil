@@ -1964,6 +1964,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tarifas/avisos/aceptar/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marcar un aviso del borrador como intencional (auditado)
+         * @description DC-106: «Es intencional». Se guarda en el borrador (por versión) y queda en la auditoría.
+         */
+        post: operations["tarifas_avisos_aceptar_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tarifas/borrador/": {
         parameters: {
             query?: never;
@@ -2087,6 +2107,23 @@ export interface paths {
         get: operations["tarifas_geocercas_list"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarifas/plantilla/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Llenar el borrador con una tarifa típica de aeropuerto (sin tarifa publicada; auditado) */
+        post: operations["tarifas_plantilla_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3193,6 +3230,9 @@ export interface components {
          * @enum {string}
          */
         AccionEnum: "ANULAR" | "CERRAR";
+        AceptarAvisoRequest: {
+            clave: string;
+        };
         AceptarPrivacidadRequest: {
             acepta: boolean;
         };
@@ -3953,7 +3993,7 @@ export interface components {
         EstadoConvenioEnum: "EN_REVISION" | "APROBADO" | "RECHAZADO" | "INACTIVO";
         /**
          * @description * `ESTIMADA` - Estimada
-         *     * `FIJA` - Fija
+         *     * `FIJA` - Confirmada
          *     * `POR_CALCULAR` - Por calcular
          * @enum {string}
          */
@@ -4038,14 +4078,14 @@ export interface components {
             comprobante?: string | null;
         };
         /**
-         * @description * `FIJO` - Precio fijo
+         * @description * `FIJO` - Monto fijo
          *     * `TABLA` - Tabla de rutas
          *     * `KM` - Por km
          *     * `TIEMPO` - Por minuto
          *     * `KM_TIEMPO` - Por km y minuto
          *     * `TRAMOS` - Por tramos de km
          *     * `POR_HORA` - Por hora
-         *     * `HEREDADA` - La que corresponda, con un porcentaje
+         *     * `HEREDADA` - Lo que corresponda, más o menos un %
          * @enum {string}
          */
         FormulaEnum: "FIJO" | "TABLA" | "KM" | "TIEMPO" | "KM_TIEMPO" | "TRAMOS" | "POR_HORA" | "HEREDADA";
@@ -4179,6 +4219,13 @@ export interface components {
         ItemRevision: {
             donde: string;
             mensaje: string;
+            /** @description Huella del aviso: cambia si cambia lo que lo produce (DC-106) */
+            clave: string;
+            /**
+             * @description Aviso marcado «Es intencional» en el borrador (los errores, nunca)
+             * @default false
+             */
+            aceptado: boolean;
         };
         LeidoRequest: {
             hasta: number;
@@ -4456,7 +4503,7 @@ export interface components {
          */
         OrigenCancelacionEnum: "PASAJERO" | "DESPACHADOR" | "ADMINISTRADOR" | "SUPERVISOR" | "SISTEMA" | "NO_CONFIRMADA" | "CONVENIO";
         /**
-         * @description * `PRECIO_FIJO` - Precio fijo
+         * @description * `PRECIO_FIJO` - Precio por ruta
          *     * `REGLA` - Regla
          *     * `GENERAL` - Regla general
          *     * `MANUAL` - Manual
@@ -6319,7 +6366,7 @@ export interface components {
         };
         /**
          * @description * `COMUNAS` - Por comunas
-         *     * `AREA` - Área
+         *     * `AREA` - Zona dibujada en el mapa
          * @enum {string}
          */
         ZonaTipoEnum: "COMUNAS" | "AREA";
@@ -9634,6 +9681,31 @@ export interface operations {
             };
         };
     };
+    tarifas_avisos_aceptar_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AceptarAvisoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AceptarAvisoRequest"];
+                "multipart/form-data": components["schemas"]["AceptarAvisoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revision"];
+                };
+            };
+        };
+    };
     tarifas_borrador_create: {
         parameters: {
             query?: never;
@@ -9944,6 +10016,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GeocercaOpcion"][];
+                };
+            };
+        };
+    };
+    tarifas_plantilla_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumenTarifas"];
                 };
             };
         };

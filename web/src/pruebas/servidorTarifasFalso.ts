@@ -142,7 +142,7 @@ export class ServidorTarifasFalso {
   };
   revision: Revision = {
     errores: [],
-    avisos: [{ donde: 'Regla «Ejecutiva»', mensaje: 'Nunca se usa: todas sus rutas tienen precio fijo.' }],
+    avisos: [{ donde: 'Regla «Ejecutiva»', mensaje: 'Nunca se usa: todas sus rutas tienen precio por ruta.', clave: 'aviso-ejecutiva', aceptado: false }],
     cambios: {
       precios_fijos: { agregados: 1, quitados: 0, cambiados: 2 },
       reglas: { agregados: 0, quitados: 0, cambiados: 0 },
@@ -220,6 +220,15 @@ export class ServidorTarifasFalso {
     if (ruta === '/api/tarifas/geocercas/') return { estado: 200, cuerpo: [{ id: 9, nombre: 'SCL' }] };
     if (ruta === '/api/tarifas/versiones/') return { estado: 200, cuerpo: this.versiones };
     if (ruta === '/api/tarifas/validar/') return { estado: 200, cuerpo: this.revision };
+    if (ruta === '/api/tarifas/avisos/aceptar/') {
+      const { clave } = cuerpo as { clave: string };
+      this.revision = { ...this.revision, avisos: this.revision.avisos.map((a) => (a.clave === clave ? { ...a, aceptado: true } : a)) };
+      return { estado: 200, cuerpo: this.revision };
+    }
+    if (ruta === '/api/tarifas/plantilla/') {
+      this.resumen = { ...this.resumen, borrador: { ...(this.resumen.borrador ?? { numero: 1, creada_en: '2026-12-02T12:00:00-03:00' }), cambios: 9 } } as typeof this.resumen;
+      return { estado: 200, cuerpo: this.resumen };
+    }
     if (ruta === '/api/tarifas/simular/') return { estado: 200, cuerpo: this.cotizacion };
     if (ruta === '/api/tarifas/borrador/') {
       if (metodo === 'DELETE') {

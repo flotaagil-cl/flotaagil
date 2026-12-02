@@ -131,7 +131,8 @@ def _clonar(objeto, **cambios):
 def copiar(origen: VersionTarifa, destino: VersionTarifa) -> None:
     """Copia todo el contenido de `origen` en `destino`, reasignando zonas, recargos y pórticos."""
     destino.usar_precios_fijos = origen.usar_precios_fijos
-    destino.save(update_fields=["usar_precios_fijos"])
+    destino.avisos_aceptados = list(origen.avisos_aceptados)  # DC-106: siguen aceptados mientras no cambien
+    destino.save(update_fields=["usar_precios_fijos", "avisos_aceptados"])
     zonas = {}
     for zona in Zona.objects.filter(version=origen).prefetch_related("comunas"):
         comunas = list(zona.comunas.all())

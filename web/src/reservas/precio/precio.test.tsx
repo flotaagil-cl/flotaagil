@@ -84,7 +84,7 @@ function cuerpos(viajes: ReturnType<typeof montarPanel>['viajes'], ruta: string)
 describe('precio en el detalle', () => {
   it('muestra el estado, de dónde sale, el desglose y lo que se cobra', async () => {
     const { tarjeta } = await abrir(cotizacion());
-    expect(await within(tarjeta).findByText('Precio fijo', { selector: 'span' })).toBeInTheDocument();
+    expect(await within(tarjeta).findByText('Precio confirmado', { selector: 'span' })).toBeInTheDocument();
     expect(within(tarjeta).getByText(/«Aeropuerto → Providencia» · versión 2/)).toBeInTheDocument();
     const desglose = within(tarjeta).getByRole('list', { name: 'Desglose' });
     expect(within(desglose).getByText('Retiro en aeropuerto')).toBeInTheDocument();

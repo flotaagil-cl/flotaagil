@@ -75,7 +75,7 @@ def cargar(empresa) -> bool:
         aplica="AUTOMATICO",
     )
     Recargo.objects.create(
-        version=borrador, nombre="Silla de niño", tipo="FIJO", valor=2000, aplica="CONDUCTOR", orden=1
+        version=borrador, nombre="Silla de niño", tipo="FIJO", valor=2000, aplica="DESPACHO", orden=1
     )
     Regla.objects.create(
         version=borrador,

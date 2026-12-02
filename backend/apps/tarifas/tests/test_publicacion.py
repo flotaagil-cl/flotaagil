@@ -155,13 +155,13 @@ class TestValidar:
         revision = admin.get(reverse("tarifas-validar")).data
         assert revision["errores"] == []
         mensajes = {(a["donde"], a["mensaje"].split(":")[0].split(".")[0]) for a in revision["avisos"]}
-        assert ("Regla «Fiestas Patrias»", "No se usa en las 2 rutas con precio fijo") in mensajes
+        assert ("Regla «Fiestas Patrias»", "No se usa en las 2 rutas con precio por ruta") in mensajes
         assert ("Regla «Al aeropuerto»", "Nunca se usa") in mensajes
         assert ("Regla «Nunca»", "Nunca se usa") in mensajes
         assert ("Pórtico «Vacío»", "No tiene valores") in mensajes
         assert ("Peajes", "Los peajes son estimados pero no hay tramos") in mensajes
         assert any(
-            a["donde"] == "Precios fijos" and "dos sentidos" in a["mensaje"] for a in revision["avisos"]
+            a["donde"] == "Precios por ruta" and "dos sentidos" in a["mensaje"] for a in revision["avisos"]
         )
         assert any("Santiago (2)" in a["mensaje"] for a in revision["avisos"])
         assert revision["cambios"]["precios_fijos"] == {"agregados": 2, "quitados": 0, "cambiados": 0}
@@ -219,7 +219,7 @@ class TestSimular:
         assert (c["origen_precio"], c["total"], c["version"]) == ("PRECIO_FIJO", 23000, 1)
         assert (c["origen_zonas"], c["destino_comuna"], c["feriado"]) == (["Aeropuerto"], "13123", False)
         assert [linea["concepto"] for linea in c["lineas"]] == [
-            "Precio fijo zona Aeropuerto → Providencia",
+            "Precio por ruta zona Aeropuerto → Providencia",
             "Retiro en aeropuerto",
         ]
 

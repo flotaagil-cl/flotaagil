@@ -277,7 +277,7 @@ function DetalleDe({ id }: { id: number }) {
                   </span>
                   {cambio.manual && (
                     <span className={estilos.secundario}>
-                      Indicado a mano, sin geocerca ·{' '}
+                      Indicado a mano, sin el área dibujada en el mapa ·{' '}
                       {cambio.distancia_m === null || cambio.distancia_m === undefined
                         ? 'sin posición GPS desde que salió'
                         : `a ${new Intl.NumberFormat('es-CL').format(cambio.distancia_m)} m del origen`}

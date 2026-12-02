@@ -87,7 +87,9 @@ def precio_desde(cotizacion: CotizacionViaje | None) -> str:
     if cotizacion is None or origen == POR_CALCULAR:
         return origen
     if cotizacion.origen == OrigenPrecio.PRECIO_FIJO:
-        return f"Precio fijo {cotizacion.nombre}" if cotizacion.nombre != "Precio fijo" else "Precio fijo"
+        # Las cotizaciones ya fijadas guardan el nombre de su momento («Precio fijo …»): no se reescriben.
+        nombre = cotizacion.nombre or "Precio por ruta"
+        return nombre if nombre.startswith("Precio") else f"Precio por ruta {nombre}"
     if cotizacion.origen == OrigenPrecio.REGLA:
         return f"Regla «{cotizacion.nombre}»"
     if cotizacion.origen == OrigenPrecio.MANUAL:

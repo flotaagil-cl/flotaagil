@@ -229,7 +229,7 @@ def exportar_precios(version: VersionTarifa) -> bytes:
         ]
         for p in precios
     ]
-    return _libro("Precios fijos", COLUMNAS_PRECIOS, filas, montos={3})
+    return _libro("Precios por ruta", COLUMNAS_PRECIOS, filas, montos={3})
 
 
 def exportar_porticos(version: VersionTarifa) -> bytes:

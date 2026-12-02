@@ -13,7 +13,7 @@ import { pesos } from './textos';
 import t from './tarifas.module.css';
 
 const ORIGENES: Record<string, string> = {
-  PRECIO_FIJO: 'Precio fijo',
+  PRECIO_FIJO: 'Precio por ruta',
   REGLA: 'Regla',
   GENERAL: 'Regla general',
   MANUAL: 'Precio manual',

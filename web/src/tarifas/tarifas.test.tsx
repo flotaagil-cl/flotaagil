@@ -255,7 +255,7 @@ describe('revisar y publicar', () => {
 
   it('con errores no deja publicar aunque tenga permiso', async () => {
     const { tarifas } = montar();
-    tarifas.revision = { ...tarifas.revision, errores: [{ donde: 'Reglas', mensaje: 'Falta la regla general.' }], puede_publicar: true };
+    tarifas.revision = { ...tarifas.revision, errores: [{ donde: 'Reglas', mensaje: 'Falta la regla general.', clave: 'error-general', aceptado: false }], puede_publicar: true };
     await userEvent.click(await screen.findByRole('button', { name: 'Revisar y publicar' }));
     const dialogo = screen.getByRole('dialog', { name: 'Revisar y publicar' });
     expect(await within(dialogo).findByText('1 error impide publicar')).toBeInTheDocument();

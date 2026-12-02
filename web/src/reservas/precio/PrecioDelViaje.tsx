@@ -17,11 +17,11 @@ import { useCotizacion, usePrecioManual, useResolverAjuste, useVerComprobante, t
 import p from './precio.module.css';
 
 const ESTADOS: Record<string, { texto: string; tono: TonoInsignia }> = {
-  FIJA: { texto: 'Precio fijo', tono: 'ok' },
+  FIJA: { texto: 'Precio confirmado', tono: 'ok' },
   ESTIMADA: { texto: 'Estimado', tono: 'info' },
   POR_CALCULAR: { texto: 'Por calcular', tono: 'revision' },
 };
-const ORIGENES: Record<string, string> = { PRECIO_FIJO: 'Precio fijo', REGLA: 'Regla', GENERAL: 'Regla general', MANUAL: 'Precio manual' };
+const ORIGENES: Record<string, string> = { PRECIO_FIJO: 'Precio por ruta', REGLA: 'Regla', GENERAL: 'Regla general', MANUAL: 'Precio manual' };
 const QUIEN: Record<string, string> = { SISTEMA: '', DESPACHO: 'despacho', PASAJERO: 'pasajero', CONDUCTOR: 'conductor' };
 
 /** Aprobar o rechazar (con motivo) el ajuste de un conductor. También lo usa la bandeja. */

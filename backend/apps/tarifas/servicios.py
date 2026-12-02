@@ -48,7 +48,7 @@ def _cargar(version: VersionTarifa) -> calculo.Tarifa:
             ambos_sentidos=p.ambos_sentidos,
             categoria_id=p.categoria_id,
             recargos=tuple(r.pk for r in p.recargos.all()),
-            nombre=f"Precio fijo {_nombre_lugar(p.origen_comuna, p.origen_zona)} → "
+            nombre=f"Precio por ruta {_nombre_lugar(p.origen_comuna, p.origen_zona)} → "
             f"{_nombre_lugar(p.destino_comuna, p.destino_zona)}",
         )
         for p in PrecioFijo.objects.filter(version=version)

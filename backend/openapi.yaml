@@ -3326,6 +3326,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/ResumenTarifas'
           description: ''
+  /api/tarifas/avisos/aceptar/:
+    post:
+      operationId: tarifas_avisos_aceptar_create
+      description: 'DC-106: «Es intencional». Se guarda en el borrador (por versión)
+        y queda en la auditoría.'
+      summary: Marcar un aviso del borrador como intencional (auditado)
+      tags:
+      - tarifas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AceptarAvisoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AceptarAvisoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AceptarAvisoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Revision'
+          description: ''
   /api/tarifas/borrador/:
     post:
       operationId: tarifas_borrador_create
@@ -3642,6 +3671,22 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/GeocercaOpcion'
+          description: ''
+  /api/tarifas/plantilla/:
+    post:
+      operationId: tarifas_plantilla_create
+      summary: Llenar el borrador con una tarifa típica de aeropuerto (sin tarifa
+        publicada; auditado)
+      tags:
+      - tarifas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumenTarifas'
           description: ''
   /api/tarifas/politica-cobro/:
     get:
@@ -6323,6 +6368,15 @@ components:
       description: |-
         * `ANULAR` - ANULAR
         * `CERRAR` - CERRAR
+    AceptarAvisoRequest:
+      type: object
+      properties:
+        clave:
+          type: string
+          minLength: 1
+          maxLength: 32
+      required:
+      - clave
     AceptarPrivacidadRequest:
       type: object
       properties:
@@ -8273,7 +8327,7 @@ components:
       type: string
       description: |-
         * `ESTIMADA` - Estimada
-        * `FIJA` - Fija
+        * `FIJA` - Confirmada
         * `POR_CALCULAR` - Por calcular
     EstadoEntregaEnum:
       enum:
@@ -8452,14 +8506,14 @@ components:
       - HEREDADA
       type: string
       description: |-
-        * `FIJO` - Precio fijo
+        * `FIJO` - Monto fijo
         * `TABLA` - Tabla de rutas
         * `KM` - Por km
         * `TIEMPO` - Por minuto
         * `KM_TIEMPO` - Por km y minuto
         * `TRAMOS` - Por tramos de km
         * `POR_HORA` - Por hora
-        * `HEREDADA` - La que corresponda, con un porcentaje
+        * `HEREDADA` - Lo que corresponda, más o menos un %
     ForzarCierreRequest:
       type: object
       description: HU-05. Anular exige motivo; cerrar exige además método y monto
@@ -8758,7 +8812,16 @@ components:
           type: string
         mensaje:
           type: string
+        clave:
+          type: string
+          description: 'Huella del aviso: cambia si cambia lo que lo produce (DC-106)'
+        aceptado:
+          type: boolean
+          default: false
+          description: Aviso marcado «Es intencional» en el borrador (los errores,
+            nunca)
       required:
+      - clave
       - donde
       - mensaje
     LeidoRequest:
@@ -9411,7 +9474,7 @@ components:
       - MANUAL
       type: string
       description: |-
-        * `PRECIO_FIJO` - Precio fijo
+        * `PRECIO_FIJO` - Precio por ruta
         * `REGLA` - Regla
         * `GENERAL` - Regla general
         * `MANUAL` - Manual
@@ -13966,7 +14029,7 @@ components:
       type: string
       description: |-
         * `COMUNAS` - Por comunas
-        * `AREA` - Área
+        * `AREA` - Zona dibujada en el mapa
   securitySchemes:
     jwtAuth:
       type: http

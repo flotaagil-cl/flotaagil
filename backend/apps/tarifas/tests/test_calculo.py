@@ -192,7 +192,7 @@ class TestCasosDeEjemplo:
         )
         assert (c.origen, c.referencia_id) == ("PRECIO_FIJO", 3)
         assert montos(c) == [
-            ("Precio fijo", 23000),
+            ("Precio por ruta", 23000),
             ("Nocturno", 4600),
             ("Retiro en aeropuerto", 3000),
             ("Maleta extra", 1000),

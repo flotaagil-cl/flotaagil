@@ -10,13 +10,13 @@ export function pesos(monto: number | null | undefined): string {
 }
 
 export const FORMULAS: { valor: Formula; texto: string; ayuda: string }[] = [
-  { valor: 'FIJO', texto: 'Precio fijo', ayuda: 'Un monto por viaje.' },
+  { valor: 'FIJO', texto: 'Monto fijo', ayuda: 'Un monto cerrado por viaje.' },
   { valor: 'KM', texto: 'Por kilómetro', ayuda: 'Banderazo más un valor por km.' },
   { valor: 'TIEMPO', texto: 'Por minuto', ayuda: 'Banderazo más un valor por minuto.' },
   { valor: 'KM_TIEMPO', texto: 'Por km y minuto', ayuda: 'Banderazo, más km y minutos.' },
   { valor: 'TRAMOS', texto: 'Por tramos de km', ayuda: 'Un valor por km distinto en cada tramo.' },
   { valor: 'TABLA', texto: 'Tabla de rutas', ayuda: 'Un precio por cada par de comunas o zonas.' },
-  { valor: 'HEREDADA', texto: 'Porcentaje de otra tarifa', ayuda: 'Lo que correspondería sin esta regla, más o menos un porcentaje.' },
+  { valor: 'HEREDADA', texto: 'Lo que corresponda, más o menos un %', ayuda: 'Lo que correspondería sin esta regla, más o menos un porcentaje.' },
   { valor: 'POR_HORA', texto: 'Por hora', ayuda: 'Para servicios por hora (sin pantalla de reserva en esta versión).' },
 ];
 

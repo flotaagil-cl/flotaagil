@@ -183,6 +183,10 @@ class SimularView(APIView):
 class ItemRevisionSerializer(serializers.Serializer):
     donde = serializers.CharField()
     mensaje = serializers.CharField()
+    clave = serializers.CharField(help_text="Huella del aviso: cambia si cambia lo que lo produce (DC-106)")
+    aceptado = serializers.BooleanField(
+        default=False, help_text="Aviso marcado «Es intencional» en el borrador (los errores, nunca)"
+    )
 
 
 class CambiosTipoSerializer(serializers.Serializer):
@@ -217,9 +221,53 @@ class ValidarView(APIView):
         borrador = versiones.borrador(request.user.empresa_id)
         if borrador is None:
             raise NotFound("No hay un borrador.")
-        revision = validacion.revisar(borrador)
-        cambios = validacion.diferencias(versiones.vigente(request.user.empresa_id), borrador)
-        return Response({**revision, "cambios": cambios, "puede_publicar": puede_publicar(request.user)})
+        return Response(_revision(request.user, borrador))
+
+
+def _revision(usuario, borrador) -> dict:
+    revision = validacion.revisar(borrador)
+    aceptados = set(borrador.avisos_aceptados)
+    for aviso in revision["avisos"]:
+        aviso["aceptado"] = aviso["clave"] in aceptados
+    cambios = validacion.diferencias(versiones.vigente(usuario.empresa_id), borrador)
+    return {**revision, "cambios": cambios, "puede_publicar": puede_publicar(usuario)}
+
+
+class AceptarAvisoSerializer(serializers.Serializer):
+    clave = serializers.CharField(max_length=32)
+
+
+@extend_schema(tags=ETIQUETA)
+class AceptarAvisoView(APIView):
+    """DC-106: «Es intencional». Se guarda en el borrador (por versión) y queda en la auditoría."""
+
+    permission_classes = CON_TARIFAS
+
+    @extend_schema(
+        summary="Marcar un aviso del borrador como intencional (auditado)",
+        request=AceptarAvisoSerializer,
+        responses=RevisionSerializer,
+    )
+    def post(self, request):
+        entrada = AceptarAvisoSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        borrador = versiones.borrador(request.user.empresa_id)
+        if borrador is None:
+            raise NotFound("No hay un borrador.")
+        clave = entrada.validated_data["clave"]
+        aviso = next((a for a in validacion.revisar(borrador)["avisos"] if a["clave"] == clave), None)
+        if aviso is None:
+            raise serializers.ValidationError({"clave": ["Ese aviso ya no está en el borrador."]})
+        if clave not in borrador.avisos_aceptados:
+            borrador.avisos_aceptados = [*borrador.avisos_aceptados, clave]
+            borrador.save(update_fields=["avisos_aceptados"])
+            versiones.auditar(
+                request.user,
+                borrador,
+                "ACEPTAR_AVISO",
+                {"donde": aviso["donde"], "mensaje": aviso["mensaje"]},
+            )
+        return Response(_revision(request.user, borrador))
 
 
 class PublicarSerializer(serializers.Serializer):

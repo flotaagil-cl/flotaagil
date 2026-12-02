@@ -83,8 +83,8 @@ describe('detalle', () => {
       creado_en: '2026-07-15T12:01:00Z',
     });
     await abrirDetalle(viajeDePrueba({ id: 12, estado: 'EN_ZONA', historial: [paso(1320), paso(null)] }));
-    expect(screen.getByText(/Indicado a mano, sin geocerca · a 1\.320 m del origen/)).toBeInTheDocument();
-    expect(screen.getByText(/Indicado a mano, sin geocerca · sin posición GPS desde que salió/)).toBeInTheDocument();
+    expect(screen.getByText(/Indicado a mano, sin el área dibujada en el mapa · a 1\.320 m del origen/)).toBeInTheDocument();
+    expect(screen.getByText(/Indicado a mano, sin el área dibujada en el mapa · sin posición GPS desde que salió/)).toBeInTheDocument();
   });
 
   it('una llegada por geocerca no muestra esa marca', async () => {
