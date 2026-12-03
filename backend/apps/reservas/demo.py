@@ -1,10 +1,13 @@
 """Datos sintéticos de reservas para datos_demo: pasajeros, convenios, turnos, cobros y viajes en todos los
 estados. Los cambios de estado pasan por la máquina de estados, así el historial es coherente."""
 
+import math
 from datetime import datetime, time, timedelta
+from decimal import Decimal
 
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
+from django.contrib.gis.geos import Point
 from django.db.models import Q
 from django.utils import timezone
 
@@ -14,9 +17,17 @@ from apps.convenios.models import Convenio, EstadoConvenio
 from apps.convenios.servicios import normalizar_clave
 from apps.cuentas.models import Rol, Usuario
 from apps.flota.models import CierreCaja, Conductor, MotivoTerminoTurno, Turno
-from apps.integraciones.geocodificador import GeocodificadorDesarrollo
+from apps.integraciones.geocodificador import (
+    Coordenadas,
+    GeocodificadorDesarrollo,
+    _normalizar,
+)
+from apps.integraciones.geocodificador import (
+    Zona as ZonaGeo,
+)
+from apps.tarifas import versiones
 
-from . import estados, servicios
+from . import cotizacion, estados, servicios
 from .models import (
     Actor,
     Canal,
@@ -32,17 +43,55 @@ from .models import (
 
 E = EstadoViaje
 
+AEROPUERTO = "Aeropuerto Arturo Merino Benítez, Pudahuel"
+COORDENADAS_DEMO = {
+    AEROPUERTO: Coordenadas(-33.3930, -70.7858),
+    "Av. Providencia 1234, Providencia": Coordenadas(-33.4255, -70.6140),
+    "Av. Apoquindo 4500, Las Condes": Coordenadas(-33.4106, -70.5778),
+    "Av. Apoquindo 3000, Las Condes": Coordenadas(-33.4106, -70.5778),
+    "Av. Vicuña Mackenna 3000, Ñuñoa": Coordenadas(-33.4569, -70.5975),
+    "Plaza de Armas, Santiago": Coordenadas(-33.4372, -70.6506),
+    "Av. La Dehesa 1500, Lo Barnechea": Coordenadas(-33.3500, -70.5150),
+    "Av. Kennedy 9001, Vitacura": Coordenadas(-33.3850, -70.5750),
+    "Av. Larraín 6500, La Reina": Coordenadas(-33.4480, -70.5450),
+}
+COORDENADAS_DEMO_NORMALIZADO = {_normalizar(k): v for k, v in COORDENADAS_DEMO.items()}
+
 DIRECCIONES = [
     "Av. Providencia 1234, Providencia",
     "Av. Apoquindo 4500, Las Condes",
     "Av. Vicuña Mackenna 3000, Ñuñoa",
     "Plaza de Armas, Santiago",
-    "Av. Pajaritos 2000, Maipú",
+    "Av. La Dehesa 1500, Lo Barnechea",
     "Av. Kennedy 9001, Vitacura",
-    "Gran Avenida 5000, San Miguel",
-    "Av. La Florida 8500, La Florida",
+    "Av. Larraín 6500, La Reina",
+    "Av. Apoquindo 3000, Las Condes",
 ]
-AEROPUERTO = "Aeropuerto Arturo Merino Benítez, Pudahuel"
+
+
+class GeocodificadorDemo(GeocodificadorDesarrollo):
+    """Coordenadas reales dentro de polígonos BCN para direcciones demo; fallback determinístico."""
+
+    def geocodificar(self, direccion: str, zona: ZonaGeo) -> Coordenadas:
+        coords = COORDENADAS_DEMO_NORMALIZADO.get(_normalizar(direccion))
+        if coords is not None and zona.contiene(coords):
+            return coords
+        return super().geocodificar(direccion, zona)
+
+
+def _estimacion_ruta(
+    origen_dir: str, destino_dir: str, geocodificador: GeocodificadorDemo, zona: ZonaGeo
+) -> tuple[Decimal, int]:
+    """Devuelve (km_estimados, minutos_estimados) determinísticos a partir de las coordenadas."""
+    o = geocodificador.geocodificar(origen_dir, zona)
+    d = geocodificador.geocodificar(destino_dir, zona)
+    lat1, lon1, lat2, lon2 = map(math.radians, (o.lat, o.lon, d.lat, d.lon))
+    h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
+    metros = 2 * 6_371_000 * math.asin(math.sqrt(h))
+    km = max(5.0, round(metros * 1.35 / 1000, 1))
+    minutos = max(12, round(km * 2.2))
+    return Decimal(str(km)), minutos
+
 
 # Camino de estados desde SOLICITADO hasta cada estado final, con el actor de cada paso.
 CAMINO = [
@@ -205,6 +254,10 @@ def _crear_viaje_finalizado(
     geocodificador=None,
 ) -> Viaje:
     """Crea un viaje completo hasta FINALIZADO con su HISTORIAL_ESTADO y PAGO_VIAJE."""
+    geo = geocodificador or GeocodificadorDemo()
+    km_est, min_est = _estimacion_ruta(
+        origen_dir, destino_dir, geo, ZonaGeo.de_configuracion(empresa.configuracion)
+    )
     viaje = servicios.crear_viaje(
         empresa=empresa,
         datos={
@@ -215,15 +268,19 @@ def _crear_viaje_finalizado(
             "destino_dir": destino_dir,
             "recogida_en": recogida_en,
             "tarifa": monto,
+            "km_estimados": km_est,
+            "minutos_estimados": min_est,
             "vuelo": None,
         },
         canal=canal,
         estado_inicial=E.SOLICITADO,
         actor=actor_inicial,
         usuario=usuario_inicial if usuario_inicial is not None else despachador,
-        geocodificador=geocodificador or GeocodificadorDesarrollo(),
+        geocodificador=geo,
         validar_futuro=False,
     )
+    viaje.refresh_from_db(fields=["tarifa"])
+    monto_pago = viaje.tarifa if viaje.tarifa is not None else monto
     vehiculo = conductor.vehiculo_activo or conductor.asociaciones.first().vehiculo
     turno_viaje = turno or _turno_para_momento(conductor, recogida_en)
     for estado, actor in CAMINO:
@@ -242,7 +299,7 @@ def _crear_viaje_finalizado(
             PagoViaje.objects.create(
                 viaje=viaje,
                 metodo=metodo,
-                monto=monto,
+                monto=monto_pago,
                 registrado_en=registrado_en,
             )
     return viaje
@@ -361,6 +418,10 @@ def asegurar_pasajero(empresa, numero_empresa: int, password: str) -> CuentaPasa
         return cuenta
 
     datos_pasajero = {"nombre": cuenta.nombre, "telefono": cuenta.telefono}
+    geocodificador = GeocodificadorDemo()
+    km_est, min_est = _estimacion_ruta(
+        AEROPUERTO, DIRECCIONES[0], geocodificador, ZonaGeo.de_configuracion(empresa.configuracion)
+    )
     servicios.crear_viaje(
         empresa=empresa,
         datos={
@@ -371,12 +432,15 @@ def asegurar_pasajero(empresa, numero_empresa: int, password: str) -> CuentaPasa
             "destino_dir": DIRECCIONES[0],
             "recogida_en": ahora + timedelta(hours=5),
             "tarifa": 18500,
+            "km_estimados": km_est,
+            "minutos_estimados": min_est,
             "vuelo": {"numero": "LA450", "hora_programada": ahora + timedelta(hours=4, minutes=40)},
         },
         canal=Canal.WEB,
         estado_inicial=E.SOLICITADO,
         actor=Actor.PASAJERO,
         usuario=usuario,
+        geocodificador=geocodificador,
         validar_futuro=False,
     )
     conductor = Conductor.objects.filter(usuario__empresa=empresa).order_by("id").first()
@@ -415,7 +479,8 @@ def asegurar_viajes_convenio_demo(empresa, conductores: list[Conductor]) -> int:
     despachador = despachador_demo(empresa)
     ahora = timezone.now().replace(second=0, microsecond=0)
     hoy_local, inicio_hoy, fin_hoy, inicio_mes, inicio_mes_siguiente = _limites_locales(ahora)
-    geocodificador = GeocodificadorDesarrollo()
+    geocodificador = GeocodificadorDemo()
+    zona_geo = ZonaGeo.de_configuracion(empresa.configuracion)
     creados = 0
     conductores_disponibles = [c for c in conductores if c.vehiculo_activo_id is not None] or conductores
 
@@ -437,6 +502,7 @@ def asegurar_viajes_convenio_demo(empresa, conductores: list[Conductor]) -> int:
                 if sentido == Sentido.HACIA_AEROPUERTO
                 else DIRECCIONES[(idx + 4) % len(DIRECCIONES)]
             )
+            km_est, min_est = _estimacion_ruta(origen, destino, geocodificador, zona_geo)
             servicios.crear_viaje(
                 empresa=empresa,
                 datos={
@@ -447,6 +513,8 @@ def asegurar_viajes_convenio_demo(empresa, conductores: list[Conductor]) -> int:
                     "destino_dir": destino,
                     "recogida_en": ahora + timedelta(hours=2 + idx * 2),
                     "tarifa": MONTOS_CONVENIO[(idx + 1) % len(MONTOS_CONVENIO)],
+                    "km_estimados": km_est,
+                    "minutos_estimados": min_est,
                     "vuelo": None,
                 },
                 canal=Canal.CONVENIO,
@@ -577,7 +645,7 @@ def asegurar_viajes_reportes_y_caja_demo(empresa, conductores: list[Conductor]) 
     convenio = Convenio.objects.filter(empresa=empresa, estado=EstadoConvenio.APROBADO).order_by("id").first()
     ahora = timezone.now().replace(second=0, microsecond=0)
     hoy_local, inicio_hoy, fin_hoy, _, _ = _limites_locales(ahora)
-    geocodificador = GeocodificadorDesarrollo()
+    geocodificador = GeocodificadorDemo()
     creados = 0
 
     # 1. Turno cerrado sin cierre de caja con efectivo real registrado.
@@ -626,7 +694,7 @@ def asegurar_viajes_reportes_y_caja_demo(empresa, conductores: list[Conductor]) 
             registrado_en = timezone.make_aware(datetime.combine(dia_hist, time(11 + idx * 3, 20)))
             recogida_en = registrado_en - timedelta(minutes=35)
             nombre_p, tel_p = PASAJEROS_EXTRA[(idx + 2) % len(PASAJEROS_EXTRA)]
-            _crear_viaje_finalizado(
+            viaje_hist = _crear_viaje_finalizado(
                 empresa=empresa,
                 despachador=despachador,
                 conductor=conductores[0],
@@ -645,7 +713,7 @@ def asegurar_viajes_reportes_y_caja_demo(empresa, conductores: list[Conductor]) 
             )
             creados += 1
             if metodo == MetodoPago.EFECTIVO:
-                efectivo_hist += monto
+                efectivo_hist += viaje_hist.pago.monto
         if not CierreCaja.objects.filter(turno=turno_hist).exists():
             CierreCaja.objects.create(
                 turno=turno_hist,
@@ -764,6 +832,8 @@ def cargar(empresa, numero_empresa: int, conductores, faker, password: str) -> i
         {"nombre": faker.name(), "telefono": f"+5690001{numero_empresa}{i:03d}"} for i in range(1, 9)
     ]
     ahora = timezone.now().replace(second=0, microsecond=0)
+    geocodificador = GeocodificadorDemo()
+    zona_geo = ZonaGeo.de_configuracion(empresa.configuracion)
 
     for n, (final, canal, sentido, horas, i_conductor) in enumerate(VIAJES[numero_empresa]):
         recogida = ahora + timedelta(hours=horas)
@@ -774,6 +844,7 @@ def cargar(empresa, numero_empresa: int, conductores, faker, password: str) -> i
         vuelo = None
         if sentido == Sentido.DESDE_AEROPUERTO:
             vuelo = {"numero": f"LA{300 + n}", "hora_programada": recogida - timedelta(minutes=20)}
+        km_est, min_est = _estimacion_ruta(origen, destino, geocodificador, zona_geo)
         datos = {
             "pasajero": pasajeros[n % len(pasajeros)],
             "convenio": convenio if canal == Canal.CONVENIO else None,
@@ -782,6 +853,8 @@ def cargar(empresa, numero_empresa: int, conductores, faker, password: str) -> i
             "destino_dir": destino,
             "recogida_en": recogida,
             "tarifa": TARIFAS[n % len(TARIFAS)],
+            "km_estimados": km_est,
+            "minutos_estimados": min_est,
             "vuelo": vuelo,
         }
         desde_portal = canal == Canal.WEB
@@ -792,8 +865,10 @@ def cargar(empresa, numero_empresa: int, conductores, faker, password: str) -> i
             estado_inicial=E.PENDIENTE_CONFIRMACION if desde_portal else E.SOLICITADO,
             actor=Actor.PASAJERO if desde_portal else Actor.DESPACHADOR,
             usuario=None if desde_portal else despachador,
+            geocodificador=geocodificador,
             validar_futuro=False,
         )
+        viaje.refresh_from_db(fields=["tarifa"])
         if final == E.PENDIENTE_CONFIRMACION:
             continue
         if final == E.CANCELADO and desde_portal:
@@ -843,10 +918,73 @@ def cargar(empresa, numero_empresa: int, conductores, faker, password: str) -> i
                 PagoViaje.objects.create(
                     viaje=viaje,
                     metodo=metodo,
-                    monto=TARIFAS[n % len(TARIFAS)],
+                    monto=viaje.tarifa if viaje.tarifa is not None else TARIFAS[n % len(TARIFAS)],
                     registrado_en=recogida + timedelta(minutes=40),
                 )
             if estado == final:
                 break
     asegurar_vuelos_demo_vigentes(empresa)
     return len(VIAJES[numero_empresa])
+
+
+def asegurar_cotizaciones_demo(empresa) -> int:
+    """Asegura de forma idempotente que los viajes demo de `transportes-andes` tengan ubicación real,
+    cotización calculada y `PagoViaje` alineado (sin tocar pagos ya incluidos en un `CierreCaja`)."""
+    if empresa.slug != "transportes-andes" or versiones.vigente(empresa.pk) is None:
+        return 0
+    geocodificador = GeocodificadorDemo()
+    zona_geo = ZonaGeo.de_configuracion(empresa.configuracion)
+    turnos_cerrados = set(
+        CierreCaja.objects.filter(turno__conductor__usuario__empresa=empresa).values_list(
+            "turno_id", flat=True
+        )
+    )
+    viajes = (
+        Viaje.objects.filter(empresa=empresa)
+        .filter(Q(cotizacion__isnull=True) | Q(cotizacion__por_calcular__isnull=False))
+        .select_related("cotizacion", "pago")
+    )
+    actualizados = 0
+    for viaje in viajes:
+        campos = []
+        o_coords = COORDENADAS_DEMO_NORMALIZADO.get(_normalizar(viaje.origen_dir))
+        if o_coords is not None and zona_geo.contiene(o_coords):
+            nuevo_o = Point(o_coords.lon, o_coords.lat, srid=4326)
+            if (
+                viaje.origen_geo is None
+                or abs(viaje.origen_geo.x - nuevo_o.x) > 1e-5
+                or abs(viaje.origen_geo.y - nuevo_o.y) > 1e-5
+            ):
+                viaje.origen_geo = nuevo_o
+                campos.append("origen_geo")
+        d_coords = COORDENADAS_DEMO_NORMALIZADO.get(_normalizar(viaje.destino_dir))
+        if d_coords is not None and zona_geo.contiene(d_coords):
+            nuevo_d = Point(d_coords.lon, d_coords.lat, srid=4326)
+            if (
+                viaje.destino_geo is None
+                or abs(viaje.destino_geo.x - nuevo_d.x) > 1e-5
+                or abs(viaje.destino_geo.y - nuevo_d.y) > 1e-5
+            ):
+                viaje.destino_geo = nuevo_d
+                campos.append("destino_geo")
+        if viaje.km_estimados is None or viaje.minutos_estimados is None:
+            km_est, min_est = _estimacion_ruta(viaje.origen_dir, viaje.destino_dir, geocodificador, zona_geo)
+            if viaje.km_estimados is None:
+                viaje.km_estimados = km_est
+                campos.append("km_estimados")
+            if viaje.minutos_estimados is None:
+                viaje.minutos_estimados = min_est
+                campos.append("minutos_estimados")
+        if campos:
+            viaje.save(update_fields=campos)
+
+        res = cotizacion.cotizar(viaje, fijar=viaje.estado != E.PENDIENTE_CONFIRMACION)
+        if res is None:
+            continue
+        viaje.refresh_from_db(fields=["tarifa"])
+        if viaje.estado == E.FINALIZADO and viaje.tarifa is not None:
+            pago = PagoViaje.objects.filter(viaje=viaje).first()
+            if pago is not None and viaje.turno_id not in turnos_cerrados and pago.monto != viaje.tarifa:
+                PagoViaje.objects.filter(pk=pago.pk).update(monto=viaje.tarifa)
+        actualizados += 1
+    return actualizados

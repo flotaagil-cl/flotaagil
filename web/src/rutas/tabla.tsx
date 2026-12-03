@@ -194,6 +194,22 @@ export const pantallasDelPanel: RouteObject[] = [
     handle: { titulo: 'Cierre de caja', menu: true, seccion: 'administracion', icono: 'caja', roles: ROLES_PANEL, modulo: 'CAJA' } satisfies Manejo,
   },
   {
+    path: 'reportes',
+    lazy: async () => ({ Component: (await import('../reportes/paginas/Reportes')).Reportes }),
+    handle: { titulo: 'Reportes', menu: true, seccion: 'administracion', icono: 'reportes', roles: ROLES_PANEL, modulo: 'REPORTES' } satisfies Manejo,
+  },
+  {
+    path: 'usuarios',
+    lazy: async () => ({ Component: (await import('../usuarios/Usuarios')).Usuarios }),
+    handle: { titulo: 'Usuarios', menu: true, seccion: 'administracion', icono: 'usuarios', roles: ROLES_ADMIN } satisfies Manejo,
+  },
+  {
+    // CC-27: exclusiva del administrador, como Usuarios (no es un módulo asignable).
+    path: 'apariencia',
+    lazy: async () => ({ Component: (await import('../apariencia/Apariencia')).Apariencia }),
+    handle: { titulo: 'Apariencia', menu: true, seccion: 'administracion', icono: 'paleta', roles: ROLES_ADMIN } satisfies Manejo,
+  },
+  {
     // CC-28 (HU-84): tarifas, para el administrador y el despachador con el módulo.
     path: 'tarifas',
     handle: { titulo: 'Tarifas', menu: true, seccion: 'administracion', icono: 'etiqueta', roles: ROLES_PANEL, modulo: 'TARIFAS' } satisfies Manejo,
@@ -210,22 +226,6 @@ export const pantallasDelPanel: RouteObject[] = [
         handle: { titulo: 'Editar regla', roles: ROLES_PANEL } satisfies Manejo,
       },
     ],
-  },
-  {
-    path: 'reportes',
-    lazy: async () => ({ Component: (await import('../reportes/paginas/Reportes')).Reportes }),
-    handle: { titulo: 'Reportes', menu: true, seccion: 'administracion', icono: 'reportes', roles: ROLES_PANEL, modulo: 'REPORTES' } satisfies Manejo,
-  },
-  {
-    path: 'usuarios',
-    lazy: async () => ({ Component: (await import('../usuarios/Usuarios')).Usuarios }),
-    handle: { titulo: 'Usuarios', menu: true, seccion: 'administracion', icono: 'usuarios', roles: ROLES_ADMIN } satisfies Manejo,
-  },
-  {
-    // CC-27: exclusiva del administrador, como Usuarios (no es un módulo asignable).
-    path: 'apariencia',
-    lazy: async () => ({ Component: (await import('../apariencia/Apariencia')).Apariencia }),
-    handle: { titulo: 'Apariencia', menu: true, seccion: 'administracion', icono: 'paleta', roles: ROLES_ADMIN } satisfies Manejo,
   },
   {
     // DC-68: números de emergencia y parámetros de la reserva pública, solo el administrador.

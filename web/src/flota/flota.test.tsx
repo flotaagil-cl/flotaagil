@@ -43,10 +43,10 @@ describe('menú y permisos', () => {
       'Conductores',
       'Convenios',
       'Cierre de caja',
-      'Tarifas',
       'Reportes',
       'Usuarios',
       'Apariencia',
+      'Tarifas',
       'Configuración',
     ]);
     expect(within(menu).getByRole('group', { name: 'Operación' })).toBeInTheDocument();
