@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Aviso } from '../componentes/Aviso';
-import { Boton } from '../diseno/Boton';
+import { Boton } from './BotonPanel';
 import { Dialogo } from '../diseno/Dialogo';
 import { Segmentado } from '../diseno/Segmentado';
 import { Insignia } from '../diseno/Tarjeta';

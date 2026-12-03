@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import panel from '../componentes/panel.module.css';
 import { Aviso } from '../componentes/Aviso';
-import { Boton } from '../diseno/Boton';
+import { Boton } from './BotonPanel';
 import { CampoMonto } from '../diseno/CampoMonto';
 import { Casilla } from '../diseno/Campo';
 import { Interruptor } from '../diseno/Interruptor';

@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Aviso } from '../componentes/Aviso';
-import { Boton } from '../diseno/Boton';
+import { Boton } from './BotonPanel';
 import { montoConSigno, textoMonto } from '../diseno/monto';
 import { CampoFechaHora } from '../formularios/CampoFechaHora';
 import { Campo } from '../formularios/Campo';

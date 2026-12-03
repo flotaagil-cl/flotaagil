@@ -5,7 +5,7 @@
 
 import { useState } from 'react';
 import { Aviso } from '../componentes/Aviso';
-import { Boton } from '../diseno/Boton';
+import { Boton } from './BotonPanel';
 import { CampoMonto } from '../diseno/CampoMonto';
 import { Icono } from '../diseno/Icono';
 import { Interruptor } from '../diseno/Interruptor';
