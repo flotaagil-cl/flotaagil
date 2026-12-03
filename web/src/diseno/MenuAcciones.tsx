@@ -24,11 +24,24 @@ interface Props {
 export function MenuAcciones({ etiqueta, opciones, texto }: Props) {
   const id = useId();
   const [abierto, setAbierto] = useState(false);
+  const [posicion, setPosicion] = useState<{ top?: number; bottom?: number; right: number }>({ right: 0 });
   const boton = useRef<HTMLButtonElement>(null);
   const lista = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     if (!abierto) return;
+    const calcular = () => {
+      const rect = boton.current?.getBoundingClientRect();
+      if (!rect) return;
+      const derecha = Math.max(8, window.innerWidth - rect.right);
+      const espacioAbajo = window.innerHeight - rect.bottom;
+      if (espacioAbajo < 170 && rect.top > 170) {
+        setPosicion({ bottom: window.innerHeight - rect.top + 4, right: derecha });
+      } else {
+        setPosicion({ top: rect.bottom + 4, right: derecha });
+      }
+    };
+    calcular();
     lista.current?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus();
     const fuera = (evento: MouseEvent) => {
       if (!lista.current?.contains(evento.target as Node) && !boton.current?.contains(evento.target as Node)) {
@@ -36,7 +49,13 @@ export function MenuAcciones({ etiqueta, opciones, texto }: Props) {
       }
     };
     document.addEventListener('mousedown', fuera);
-    return () => document.removeEventListener('mousedown', fuera);
+    window.addEventListener('resize', calcular);
+    window.addEventListener('scroll', calcular, true);
+    return () => {
+      document.removeEventListener('mousedown', fuera);
+      window.removeEventListener('resize', calcular);
+      window.removeEventListener('scroll', calcular, true);
+    };
   }, [abierto]);
 
   function cerrar() {
@@ -75,7 +94,7 @@ export function MenuAcciones({ etiqueta, opciones, texto }: Props) {
         {texto && <span aria-hidden="true"> ▾</span>}
       </button>
       {abierto && (
-        <ul ref={lista} id={id} role="menu" aria-label={etiqueta} className={c.listaMenu} onKeyDown={tecla}>
+        <ul ref={lista} id={id} role="menu" aria-label={etiqueta} className={c.listaMenu} style={posicion} onKeyDown={tecla}>
           {opciones.map((opcion) => (
             <li key={opcion.texto} role="none">
               <button

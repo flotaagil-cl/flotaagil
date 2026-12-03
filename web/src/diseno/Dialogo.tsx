@@ -9,6 +9,8 @@ interface Props {
   children: ReactNode;
   /** «menu»: se abre arriba a la derecha (menú de la cuenta); «centrado»: confirmaciones. */
   variante?: 'centrado' | 'menu';
+  /** «amplio»: para formularios con grillas o condiciones (hasta 680 px). */
+  ancho?: 'normal' | 'amplio';
 }
 
 const ENFOCABLES = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -17,7 +19,7 @@ const ENFOCABLES = 'a[href], button:not([disabled]), input:not([disabled]), sele
  * Diálogo modal: aria-modal, cierre con Esc, con el botón Cerrar o tocando fuera. Al abrir enfoca el primer
  * control, el Tab no sale del diálogo y al cerrar el foco vuelve a donde estaba.
  */
-export function Dialogo({ abierto, titulo, onCerrar, children, variante = 'centrado' }: Props) {
+export function Dialogo({ abierto, titulo, onCerrar, children, variante = 'centrado', ancho = 'normal' }: Props) {
   const id = useId();
   const caja = useRef<HTMLDivElement>(null);
   const cerrar = useRef(onCerrar);
@@ -66,7 +68,15 @@ export function Dialogo({ abierto, titulo, onCerrar, children, variante = 'centr
         if (evento.target === evento.currentTarget) onCerrar();
       }}
     >
-      <div ref={caja} role="dialog" aria-modal="true" aria-labelledby={`${id}-titulo`} className={e.dialogo} tabIndex={-1}>
+      <div
+        ref={caja}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${id}-titulo`}
+        className={e.dialogo}
+        data-ancho={ancho === 'amplio' ? 'amplio' : undefined}
+        tabIndex={-1}
+      >
         <div className={e.dialogoCabecera}>
           <h2 id={`${id}-titulo`} className={e.dialogoTitulo}>
             {titulo}

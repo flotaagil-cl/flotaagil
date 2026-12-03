@@ -28,7 +28,7 @@ const entero = (texto: string) => (texto.trim() === '' ? null : Number(texto.rep
 function DialogoRecargo({ recargo, onCerrar }: { recargo: Recargo | 'nuevo' | null; onCerrar: () => void }) {
   const existente = recargo && recargo !== 'nuevo' ? recargo : undefined;
   return (
-    <Dialogo abierto={recargo !== null} titulo={existente ? `Editar «${existente.nombre}»` : 'Nuevo recargo'} onCerrar={onCerrar}>
+    <Dialogo abierto={recargo !== null} titulo={existente ? `Editar «${existente.nombre}»` : 'Nuevo recargo'} ancho="amplio" onCerrar={onCerrar}>
       {recargo !== null && <FormularioRecargo key={existente?.id ?? 'nuevo'} recargo={existente} onCerrar={onCerrar} />}
     </Dialogo>
   );

@@ -133,7 +133,13 @@
 .accionesFila {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  align-self: center;
   gap: var(--espacio-1);
+}
+
+.accionesFila > button {
+  min-height: var(--toque, 44px);
 }
 
 .botonIcono {
@@ -171,6 +177,7 @@
 .tarjeta {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
   gap: var(--espacio-3);
   padding: var(--espacio-4);
   background: var(--superficie);
@@ -263,8 +270,12 @@
 /* Formularios. */
 .grilla {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
   gap: var(--espacio-3) var(--espacio-4);
+}
+
+.grilla > * {
+  min-width: 0;
 }
 
 .seccion {
@@ -288,9 +299,18 @@
 
 .condicion {
   display: grid;
-  grid-template-columns: minmax(10rem, 1.2fr) minmax(8rem, 1fr) minmax(10rem, 1.6fr) auto;
+  grid-template-columns: minmax(7rem, 1fr) minmax(6rem, 0.85fr) minmax(9rem, 1.35fr) auto;
   gap: var(--espacio-2);
   align-items: start;
+}
+
+.condicion > * {
+  min-width: 0;
+}
+
+.condicion .grilla {
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: var(--espacio-2);
 }
 
 @media (max-width: 44.99rem) {
@@ -455,14 +475,16 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--espacio-2);
-  padding: 0 var(--espacio-4) var(--espacio-4);
+  padding: var(--espacio-3) var(--espacio-4) var(--espacio-4);
+  border-top: 1px solid var(--borde);
 }
 
 .cuerpoDialogo {
   display: grid;
   gap: var(--espacio-3);
   padding: var(--espacio-4);
-  max-height: 70vh;
+  max-height: 75vh;
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
@@ -612,11 +634,20 @@
 }
 
 .avisosBorrador li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   gap: var(--espacio-2);
+}
+
+.avisosBorrador li button {
+  white-space: nowrap;
+}
+
+@media (max-width: 44.99rem) {
+  .avisosBorrador li {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .avisosBorrador li p {

@@ -89,7 +89,7 @@ export function DialogoPublicar({ abierto, onCerrar }: { abierto: boolean; onCer
 
   const datos = revision.data;
   return (
-    <Dialogo abierto={abierto} titulo="Revisar y publicar" onCerrar={cerrar}>
+    <Dialogo abierto={abierto} titulo="Revisar y publicar" ancho="amplio" onCerrar={cerrar}>
       <div className={t.cuerpoDialogo}>
         {listo ? (
           <Aviso>{listo}</Aviso>
