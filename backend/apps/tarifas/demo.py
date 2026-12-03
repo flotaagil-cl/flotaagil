@@ -11,13 +11,84 @@ from apps.aeropuerto.models import Geocerca
 from apps.aeropuerto.zonas import NOMBRE_ZONA_SCL
 from apps.cuentas.models import Rol, Usuario
 
-from . import publicacion, versiones
-from .models import Comuna, PoliticaCobro, PrecioFijo, Recargo, Regla, VersionTarifa, Zona
+from . import publicacion, servicios, versiones
+from .models import (
+    Comuna,
+    EstadoVersion,
+    PoliticaCobro,
+    PrecioFijo,
+    Recargo,
+    Regla,
+    TipoZona,
+    VersionTarifa,
+    Zona,
+)
 
-# Providencia, Las Condes, Vitacura, Ñuñoa y Lo Barnechea.
-ORIENTE = ["13123", "13114", "13132", "13120", "13115"]
+# Providencia, Las Condes, Vitacura, Ñuñoa, Lo Barnechea y La Reina.
+ORIENTE = ["13123", "13114", "13132", "13120", "13115", "13113"]
 SANTIAGO = "13101"
 NOCHE = [{"dato": "horario", "operador": "entre", "valor": ["22:00", "06:00"]}]
+
+
+def asegurar_zona_oriente(empresa) -> bool:
+    """Asegura de forma idempotente la zona «Oriente» con sus 6 comunas y su precio fijo desde Aeropuerto."""
+    if empresa.slug != "transportes-andes":
+        return False
+    comunas = [Comuna.objects.filter(codigo=c).first() for c in ORIENTE]
+    comunas = [c for c in comunas if c is not None]
+    if not comunas:
+        return False
+
+    geocerca = Geocerca.objects.filter(empresa=empresa, nombre=NOMBRE_ZONA_SCL).first()
+    versiones_activas = VersionTarifa.objects.filter(
+        empresa=empresa, estado__in=[EstadoVersion.VIGENTE, EstadoVersion.BORRADOR]
+    ).order_by("numero")
+    hubo_cambios = False
+    limpiar_cache = False
+
+    for version in versiones_activas:
+        oriente, creada = Zona.objects.get_or_create(
+            version=version, nombre="Oriente", defaults={"tipo": TipoZona.COMUNAS}
+        )
+        if creada:
+            hubo_cambios = True
+        actuales = set(oriente.comunas.values_list("codigo", flat=True))
+        esperadas = {c.codigo for c in comunas}
+        if not esperadas.issubset(actuales):
+            oriente.comunas.add(*comunas)
+            hubo_cambios = True
+
+        aeropuerto = Zona.objects.filter(version=version, nombre="Aeropuerto").first()
+        if aeropuerto is None and geocerca is not None:
+            aeropuerto = Zona.objects.create(
+                version=version, nombre="Aeropuerto", tipo=TipoZona.AREA, geocerca=geocerca
+            )
+            hubo_cambios = True
+
+        if aeropuerto is not None:
+            existe_precio = (
+                PrecioFijo.objects.filter(version=version, categoria__isnull=True)
+                .filter(origen_zona=aeropuerto, destino_zona=oriente)
+                .exists()
+                or PrecioFijo.objects.filter(
+                    version=version, categoria__isnull=True, origen_zona=oriente, destino_zona=aeropuerto
+                ).exists()
+            )
+            if not existe_precio:
+                PrecioFijo.objects.create(
+                    version=version,
+                    origen_zona=aeropuerto,
+                    destino_zona=oriente,
+                    precio=23000 if version.estado == EstadoVersion.BORRADOR else 22000,
+                )
+                hubo_cambios = True
+
+        if hubo_cambios and version.estado == EstadoVersion.VIGENTE:
+            limpiar_cache = True
+
+    if limpiar_cache:
+        servicios._cargar_publicada.cache_clear()
+    return hubo_cambios
 
 
 def cargar(empresa) -> bool:

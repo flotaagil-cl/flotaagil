@@ -8,6 +8,7 @@ from apps.cuentas.models import ConfiguracionEmpresa, Empresa, Rol, Usuario
 class TestDatosDemo:
     def test_carga_empresas_y_usuarios_por_rol(self, settings):
         settings.DEBUG = True
+        call_command("cargar_comunas")
         call_command("datos_demo", password="clave-demo-123")
         assert set(Empresa.objects.values_list("slug", flat=True)) == {"transportes-andes", "taxi-pacifico"}
         assert ConfiguracionEmpresa.objects.count() == 2
@@ -21,6 +22,7 @@ class TestDatosDemo:
 
     def test_es_idempotente(self, settings):
         settings.DEBUG = True
+        call_command("cargar_comunas")
         call_command("datos_demo", password="clave-demo-123")
         nombres = list(Usuario.objects.order_by("email").values_list("nombre", flat=True))
         call_command("datos_demo", password="clave-demo-123")
@@ -33,6 +35,7 @@ class TestDatosDemo:
         from apps.reservas.models import CuentaPasajero
 
         settings.DEBUG = True
+        call_command("cargar_comunas")
         call_command("datos_demo", password="clave-demo-123")
         pasajero_andes = Usuario.objects.get(email="pasajero@transportes-andes.example")
         assert pasajero_andes.rol == Rol.PASAJERO
@@ -54,6 +57,7 @@ class TestDatosDemo:
         from apps.convenios.models import Convenio, EstadoConvenio
 
         settings.DEBUG = True
+        call_command("cargar_comunas")
         call_command("datos_demo", password="clave-demo-123")
         cuenta = Usuario.objects.get(email="convenio@transportes-andes.example")
         convenio = Convenio.objects.get(usuario=cuenta)
@@ -81,6 +85,7 @@ class TestDatosDemo:
         from apps.convenios.servicios import admite_clave, clave_correcta
 
         settings.DEBUG = True
+        call_command("cargar_comunas")
         call_command("datos_demo", password="clave-demo-123")
         convenio = Convenio.objects.get(empresa__slug="taxi-pacifico")
         assert convenio.usuario is None
@@ -107,6 +112,7 @@ class TestDatosDemo:
         from apps.convenios.servicios import clave_correcta
 
         settings.DEBUG = True
+        call_command("cargar_comunas")
         call_command("datos_demo", password="clave-demo-123")
         convenio = Convenio.objects.get(empresa__slug="taxi-pacifico")
         cuenta = Usuario.objects.create_user(
@@ -278,6 +284,7 @@ class TestVariosDespachadores:
 
     def test_vuelve_a_cargar_con_un_segundo_despachador(self, settings):
         settings.DEBUG = True
+        call_command("cargar_comunas")
         call_command("datos_demo", password="clave-demo-123")
         andes = Empresa.objects.get(slug="transportes-andes")
         Usuario.objects.create_user(
@@ -320,6 +327,48 @@ class TestVariosDespachadores:
         antiguo.refresh_from_db()
         assert (antiguo.nombre, antiguo.activo) == ("Despachador Antiguo", True)
         assert antiguo.check_password("otra-clave-456")
+
+    def test_carga_zona_oriente_y_cotizaciones_coherentes_en_transportes_andes(self, settings):
+        from apps.flota.models import CierreCaja
+        from apps.reservas.models import CotizacionViaje, EstadoViaje, PagoViaje, Viaje
+        from apps.tarifas.demo import ORIENTE
+        from apps.tarifas.models import EstadoVersion, PrecioFijo, Zona
+
+        settings.DEBUG = True
+        call_command("cargar_comunas")
+        call_command("datos_demo", password="clave-demo-123")
+        andes = Empresa.objects.get(slug="transportes-andes")
+
+        vigente = andes.versiones_tarifa.get(estado=EstadoVersion.VIGENTE)
+        oriente = Zona.objects.get(version=vigente, nombre="Oriente")
+        assert set(oriente.comunas.values_list("codigo", flat=True)) == set(ORIENTE)
+        assert len(ORIENTE) == 6
+        assert PrecioFijo.objects.filter(
+            version=vigente, origen_zona__nombre="Aeropuerto", destino_zona=oriente, precio=22000
+        ).exists()
+
+        viajes_andes = Viaje.objects.filter(empresa=andes)
+        assert viajes_andes.exists()
+        assert not viajes_andes.filter(cotizacion__isnull=True).exists()
+        assert not CotizacionViaje.objects.filter(viaje__empresa=andes, por_calcular__isnull=False).exists()
+        for cotizacion in CotizacionViaje.objects.filter(viaje__empresa=andes):
+            assert cotizacion.lineas.exists()
+
+        for viaje in viajes_andes.filter(estado=EstadoViaje.FINALIZADO).select_related("cotizacion", "pago"):
+            assert viaje.tarifa == viaje.cotizacion.total_calculado
+            assert viaje.pago.monto == viaje.cotizacion.total_calculado
+
+        # Idempotencia y protección de PagoViaje en CierreCaja
+        cierre = CierreCaja.objects.filter(turno__conductor__usuario__empresa=andes).first()
+        assert cierre is not None
+        pago_cerrado = PagoViaje.objects.filter(viaje__turno=cierre.turno).first()
+        assert pago_cerrado is not None
+        PagoViaje.objects.filter(pk=pago_cerrado.pk).update(monto=12345)
+        CotizacionViaje.objects.filter(viaje=pago_cerrado.viaje).delete()
+
+        call_command("datos_demo", password="clave-demo-123")
+        pago_cerrado.refresh_from_db()
+        assert pago_cerrado.monto == 12345
 
 
 @pytest.mark.django_db

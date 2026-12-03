@@ -109,6 +109,8 @@ class Command(BaseCommand):
                     if rol == Rol.CONDUCTOR:
                         conductores.append(usuario)
                 perfiles = demo_flota.cargar(empresa, numero, conductores)
+                demo_tarifas.cargar(empresa)  # CC-28: tarifa vigente y un borrador en Transportes Andes
+                demo_tarifas.asegurar_zona_oriente(empresa)
                 viajes_creados += demo_reservas.cargar(empresa, numero, perfiles, faker, password)
                 viajes_creados += asegurar_vuelos_demo_vigentes(empresa)
                 # También en una base cargada antes de HU-34, que ya tiene viajes y no pasa por cargar().
@@ -116,10 +118,10 @@ class Command(BaseCommand):
                 demo_reservas.asegurar_pasajero(empresa, numero, password)
                 viajes_creados += demo_reservas.asegurar_viajes_convenio_demo(empresa, perfiles)
                 viajes_creados += demo_reservas.asegurar_viajes_reportes_y_caja_demo(empresa, perfiles)
+                demo_reservas.asegurar_cotizaciones_demo(empresa)
                 demo_chat.cargar(empresa, conductores)
                 demo_chat.historial_whatsapp(empresa)
                 demo_apariencia.cargar(empresa)  # CC-27: paleta y logo sintético en Transportes Andes
-                demo_tarifas.cargar(empresa)  # CC-28: tarifa vigente y un borrador en Transportes Andes
 
         self.stdout.write(
             self.style.SUCCESS(
