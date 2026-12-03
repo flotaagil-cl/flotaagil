@@ -1,7 +1,7 @@
 /** CC-28 (HU-84): filas «dato + operador + valor» de una regla o un recargo automático. */
 
 import { useId, useState } from 'react';
-import { Boton } from '../diseno/Boton';
+import { Boton } from './BotonPanel';
 import { Icono } from '../diseno/Icono';
 import { Campo } from '../formularios/Campo';
 import { useCategorias, useComunas, useLista, type Condicion } from './api';

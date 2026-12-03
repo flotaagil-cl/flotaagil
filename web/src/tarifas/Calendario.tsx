@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { Aviso } from '../componentes/Aviso';
-import { Boton } from '../diseno/Boton';
+import { Boton } from './BotonPanel';
 import { Icono } from '../diseno/Icono';
 import { Campo } from '../formularios/Campo';
 import { formatearFecha } from '../hora/hora';

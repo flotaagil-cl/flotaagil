@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useBlocker, useSearchParams } from 'react-router';
 import { Aviso } from '../componentes/Aviso';
-import { Boton } from '../diseno/Boton';
+import { Boton } from './BotonPanel';
 import { Dialogo } from '../diseno/Dialogo';
 import { EstadoGuardado } from '../diseno/EstadoGuardado';
 import { MenuAcciones } from '../diseno/MenuAcciones';

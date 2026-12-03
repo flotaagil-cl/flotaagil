@@ -1,7 +1,7 @@
 /** Pulido de Tarifas: borrar cualquier cosa pide confirmación y dice dónde se usa. */
 
 import { Aviso } from '../componentes/Aviso';
-import { Boton } from '../diseno/Boton';
+import { Boton } from './BotonPanel';
 import { Dialogo } from '../diseno/Dialogo';
 import { mensajeDeError } from './errores';
 import t from './tarifas.module.css';

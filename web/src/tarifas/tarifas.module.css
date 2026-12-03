@@ -82,6 +82,27 @@
   overflow-x: auto;
 }
 
+.contenedorTabla :global(tbody td) {
+  vertical-align: middle;
+}
+
+.contenedorTabla .accionesFila > button,
+.contenedorTabla .accionesFila > span > button {
+  min-height: 36px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0 12px;
+  font-size: 0.875rem;
+}
+
+.contenedorTabla .accionesFila > span > button {
+  padding: 0;
+}
+
+.contenedorTabla .accionesFila .botonIcono {
+  padding: 0;
+}
+
 .lateral {
   display: flex;
   flex-direction: column;
@@ -821,11 +842,21 @@ form[data-llenado] {
 }
 
 .precioTabla {
-  min-width: 8.5rem;
+  width: 7.5rem;
+  min-width: 7.5rem;
 }
 
 .precioTabla > div {
   margin: 0;
+}
+
+.precioTabla :global(input) {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radio);
+  font-size: 0.925rem;
+  text-align: right;
 }
 
 .campoLugar {

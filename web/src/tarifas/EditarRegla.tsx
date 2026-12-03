@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import panel from '../componentes/panel.module.css';
 import { Aviso } from '../componentes/Aviso';
-import { Boton } from '../diseno/Boton';
+import { Boton } from './BotonPanel';
 import { Casilla } from '../diseno/Campo';
 import { Icono } from '../diseno/Icono';
 import { enfocarPrimerError } from '../diseno/enfocarError';

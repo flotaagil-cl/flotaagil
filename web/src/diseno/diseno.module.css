@@ -51,6 +51,11 @@
 .ancho {
   width: 100%;
 }
+.botonPanel {
+  min-height: var(--toque);
+  padding: 0 16px;
+  font-size: 0.9375rem;
+}
 
 /* ---------- Campos ---------- */
 .campo {
