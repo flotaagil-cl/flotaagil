@@ -410,6 +410,9 @@
   color: var(--texto);
   box-shadow: 0 16px 40px var(--sombra);
 }
+.dialogo[data-ancho='amplio'] {
+  width: min(100%, 680px);
+}
 .fondoDialogo[data-variante='menu'] .dialogo {
   width: min(100%, 320px);
 }

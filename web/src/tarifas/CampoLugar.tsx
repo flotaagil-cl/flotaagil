@@ -91,7 +91,7 @@ export function CampoLugar({ etiqueta, valor, onCambiar, error }: Props) {
           setActiva(0);
           setAbierto(true);
         }}
-        onFocus={() => setAbierto(true)}
+        onClick={() => setAbierto(true)}
         onBlur={() => {
           setAbierto(false);
           setTexto(null);

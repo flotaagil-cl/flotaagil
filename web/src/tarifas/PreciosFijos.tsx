@@ -82,7 +82,7 @@ const CAMPOS = ['origen_comuna', 'origen_zona', 'destino_comuna', 'destino_zona'
 function DialogoRuta({ ruta, onCerrar }: { ruta: PrecioFijo | 'nueva' | null; onCerrar: () => void }) {
   const existente = ruta && ruta !== 'nueva' ? ruta : undefined;
   return (
-    <Dialogo abierto={ruta !== null} titulo={existente ? 'Editar precio por ruta' : 'Agregar precio por ruta'} onCerrar={onCerrar}>
+    <Dialogo abierto={ruta !== null} titulo={existente ? 'Editar precio por ruta' : 'Agregar precio por ruta'} ancho="amplio" onCerrar={onCerrar}>
       {ruta !== null && <FormularioRuta key={existente?.id ?? 'nueva'} ruta={existente} onCerrar={onCerrar} />}
     </Dialogo>
   );

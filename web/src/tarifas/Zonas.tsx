@@ -29,8 +29,13 @@ function FormularioZona({ zona, tipo, onCerrar }: { zona?: Zona; tipo: Zona['tip
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [generales, setGenerales] = useState<string[]>([]);
 
+  const [iniciales] = useState<Set<string>>(() => new Set(zona?.comunas ?? []));
   const termino = normalizarTexto(filtro.trim());
-  const visibles = (comunas.data ?? []).filter((c) => !termino || normalizarTexto(c.nombre).includes(termino));
+  const visibles = useMemo(() => {
+    const filtradas = (comunas.data ?? []).filter((c) => !termino || normalizarTexto(c.nombre).includes(termino));
+    if (!iniciales.size) return filtradas;
+    return [...filtradas].sort((a, b) => Number(iniciales.has(b.codigo)) - Number(iniciales.has(a.codigo)));
+  }, [comunas.data, iniciales, termino]);
 
   function enviar(evento: FormEvent) {
     evento.preventDefault();
@@ -227,6 +232,7 @@ export function Zonas() {
       <Dialogo
         abierto={editando !== null}
         titulo={editando?.zona ? `Editar «${editando.zona.nombre}»` : editando?.tipo === 'AREA' ? 'Zona dibujada en el mapa' : 'Zona por comunas'}
+        ancho="amplio"
         onCerrar={() => setEditando(null)}
       >
         {editando && <FormularioZona key={editando.zona?.id ?? editando.tipo} zona={editando.zona} tipo={editando.tipo} onCerrar={() => setEditando(null)} />}
