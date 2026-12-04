@@ -449,14 +449,16 @@ export function PreciosFijos() {
   return (
     <div className={t.conLateral}>
       <div className={t.columna}>
-        <Interruptor
-          etiqueta="Usar precios por ruta"
-          etiquetaVisible
-          activo={usarPreciosFijos}
-          disabled={borrador.isPending}
-          onCambiar={(activo) => void autoguardar(() => borrador.mutateAsync({ usar_precios_fijos: activo }))}
-        />
-        <p className={t.ayuda}>Si los apagas, todos los viajes se calculan con las reglas.</p>
+        <div className={t.grupoInterruptor}>
+          <Interruptor
+            etiqueta="Usar precios por ruta"
+            etiquetaVisible
+            activo={usarPreciosFijos}
+            disabled={borrador.isPending}
+            onCambiar={(activo) => void autoguardar(() => borrador.mutateAsync({ usar_precios_fijos: activo }))}
+          />
+          <p className={t.ayuda}>Si los apagas, todos los viajes se calculan con las reglas.</p>
+        </div>
         {sinPrecio && (
           <details className={t.avisosBorrador}>
             <summary>
@@ -468,30 +470,31 @@ export function PreciosFijos() {
             </Boton>
           </details>
         )}
-        <div className={t.barra}>
-          <Campo etiqueta="Buscar comuna o zona">
-            {(control) => <input {...control} type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />}
-          </Campo>
-          <Campo etiqueta="Vehículo">
-            {(control) => (
-              <select {...control} value={categoria} onChange={(e) => setCategoria(e.target.value)}>
-                <option value="">Todos</option>
-                <option value="todos">Sin vehículo específico</option>
-                {(categorias.data ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Campo>
-        </div>
-        <div className={t.barra}>
-          <span />
-          <MenuAcciones etiqueta="Excel y ajustes" texto="Excel y ajustes" opciones={opcionesExcel} />
-          <Boton onClick={() => setEditando('nueva')}>
-            <Icono nombre="mas" /> Agregar precio
-          </Boton>
+        <div className={t.barraRutas}>
+          <div className={t.filtrosRutas}>
+            <Campo etiqueta="Buscar comuna o zona">
+              {(control) => <input {...control} type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />}
+            </Campo>
+            <Campo etiqueta="Vehículo">
+              {(control) => (
+                <select {...control} value={categoria} onChange={(e) => setCategoria(e.target.value)}>
+                  <option value="">Todos</option>
+                  <option value="todos">Sin vehículo específico</option>
+                  {(categorias.data ?? []).map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nombre}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Campo>
+          </div>
+          <div className={t.accionesBarra}>
+            <MenuAcciones etiqueta="Excel y ajustes" texto="Excel y ajustes" opciones={opcionesExcel} />
+            <Boton onClick={() => setEditando('nueva')}>
+              <Icono nombre="mas" /> Agregar precio
+            </Boton>
+          </div>
         </div>
         {exportar.isError && <Aviso tipo="error">{mensajeDeError(exportar.error)}</Aviso>}
         {borrar.isError && <Aviso tipo="error">{mensajeDeError(borrar.error)}</Aviso>}

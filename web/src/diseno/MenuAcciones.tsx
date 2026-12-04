@@ -24,7 +24,7 @@ interface Props {
 export function MenuAcciones({ etiqueta, opciones, texto }: Props) {
   const id = useId();
   const [abierto, setAbierto] = useState(false);
-  const [posicion, setPosicion] = useState<{ top?: number; bottom?: number; right: number }>({ right: 0 });
+  const [posicion, setPosicion] = useState<{ top?: number; bottom?: number; left: number }>({ left: 8 });
   const boton = useRef<HTMLButtonElement>(null);
   const lista = useRef<HTMLUListElement>(null);
 
@@ -33,12 +33,18 @@ export function MenuAcciones({ etiqueta, opciones, texto }: Props) {
     const calcular = () => {
       const rect = boton.current?.getBoundingClientRect();
       if (!rect) return;
-      const derecha = Math.max(8, window.innerWidth - rect.right);
+      const margen = 8;
+      const ancho = lista.current?.offsetWidth || 200;
+      const alto = lista.current?.offsetHeight || 170;
+      const maxLeft = Math.max(margen, window.innerWidth - ancho - margen);
+      // Alinea por la derecha del botón cuando cabe; si no, por la izquierda, siempre dentro del viewport.
+      const leftPreferido = rect.right - ancho >= margen ? rect.right - ancho : rect.left;
+      const left = Math.max(margen, Math.min(leftPreferido, maxLeft));
       const espacioAbajo = window.innerHeight - rect.bottom;
-      if (espacioAbajo < 170 && rect.top > 170) {
-        setPosicion({ bottom: window.innerHeight - rect.top + 4, right: derecha });
+      if (espacioAbajo < alto && rect.top > alto) {
+        setPosicion({ bottom: window.innerHeight - rect.top + 4, left });
       } else {
-        setPosicion({ top: rect.bottom + 4, right: derecha });
+        setPosicion({ top: rect.bottom + 4, left });
       }
     };
     calcular();

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import panel from '../componentes/panel.module.css';
 import { Aviso } from '../componentes/Aviso';
+import { claseBoton } from '../diseno/clases';
 import { Icono } from '../diseno/Icono';
 import { MenuAcciones } from '../diseno/MenuAcciones';
 import { Insignia } from '../diseno/Tarjeta';
@@ -129,7 +130,7 @@ function TarjetaRegla({ regla, numero, nombres, anterior, siguiente, mover, movi
             )}
           </Tooltip>
         )}
-        <Link className={panel.botonSecundario} to={`reglas/${regla.id}`} aria-label={`Editar ${nombre}`}>
+        <Link className={claseBoton('secundario', false, 'panel')} to={`reglas/${regla.id}`} aria-label={`Editar ${nombre}`}>
           Editar
         </Link>
         <MenuAcciones etiqueta={`Más acciones de ${nombre}`} opciones={opciones} />
@@ -190,7 +191,7 @@ export function Reglas() {
           <h2 ref={encabezado} tabIndex={-1}>
             Reglas en orden
           </h2>
-          <Link className={panel.boton} to="reglas/nueva">
+          <Link className={claseBoton('principal', false, 'panel')} to="reglas/nueva">
             <Icono nombre="mas" /> Agregar regla
           </Link>
         </div>

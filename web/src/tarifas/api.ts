@@ -69,9 +69,11 @@ function useRefrescar() {
   return () => void cliente.invalidateQueries({ queryKey: CLAVE });
 }
 
+const VIGENCIA_CACHE_MS = 30_000;
+
 export function useResumen() {
   const api = useApi();
-  return useQuery({ queryKey: [...CLAVE, 'resumen'], queryFn: () => resultado(api.GET('/api/tarifas/')) });
+  return useQuery({ queryKey: [...CLAVE, 'resumen'], queryFn: () => resultado(api.GET('/api/tarifas/')), staleTime: VIGENCIA_CACHE_MS });
 }
 
 export function useVersiones(activo: boolean) {
@@ -80,6 +82,7 @@ export function useVersiones(activo: boolean) {
     queryKey: [...CLAVE, 'versiones'],
     queryFn: () => resultado(api.GET('/api/tarifas/versiones/')),
     enabled: activo,
+    staleTime: VIGENCIA_CACHE_MS,
   });
 }
 
@@ -89,6 +92,7 @@ export function useLista<R extends Recurso>(recurso: R) {
     queryKey: [...CLAVE, recurso],
     // Las rutas son del mismo tipo; el esquema las tipa una por una.
     queryFn: () => resultado(api.GET(`/api/tarifas/${recurso}/` as '/api/tarifas/zonas/')) as unknown as Promise<Recursos[R][]>,
+    staleTime: VIGENCIA_CACHE_MS,
   });
 }
 
@@ -127,12 +131,12 @@ export function useReordenar() {
 
 export function usePoliticaCobro() {
   const api = useApi();
-  return useQuery({ queryKey: [...CLAVE, 'politica-cobro'], queryFn: () => resultado(api.GET('/api/tarifas/politica-cobro/')) });
+  return useQuery({ queryKey: [...CLAVE, 'politica-cobro'], queryFn: () => resultado(api.GET('/api/tarifas/politica-cobro/')), staleTime: VIGENCIA_CACHE_MS });
 }
 
 export function usePoliticaPeajes() {
   const api = useApi();
-  return useQuery({ queryKey: [...CLAVE, 'politica-peajes'], queryFn: () => resultado(api.GET('/api/tarifas/politica-peajes/')) });
+  return useQuery({ queryKey: [...CLAVE, 'politica-peajes'], queryFn: () => resultado(api.GET('/api/tarifas/politica-peajes/')), staleTime: VIGENCIA_CACHE_MS });
 }
 
 export function useGuardarPoliticaCobro() {
@@ -187,12 +191,12 @@ export function useComunas() {
 
 export function useGeocercas() {
   const api = useApi();
-  return useQuery({ queryKey: [...CLAVE, 'geocercas'], queryFn: () => resultado(api.GET('/api/tarifas/geocercas/')) });
+  return useQuery({ queryKey: [...CLAVE, 'geocercas'], queryFn: () => resultado(api.GET('/api/tarifas/geocercas/')), staleTime: VIGENCIA_CACHE_MS });
 }
 
 export function useCategorias() {
   const api = useApi();
-  return useQuery({ queryKey: ['categorias-vehiculo'], queryFn: () => resultado(api.GET('/api/categorias-vehiculo/')) });
+  return useQuery({ queryKey: ['categorias-vehiculo'], queryFn: () => resultado(api.GET('/api/categorias-vehiculo/')), staleTime: VIGENCIA_CACHE_MS });
 }
 
 export function useRevision(activa: boolean) {
@@ -203,6 +207,7 @@ export function useRevision(activa: boolean) {
     queryKey: [...CLAVE, 'revision'],
     queryFn: () => resultado(api.GET('/api/tarifas/validar/')),
     enabled: activa && hayBorrador,
+    staleTime: VIGENCIA_CACHE_MS,
   });
   return hayBorrador ? consulta : { ...consulta, data: undefined };
 }

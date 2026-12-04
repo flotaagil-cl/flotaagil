@@ -46,8 +46,16 @@
   align-items: start;
 }
 
+.dosColumnas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 26rem);
+  gap: var(--espacio-4);
+  align-items: start;
+}
+
 @media (max-width: 63.99rem) {
-  .conLateral {
+  .conLateral,
+  .dosColumnas {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -59,6 +67,13 @@
   min-width: 0;
 }
 
+.grupoInterruptor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
 .barra {
   display: flex;
   flex-wrap: wrap;
@@ -68,6 +83,41 @@
 
 .barra > :first-child {
   flex: 1 1 14rem;
+}
+
+.barraRutas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--espacio-2);
+}
+
+.filtrosRutas {
+  display: flex;
+  flex: 1 1 20rem;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--espacio-2);
+  min-width: 0;
+}
+
+.filtrosRutas > :first-child {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.filtrosRutas > :nth-child(2) {
+  flex: 0 1 12rem;
+  min-width: 9rem;
+}
+
+.accionesBarra {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2);
 }
 
 .barraFeriados > :first-child {
@@ -509,10 +559,11 @@
   overflow-y: auto;
 }
 
-/* Seis pestañas: en el celular se desplazan en horizontal (el diseño base reparte pocas en el ancho). */
-@media (max-width: 599px) {
+/* Seis/siete pestañas: en pantallas chicas se desplazan en horizontal (el diseño base reparte pocas en el ancho). */
+@media (max-width: 47.99rem) {
   .conPestanas [role='tablist'] {
     overflow-x: auto;
+    scroll-padding-inline: 24px;
   }
 
   @supports (scrollbar-width: thin) {
@@ -526,6 +577,23 @@
     margin-right: 12px;
     padding: 8px 6px;
     white-space: nowrap;
+  }
+
+  .contenedorTabla .accionesFila > button,
+  .contenedorTabla .accionesFila > span > button {
+    min-height: var(--toque, 44px);
+    height: var(--toque, 44px);
+    min-width: var(--toque, 44px);
+  }
+
+  .filtrosRutas > * {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .accionesBarra {
+    width: 100%;
+    justify-content: space-between;
   }
 }
 
@@ -675,16 +743,9 @@
   margin: 0;
 }
 
-.ayudaPestana {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--espacio-2);
-  margin-bottom: var(--espacio-2);
-}
-
 .botonAyuda {
   display: inline-grid;
+  flex: none;
   place-items: center;
   width: var(--toque, 44px);
   height: var(--toque, 44px);
@@ -708,7 +769,7 @@
 }
 
 .cajaAyuda {
-  align-self: stretch;
+  margin-bottom: var(--espacio-3);
   padding: var(--espacio-3);
   border-radius: var(--radio-campo);
   background: var(--info-fondo);
@@ -725,7 +786,7 @@
 }
 
 .vistaPrevia {
-  max-width: 26rem;
+  max-width: 100%;
 }
 
 .vistaPreviaVacia {
@@ -736,15 +797,29 @@
   color: var(--texto-suave);
 }
 
-/* Pestañas deslizables en el celular, con un desvanecido al borde que dice «hay más». */
+/* Pestañas deslizables en el celular, con difuminado suave solo en los bordes que tienen más pestañas. */
 .conPestanas {
   position: relative;
 }
 
+.conPestanas [role='tabpanel'] {
+  padding-top: var(--espacio-4);
+}
+
 @media (max-width: 47.99rem) {
-  .conPestanas [role='tablist'] {
-    -webkit-mask-image: linear-gradient(to right, var(--texto) 82%, transparent);
-    mask-image: linear-gradient(to right, var(--texto) 82%, transparent);
+  .conPestanas [role='tablist'][data-scroll-der='true'] {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+  }
+
+  .conPestanas [role='tablist'][data-scroll-izq='true'] {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 18px);
+    mask-image: linear-gradient(to right, transparent, #000 18px);
+  }
+
+  .conPestanas [role='tablist'][data-scroll-izq='true'][data-scroll-der='true'] {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 18px, #000 calc(100% - 18px), transparent);
   }
 }
 

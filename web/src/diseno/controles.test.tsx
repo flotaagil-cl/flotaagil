@@ -94,6 +94,32 @@ describe('MenuAcciones', () => {
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
+
+  it('mantiene el menú dentro del viewport si el botón está al borde izquierdo en móvil', async () => {
+    const anchoOriginal = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    try {
+      render(<MenuAcciones etiqueta="Excel y ajustes" texto="Excel y ajustes" opciones={[{ texto: 'Importar', onSeleccionar: vi.fn() }]} />);
+      const boton = screen.getByRole('button', { name: /Excel y ajustes/ });
+      vi.spyOn(boton, 'getBoundingClientRect').mockReturnValue({
+        top: 400,
+        bottom: 444,
+        left: 16,
+        right: 160,
+        width: 144,
+        height: 44,
+        x: 16,
+        y: 400,
+        toJSON: () => ({}),
+      });
+      await userEvent.click(boton);
+      const menu = screen.getByRole('menu', { name: 'Excel y ajustes' });
+      expect(parseFloat(menu.style.left)).toBeGreaterThanOrEqual(8);
+      expect(parseFloat(menu.style.left)).toBeLessThanOrEqual(390 - 200 - 8);
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: anchoOriginal });
+    }
+  });
 });
 
 describe('Interruptor', () => {
