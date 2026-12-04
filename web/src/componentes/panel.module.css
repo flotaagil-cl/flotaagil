@@ -599,6 +599,7 @@
   font-size: 1.4rem;
   letter-spacing: 0.08em;
   text-align: center;
+  -webkit-user-select: all;
   user-select: all;
   overflow-wrap: anywhere;
 }
