@@ -207,23 +207,14 @@ function RevisionDelBorrador() {
   );
 }
 
-function AyudaPestana({ pestana }: { pestana: string }) {
-  const [abierta, setAbierta] = useState(false);
+function CajaAyuda({ pestana }: { pestana: string }) {
   const ayuda = AYUDA[pestana];
-  const titulo = PESTANAS.find((p) => p.id === pestana)?.titulo ?? '';
   return (
-    <div className={t.ayudaPestana}>
-      <button type="button" className={t.botonAyuda} aria-expanded={abierta} aria-label={`Ayuda de ${titulo}`} onClick={() => setAbierta((v) => !v)}>
-        ?
-      </button>
-      {abierta && (
-        <div className={t.cajaAyuda} role="note">
-          <p>{ayuda.texto}</p>
-          <p>
-            <strong>Ejemplo:</strong> {ayuda.ejemplo}
-          </p>
-        </div>
-      )}
+    <div className={t.cajaAyuda} role="note">
+      <p>{ayuda.texto}</p>
+      <p>
+        <strong>Ejemplo:</strong> {ayuda.ejemplo}
+      </p>
     </div>
   );
 }
@@ -235,21 +226,26 @@ export function Tarifas() {
   const [parametros, setParametros] = useSearchParams();
   const [dialogo, setDialogo] = useState<'publicar' | 'historial' | 'descartar' | null>(null);
   const [verGuia, setVerGuia] = useState(false);
+  const [ayudaAbierta, setAyudaAbierta] = useState(false);
   const pedida = parametros.get('pestana') ?? '';
   const activa = PESTANAS.some((p) => p.id === pedida) ? pedida : ANTIGUAS[pedida] ?? 'zonas';
+  const tituloActiva = PESTANAS.find((p) => p.id === activa)?.titulo ?? '';
   const Contenido = CONTENIDO[activa];
   const datos = resumen.data;
-  const irA = (pestana: string) => setParametros({ pestana }, { replace: true });
+  const irA = (pestana: string) => {
+    setAyudaAbierta(false);
+    setParametros({ pestana }, { replace: true });
+  };
 
   // Una dirección antigua se reescribe a la nueva (sin sumar una entrada al historial).
   useEffect(() => {
     if (ANTIGUAS[pedida]) setParametros({ pestana: ANTIGUAS[pedida] }, { replace: true });
   }, [pedida, setParametros]);
 
-  // En el celular las pestañas se desplazan: la activa queda a la vista.
+  // En el celular las pestañas se desplazan: la activa queda centrada y lejos de los bordes difuminados.
   useEffect(() => {
     const pestana = document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-    if (typeof pestana?.scrollIntoView === 'function') pestana.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (typeof pestana?.scrollIntoView === 'function') pestana.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [activa]);
 
   // Al salir con cambios escritos que aún no se guardan, se pide confirmación (navegación interna y del navegador).
@@ -296,8 +292,24 @@ export function Tarifas() {
         {datos?.borrador && <RevisionDelBorrador />}
 
         <div className={t.conPestanas}>
-          <Pestanas etiqueta="Secciones de la tarifa" pestanas={PESTANAS} activa={activa} onCambiar={irA}>
-            <AyudaPestana key={activa} pestana={activa} />
+          <Pestanas
+            etiqueta="Secciones de la tarifa"
+            pestanas={PESTANAS}
+            activa={activa}
+            onCambiar={irA}
+            derecha={
+              <button
+                type="button"
+                className={t.botonAyuda}
+                aria-expanded={ayudaAbierta}
+                aria-label={`Ayuda de ${tituloActiva}`}
+                onClick={() => setAyudaAbierta((v) => !v)}
+              >
+                ?
+              </button>
+            }
+          >
+            {ayudaAbierta && <CajaAyuda key={activa} pestana={activa} />}
             <Contenido />
           </Pestanas>
         </div>

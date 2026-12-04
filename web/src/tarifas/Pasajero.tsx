@@ -30,7 +30,7 @@ export function Pasajero() {
   const activo = politica.data.mostrar_precio_pasajero ?? false;
 
   return (
-    <div className={t.columna}>
+    <div className={t.dosColumnas}>
       <section className={t.seccion} aria-labelledby="titulo-pasajero">
         <h2 id="titulo-pasajero" className={t.tituloSeccion}>
           Lo que ve el pasajero

@@ -348,6 +348,17 @@
 }
 
 /* ---------- Pestañas ---------- */
+.barraPestanas {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--borde);
+}
+.barraPestanas .pestanas {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-bottom: 0;
+}
 .pestanas {
   display: flex;
   gap: 4px;

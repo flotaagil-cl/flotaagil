@@ -83,10 +83,12 @@ describe('permisos y encabezado', () => {
     await waitFor(() => expect(router.state.location.search).toBe('?pestana=rutas'));
   });
 
-  it('cada pestaña tiene su ayuda con un ejemplo', async () => {
+  it('cada pestaña tiene su ayuda con un ejemplo y se cierra al cambiar de sección', async () => {
     montar('/tarifas?pestana=zonas');
     await userEvent.click(await screen.findByRole('button', { name: 'Ayuda de Zonas' }));
     expect(screen.getByRole('note')).toHaveTextContent(/Ejemplo: «Oriente»/);
+    await userEvent.click(screen.getByRole('tab', { name: 'Precios por ruta' }));
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });
 
   it('sin tarifa publicada muestra la guía y la tarifa típica de aeropuerto', async () => {
