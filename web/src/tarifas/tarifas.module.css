@@ -916,22 +916,11 @@ form[data-llenado] {
   }
 }
 
-.precioTabla {
-  width: 7.5rem;
-  min-width: 7.5rem;
-}
-
-.precioTabla > div {
-  margin: 0;
-}
-
-.precioTabla :global(input) {
-  min-height: 36px;
-  height: 36px;
-  padding: 0 10px;
-  border-radius: var(--radio);
-  font-size: 0.925rem;
-  text-align: right;
+.montoTabla {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .campoLugar {

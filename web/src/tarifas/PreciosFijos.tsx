@@ -1,6 +1,6 @@
 /**
  * CC-28 (HU-84, pulido): pestaña «Precios por ruta» (en la API, precios-fijos). Un monto cerrado entre dos
- * lugares. El precio de la tabla y el interruptor se guardan solos en el borrador.
+ * lugares. El interruptor se guarda solo en el borrador; las rutas se agregan y editan desde su diálogo.
  */
 
 import { useMemo, useState, type FormEvent } from 'react';
@@ -37,36 +37,6 @@ import { Simulador } from './Simulador';
 import { ajustar, normalizarTexto, pesos } from './textos';
 import { viajeDeRuta, type Prueba } from './viajeDePrueba';
 import t from './tarifas.module.css';
-
-function CeldaPrecio({ precio }: { precio: PrecioFijo }) {
-  const guardar = useGuardar('precios-fijos');
-  const { guardar: autoguardar, pendiente } = useAutoguardado();
-  const [monto, setMonto] = useState<number | null>(precio.precio);
-  const [error, setError] = useState<string>();
-
-  function confirmar() {
-    if (monto === null) return setError('Indica un monto.');
-    setError(undefined);
-    if (monto === precio.precio) return pendiente(false);
-    void autoguardar(() => guardar.mutateAsync({ id: precio.id, precio: monto }));
-  }
-
-  return (
-    <div className={t.precioTabla}>
-      <CampoMonto
-        etiqueta={`Precio de ${precio.origen_nombre} a ${precio.destino_nombre}`}
-        etiquetaOculta
-        valor={monto}
-        onCambiar={(valor) => {
-          setMonto(valor);
-          pendiente(true);
-        }}
-        onBlur={confirmar}
-        error={error}
-      />
-    </div>
-  );
-}
 
 function lado(valor: string, prefijo: 'origen' | 'destino') {
   if (valor.startsWith('z:')) return { [`${prefijo}_zona`]: Number(valor.slice(2)), [`${prefijo}_comuna`]: null };
@@ -532,7 +502,7 @@ export function PreciosFijos() {
                     <Celda titulo="Desde">{p.origen_nombre}</Celda>
                     <Celda titulo="Hasta">{p.destino_nombre}</Celda>
                     <Celda titulo="Precio">
-                      <CeldaPrecio key={`${p.id}-${p.precio}`} precio={p} />
+                      <span className={t.montoTabla}>{pesos(p.precio)}</span>
                     </Celda>
                     <Celda titulo="Sentido">{p.ambos_sentidos ? 'Ida y vuelta' : 'Solo ida'}</Celda>
                     <Celda titulo="Vehículo">{p.categoria ? (nombresCategoria.get(p.categoria) ?? '—') : 'Todos'}</Celda>
