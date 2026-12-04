@@ -155,14 +155,37 @@ function PrimerosPasos({ datos, irA, onCerrar }: { datos: ResumenTarifas; irA: (
   );
 }
 
-/** Errores (rojo, bloquean) y avisos (amarillo, plegables, con «Es intencional»). */
-function RevisionDelBorrador() {
+/** Avisos del borrador (amarillo, plegables, con «Es intencional») integrados en la línea de estado. */
+function AvisosBorrador() {
   const revision = useRevision(true);
   const aceptar = useAceptarAviso();
-  const errores = revision.data?.errores ?? [];
   const avisos = (revision.data?.avisos ?? []).filter((a) => !a.aceptado);
-  const intencionales = (revision.data?.avisos ?? []).length - avisos.length;
-  if (!revision.data) return null;
+  if (avisos.length === 0) return null;
+  return (
+    <AvisoDesplegable resumen={`${avisos.length} ${avisos.length === 1 ? 'aviso' : 'avisos'} · Ver`} compactoEnEscritorio>
+      <ul>
+        {avisos.map((a) => (
+          <li key={a.clave}>
+            <p>
+              <span>{a.donde}:</span> {a.mensaje}
+            </p>
+            <Boton variante="texto" cargando={aceptar.isPending && aceptar.variables === a.clave} onClick={() => aceptar.mutate(a.clave)}>
+              Es intencional
+            </Boton>
+          </li>
+        ))}
+      </ul>
+      {aceptar.isError && <Aviso tipo="error">{mensajeDeError(aceptar.error)}</Aviso>}
+    </AvisoDesplegable>
+  );
+}
+
+/** Errores que impiden publicar y contador de avisos marcados como intencionales. */
+function RevisionDelBorrador() {
+  const revision = useRevision(true);
+  const errores = revision.data?.errores ?? [];
+  const intencionales = (revision.data?.avisos ?? []).filter((a) => a.aceptado).length;
+  if (!revision.data || (errores.length === 0 && intencionales === 0)) return null;
   return (
     <div className={t.revisionBorrador}>
       {errores.length > 0 && (
@@ -178,23 +201,6 @@ function RevisionDelBorrador() {
             ))}
           </ul>
         </div>
-      )}
-      {avisos.length > 0 && (
-        <AvisoDesplegable resumen={`${avisos.length} ${avisos.length === 1 ? 'aviso' : 'avisos'} · Ver`} compactoEnEscritorio>
-          <ul>
-            {avisos.map((a) => (
-              <li key={a.clave}>
-                <p>
-                  <span>{a.donde}:</span> {a.mensaje}
-                </p>
-                <Boton variante="texto" cargando={aceptar.isPending && aceptar.variables === a.clave} onClick={() => aceptar.mutate(a.clave)}>
-                  Es intencional
-                </Boton>
-              </li>
-            ))}
-          </ul>
-          {aceptar.isError && <Aviso tipo="error">{mensajeDeError(aceptar.error)}</Aviso>}
-        </AvisoDesplegable>
       )}
       {intencionales > 0 && (
         <p className={t.ayuda}>
@@ -267,14 +273,17 @@ export function Tarifas() {
         <div className={t.encabezado}>
           <div className={t.tituloBloque}>
             <h1>Tarifas</h1>
-            <p className={t.lineaEstado}>
-              {lineaEstado(datos)}
-              {datos?.programada && (
-                <Insignia tono="info">
-                  v{datos.programada.numero} programada para el {fechaHora(datos.programada.vigente_desde)}
-                </Insignia>
-              )}
-            </p>
+            <div className={t.filaEstado}>
+              <p className={t.lineaEstado}>
+                {lineaEstado(datos)}
+                {datos?.programada && (
+                  <Insignia tono="info">
+                    v{datos.programada.numero} programada para el {fechaHora(datos.programada.vigente_desde)}
+                  </Insignia>
+                )}
+              </p>
+              {datos?.borrador && <AvisosBorrador />}
+            </div>
             <EstadoGuardado guardado={registro.guardado} />
           </div>
           <div className={t.accionesEncabezado}>
