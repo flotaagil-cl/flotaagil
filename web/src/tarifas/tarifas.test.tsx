@@ -49,7 +49,7 @@ describe('permisos y encabezado', () => {
     montar();
     const menu = await screen.findByRole('navigation', { name: 'Menú principal' });
     expect(within(menu).getByRole('link', { name: 'Tarifas' })).toBeInTheDocument();
-    expect(await screen.findByText(/Vigente v1 desde 20-11-2026 · Borrador con 3 cambios/)).toBeInTheDocument();
+    expect(await screen.findByText(/Versión vigente: v1 \(desde 20-11-2026\) · Borrador con 3 cambios/)).toBeInTheDocument();
     expect(screen.getAllByRole('tab').map((p) => p.textContent)).toEqual([
       'Zonas',
       'Precios por ruta',
@@ -411,7 +411,7 @@ describe('revisar y publicar', () => {
   it('sin borrador no consulta validar', async () => {
     const { servidor, tarifas } = montar();
     tarifas.resumen = { ...tarifas.resumen, borrador: null };
-    expect(await screen.findByText(/Vigente v1 desde/)).toBeInTheDocument();
+    expect(await screen.findByText(/Versión vigente: v1 \(desde/)).toBeInTheDocument();
     expect(servidor.urls.some((u) => u.includes('/api/tarifas/validar/'))).toBe(false);
   });
 
