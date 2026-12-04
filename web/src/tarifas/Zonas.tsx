@@ -163,12 +163,14 @@ export function Zonas() {
           Agrupa comunas (por ejemplo «Oriente») o usa un área dibujada en el mapa (por ejemplo, el aeropuerto) para nombrar lugares en precios y reglas.
           Límites comunales: Biblioteca del Congreso Nacional de Chile (referenciales).
         </p>
-        <Boton variante="secundario" onClick={() => setEditando({ tipo: 'AREA' })}>
-          <Icono nombre="mapa" /> Zona dibujada en el mapa
-        </Boton>
-        <Boton onClick={() => setEditando({ tipo: 'COMUNAS' })}>
-          <Icono nombre="mas" /> Zona por comunas
-        </Boton>
+        <div className={t.accionesZonas}>
+          <Boton variante="secundario" onClick={() => setEditando({ tipo: 'AREA' })}>
+            <Icono nombre="mapa" /> Zona dibujada en el mapa
+          </Boton>
+          <Boton onClick={() => setEditando({ tipo: 'COMUNAS' })}>
+            <Icono nombre="mas" /> Zona por comunas
+          </Boton>
+        </div>
       </div>
       {borrar.isError && <Aviso tipo="error">{mensajeDeError(borrar.error, 'la zona')}</Aviso>}
       {repetidas.length > 0 && (

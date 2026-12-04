@@ -137,6 +137,25 @@
   gap: var(--espacio-2);
 }
 
+.accionesZonas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 39.99rem) {
+  .accionesZonas {
+    flex: 1 1 100%;
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .accionesZonas > button {
+    width: 100%;
+  }
+}
+
 .barraFeriados > :first-child {
   flex: 0 1 auto;
 }
@@ -580,6 +599,8 @@
 @media (max-width: 47.99rem) {
   .conPestanas [role='tablist'] {
     overflow-x: auto;
+    margin-right: 6px;
+    padding-right: 24px;
     scroll-padding-inline: 24px;
   }
 
