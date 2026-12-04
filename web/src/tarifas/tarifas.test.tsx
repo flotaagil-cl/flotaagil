@@ -119,16 +119,21 @@ describe('permisos y encabezado', () => {
 });
 
 describe('precios por ruta', () => {
-  it('edita un precio en la tabla y lo guarda al salir del campo', async () => {
+  it('muestra el precio en solo lectura y lo edita desde el modal Editar', async () => {
     const { tarifas } = montar('/tarifas?pestana=rutas');
-    const precio = await screen.findByRole('textbox', { name: 'Precio de Aeropuerto a Providencia' });
+    const tabla = await screen.findByRole('table', { name: 'Precios por ruta' });
+    expect(within(tabla).getByText('$20.000')).toBeInTheDocument();
+    expect(within(tabla).queryByRole('textbox', { name: /Precio de/ })).not.toBeInTheDocument();
+    await userEvent.click(within(tabla).getByRole('button', { name: 'Editar el precio de Aeropuerto a Providencia' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Editar precio por ruta' });
+    const precio = within(dialogo).getByLabelText('Precio');
     expect(precio).toHaveValue('$20.000');
     await userEvent.clear(precio);
     await userEvent.type(precio, '21500');
     expect(precio).toHaveValue('$21.500');
-    await userEvent.tab();
-    await waitFor(() => expect(tarifas.recibidos('PATCH /api/tarifas/precios-fijos/{id}/')).toEqual([{ precio: 21500 }]));
-    expect(await screen.findByText(/Guardado en el borrador/)).toBeInTheDocument();
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Aplicar cambios' }));
+    await waitFor(() => expect(tarifas.recibidos('PATCH /api/tarifas/precios-fijos/{id}/')[0]).toMatchObject({ precio: 21500 }));
+    expect(await within(tabla).findByText('$21.500')).toBeInTheDocument();
   });
 
   it('agrega una ruta buscando la comuna o la zona', async () => {
