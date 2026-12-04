@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Link, useBlocker, useSearchParams } from 'react-router';
 import { Aviso } from '../componentes/Aviso';
 import { Boton } from './BotonPanel';
+import { AvisoDesplegable } from '../diseno/AvisoDesplegable';
 import { Dialogo } from '../diseno/Dialogo';
 import { EstadoGuardado } from '../diseno/EstadoGuardado';
 import { MenuAcciones } from '../diseno/MenuAcciones';
@@ -179,10 +180,7 @@ function RevisionDelBorrador() {
         </div>
       )}
       {avisos.length > 0 && (
-        <details className={t.avisosBorrador}>
-          <summary>
-            {avisos.length} {avisos.length === 1 ? 'aviso' : 'avisos'} · Ver
-          </summary>
+        <AvisoDesplegable resumen={`${avisos.length} ${avisos.length === 1 ? 'aviso' : 'avisos'} · Ver`} compactoEnEscritorio>
           <ul>
             {avisos.map((a) => (
               <li key={a.clave}>
@@ -196,7 +194,7 @@ function RevisionDelBorrador() {
             ))}
           </ul>
           {aceptar.isError && <Aviso tipo="error">{mensajeDeError(aceptar.error)}</Aviso>}
-        </details>
+        </AvisoDesplegable>
       )}
       {intencionales > 0 && (
         <p className={t.ayuda}>

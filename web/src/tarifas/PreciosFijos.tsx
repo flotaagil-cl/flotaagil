@@ -7,6 +7,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import panel from '../componentes/panel.module.css';
 import { Aviso } from '../componentes/Aviso';
 import { Boton } from './BotonPanel';
+import { AvisoDesplegable } from '../diseno/AvisoDesplegable';
 import { CampoMonto } from '../diseno/CampoMonto';
 import { Casilla } from '../diseno/Campo';
 import { Dialogo } from '../diseno/Dialogo';
@@ -430,15 +431,17 @@ export function PreciosFijos() {
           <p className={t.ayuda}>Si los apagas, todos los viajes se calculan con las reglas.</p>
         </div>
         {sinPrecio && (
-          <details className={t.avisosBorrador}>
-            <summary>
-              {sinPrecio.comunas!.length} {sinPrecio.comunas!.length === 1 ? 'comuna' : 'comunas'} sin precio · Ver
-            </summary>
-            <p>{sinPrecio.mensaje}</p>
-            <Boton variante="secundario" onClick={() => setDialogo('sin-precio')}>
-              Agregar estas rutas
-            </Boton>
-          </details>
+          <AvisoDesplegable
+            resumen={`${sinPrecio.comunas!.length} ${sinPrecio.comunas!.length === 1 ? 'comuna' : 'comunas'} sin precio · Ver`}
+            compactoEnEscritorio
+          >
+            <div className={t.accionAviso}>
+              <p>{sinPrecio.mensaje}</p>
+              <Boton variante="secundario" onClick={() => setDialogo('sin-precio')}>
+                Agregar estas rutas
+              </Boton>
+            </div>
+          </AvisoDesplegable>
         )}
         <div className={t.barraRutas}>
           <div className={t.filtrosRutas}>

@@ -6,7 +6,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--espacio-3);
-  margin-bottom: var(--espacio-4);
+  margin-bottom: var(--espacio-3);
 }
 
 .tituloBloque {
@@ -683,8 +683,8 @@
 
 .revisionBorrador {
   display: grid;
-  gap: var(--espacio-2);
-  margin-bottom: var(--espacio-3);
+  gap: var(--espacio-1);
+  margin-bottom: var(--espacio-2);
 }
 
 .erroresBorrador {
@@ -695,52 +695,23 @@
   color: var(--error-texto);
 }
 
-.erroresBorrador ul,
-.avisosBorrador ul {
+.erroresBorrador ul {
   display: grid;
   gap: var(--espacio-1);
   margin: var(--espacio-2) 0 0;
   padding-left: 1.1rem;
 }
 
-.erroresBorrador li span,
-.avisosBorrador li span {
+.erroresBorrador li span {
   font-weight: 700;
 }
 
-.avisosBorrador {
-  padding: var(--espacio-2) var(--espacio-3);
-  border: 1px solid var(--insignia-revision-fondo);
-  border-radius: var(--radio-campo);
-  background: var(--insignia-revision-fondo);
-  color: var(--insignia-revision-texto);
-}
-
-.avisosBorrador summary {
-  min-height: 32px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.avisosBorrador li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
+.accionAviso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--espacio-2);
-}
-
-.avisosBorrador li button {
-  white-space: nowrap;
-}
-
-@media (max-width: 44.99rem) {
-  .avisosBorrador li {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.avisosBorrador li p {
-  margin: 0;
 }
 
 .botonAyuda {
