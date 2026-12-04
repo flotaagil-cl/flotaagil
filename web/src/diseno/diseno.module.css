@@ -73,6 +73,8 @@
   position: relative;
   display: flex;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
 }
 .control > svg {
   position: absolute;
@@ -82,6 +84,9 @@
 }
 .entrada {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   min-height: var(--alto-campo);
   padding: 0 14px;
   border: 1px solid var(--borde-campo);

@@ -5,6 +5,7 @@
   flex-direction: column;
   gap: var(--espacio-1);
   min-width: 0;
+  max-width: 100%;
   font-size: 0.9rem;
   font-weight: 600;
 }
@@ -14,13 +15,21 @@
 .campo textarea {
   min-height: var(--toque);
   width: 100%;
+  max-width: 100%;
   min-width: 0;
+  box-sizing: border-box;
   padding: 0 var(--espacio-3);
   border: 1px solid var(--borde-campo, var(--borde));
   border-radius: var(--radio);
   background: var(--superficie);
   color: var(--texto);
   font-weight: 400;
+}
+
+.campo input[type='datetime-local'],
+.campo input[type='date'],
+.campo input[type='time'] {
+  height: var(--toque);
 }
 
 .campo textarea {
