@@ -157,6 +157,7 @@
   height: 40px;
   min-height: 40px;
   width: 100%;
+  max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
   padding: 0 12px;
@@ -653,7 +654,7 @@
   .fila1,
   .fila2,
   .fila3 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .contenedorTabla {
