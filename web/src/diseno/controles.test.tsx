@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CampoMonto } from './CampoMonto';
 import { EstadoGuardado } from './EstadoGuardado';
 import { Interruptor } from './Interruptor';
+import { AvisoDesplegable } from './AvisoDesplegable';
 import { MenuAcciones } from './MenuAcciones';
 import { montoConSigno, textoMonto } from './monto';
 import { Tooltip } from './Tooltip';
@@ -143,5 +144,20 @@ describe('EstadoGuardado', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Guardado en el borrador 14:05');
     rerender(<EstadoGuardado guardado={{ estado: 'error', mensaje: 'No se pudo guardar.' }} />);
     expect(screen.getByRole('status')).toHaveTextContent('No se pudo guardar.');
+  });
+});
+
+describe('AvisoDesplegable', () => {
+  it('muestra el resumen compacto y despliega el detalle al hacer clic', async () => {
+    render(
+      <AvisoDesplegable resumen="3 avisos · Ver" compactoEnEscritorio>
+        <p>Detalle del aviso</p>
+      </AvisoDesplegable>,
+    );
+    const detalles = screen.getByText('3 avisos · Ver').closest('details')!;
+    expect(detalles).not.toHaveAttribute('open');
+    await userEvent.click(screen.getByText('3 avisos · Ver'));
+    expect(detalles).toHaveAttribute('open');
+    expect(screen.getByText('Detalle del aviso')).toBeVisible();
   });
 });
