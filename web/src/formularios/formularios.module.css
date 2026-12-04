@@ -29,7 +29,13 @@
 .campo input[type='datetime-local'],
 .campo input[type='date'],
 .campo input[type='time'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
   height: var(--toque);
+  overflow: hidden;
+  text-align: left;
 }
 
 .campo textarea {
