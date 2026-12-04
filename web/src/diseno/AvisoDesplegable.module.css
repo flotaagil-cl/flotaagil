@@ -19,6 +19,10 @@
   width: fit-content;
 }
 
+.compacto[open] {
+  width: 100%;
+}
+
 .resumen {
   display: flex;
   align-items: center;
