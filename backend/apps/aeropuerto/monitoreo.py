@@ -7,9 +7,14 @@ Desde `consulta_vuelo_desde_min` antes de la llegada se consulta cada `consulta_
 La recogida no cambia hasta que el despachador lo confirma (RN-02). Confirmar o descartar fija una nueva
 referencia: la misma ETA no se vuelve a proponer. El margen es internacional si el vuelo viene de fuera de
 Chile; sin origen conocido, nacional (DC-12, DC-22).
+
+CU-15 A1 (DC-107): cada reserva tiene su propio VUELO, pero un vuelo real se identifica por su número
+normalizado y su fecha operativa (`fecha`, día de llegada en America/Santiago). Las reservas activas de una
+empresa con el mismo número el mismo día comparten una sola consulta a la API y una sola alerta; dos días
+distintos nunca se agrupan.
 """
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.db import transaction
@@ -19,6 +24,7 @@ from rest_framework.exceptions import APIException
 
 from apps.auditoria import servicios as auditoria
 from apps.auditoria.models import Entidad
+from apps.integraciones.vuelos import designador
 
 from . import alertas
 from .models import EstadoVuelo, Vuelo
@@ -76,6 +82,28 @@ def intervalo_de(eta, ahora, configuracion) -> timedelta | None:
     if falta <= timedelta(minutes=configuracion.consulta_vuelo_final_ventana_min):
         return timedelta(minutes=configuracion.consulta_vuelo_final_cada_min)
     return timedelta(minutes=configuracion.consulta_vuelo_cada_min)
+
+
+def clave_vuelo(vuelo: Vuelo) -> tuple[str, date]:
+    """CU-15 A1: el vuelo real es su número normalizado («la 415» = «LA415») más su fecha operativa."""
+    return designador(vuelo.numero), vuelo.fecha
+
+
+def vuelos_del_grupo(vuelo: Vuelo) -> list[Vuelo]:
+    """El vuelo y los de las otras reservas activas de su empresa con el mismo número el mismo día (primero
+    el propio). Nunca incluye vuelos de otra fecha ni de otra empresa (RN-13)."""
+    ident, dia = clave_vuelo(vuelo)
+    otros = (
+        Vuelo.objects.filter(
+            viaje__empresa_id=vuelo.viaje.empresa_id,
+            viaje__estado__in=_estados_monitoreados(),
+            fecha=dia,
+        )
+        .exclude(pk=vuelo.pk)
+        .select_related("viaje")
+        .order_by("pk")
+    )
+    return [vuelo, *(v for v in otros if designador(v.numero) == ident)]
 
 
 def vuelos_por_consultar(ahora=None) -> list[Vuelo]:

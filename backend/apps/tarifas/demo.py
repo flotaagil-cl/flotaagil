@@ -26,17 +26,60 @@ from .models import (
 
 # Providencia, Las Condes, Vitacura, Ñuñoa, Lo Barnechea y La Reina.
 ORIENTE = ["13123", "13114", "13132", "13120", "13115", "13113"]
+# Santiago, San Miguel, La Florida y Maipú.
+CENTRO_SUR = ["13101", "13130", "13110", "13119"]
 SANTIAGO = "13101"
 NOCHE = [{"dato": "horario", "operador": "entre", "valor": ["22:00", "06:00"]}]
 
 
-def asegurar_zona_oriente(empresa) -> bool:
-    """Asegura de forma idempotente la zona «Oriente» con sus 6 comunas y su precio fijo desde Aeropuerto."""
-    if empresa.slug != "transportes-andes":
-        return False
-    comunas = [Comuna.objects.filter(codigo=c).first() for c in ORIENTE]
+def _asegurar_zona_comunas(
+    version: VersionTarifa,
+    aeropuerto: Zona | None,
+    nombre: str,
+    codigos: list[str],
+    precio_vigente: int,
+    precio_borrador: int,
+) -> bool:
+    comunas = [Comuna.objects.filter(codigo=c).first() for c in codigos]
     comunas = [c for c in comunas if c is not None]
     if not comunas:
+        return False
+
+    hubo_cambios = False
+    zona, creada = Zona.objects.get_or_create(
+        version=version, nombre=nombre, defaults={"tipo": TipoZona.COMUNAS}
+    )
+    if creada:
+        hubo_cambios = True
+    actuales = set(zona.comunas.values_list("codigo", flat=True))
+    esperadas = {c.codigo for c in comunas}
+    if not esperadas.issubset(actuales):
+        zona.comunas.add(*comunas)
+        hubo_cambios = True
+
+    if aeropuerto is not None:
+        existe_precio = (
+            PrecioFijo.objects.filter(version=version, categoria__isnull=True)
+            .filter(origen_zona=aeropuerto, destino_zona=zona)
+            .exists()
+            or PrecioFijo.objects.filter(
+                version=version, categoria__isnull=True, origen_zona=zona, destino_zona=aeropuerto
+            ).exists()
+        )
+        if not existe_precio:
+            PrecioFijo.objects.create(
+                version=version,
+                origen_zona=aeropuerto,
+                destino_zona=zona,
+                precio=precio_borrador if version.estado == EstadoVersion.BORRADOR else precio_vigente,
+            )
+            hubo_cambios = True
+    return hubo_cambios
+
+
+def asegurar_zonas_demo(empresa) -> bool:
+    """Asegura de forma idempotente las zonas «Oriente» y «Centro / Sur» con sus precios fijos."""
+    if empresa.slug != "transportes-andes":
         return False
 
     geocerca = Geocerca.objects.filter(empresa=empresa, nombre=NOMBRE_ZONA_SCL).first()
@@ -47,48 +90,32 @@ def asegurar_zona_oriente(empresa) -> bool:
     limpiar_cache = False
 
     for version in versiones_activas:
-        oriente, creada = Zona.objects.get_or_create(
-            version=version, nombre="Oriente", defaults={"tipo": TipoZona.COMUNAS}
-        )
-        if creada:
-            hubo_cambios = True
-        actuales = set(oriente.comunas.values_list("codigo", flat=True))
-        esperadas = {c.codigo for c in comunas}
-        if not esperadas.issubset(actuales):
-            oriente.comunas.add(*comunas)
-            hubo_cambios = True
-
+        cambios_version = False
         aeropuerto = Zona.objects.filter(version=version, nombre="Aeropuerto").first()
         if aeropuerto is None and geocerca is not None:
             aeropuerto = Zona.objects.create(
                 version=version, nombre="Aeropuerto", tipo=TipoZona.AREA, geocerca=geocerca
             )
+            cambios_version = True
+
+        if _asegurar_zona_comunas(version, aeropuerto, "Oriente", ORIENTE, 22000, 23000):
+            cambios_version = True
+        if _asegurar_zona_comunas(version, aeropuerto, "Centro / Sur", CENTRO_SUR, 18000, 19000):
+            cambios_version = True
+
+        if cambios_version:
             hubo_cambios = True
-
-        if aeropuerto is not None:
-            existe_precio = (
-                PrecioFijo.objects.filter(version=version, categoria__isnull=True)
-                .filter(origen_zona=aeropuerto, destino_zona=oriente)
-                .exists()
-                or PrecioFijo.objects.filter(
-                    version=version, categoria__isnull=True, origen_zona=oriente, destino_zona=aeropuerto
-                ).exists()
-            )
-            if not existe_precio:
-                PrecioFijo.objects.create(
-                    version=version,
-                    origen_zona=aeropuerto,
-                    destino_zona=oriente,
-                    precio=23000 if version.estado == EstadoVersion.BORRADOR else 22000,
-                )
-                hubo_cambios = True
-
-        if hubo_cambios and version.estado == EstadoVersion.VIGENTE:
-            limpiar_cache = True
+            if version.estado == EstadoVersion.VIGENTE:
+                limpiar_cache = True
 
     if limpiar_cache:
         servicios._cargar_publicada.cache_clear()
     return hubo_cambios
+
+
+def asegurar_zona_oriente(empresa) -> bool:
+    """Alias retrocompatible de asegurar_zonas_demo."""
+    return asegurar_zonas_demo(empresa)
 
 
 def cargar(empresa) -> bool:
@@ -107,16 +134,21 @@ def cargar(empresa) -> bool:
     geocerca = Geocerca.objects.filter(empresa=empresa, nombre=NOMBRE_ZONA_SCL).first()
     aeropuerto = Zona.objects.create(version=borrador, nombre="Aeropuerto", tipo="AREA", geocerca=geocerca)
     oriente = None
-    comunas = {c.codigo: c for c in Comuna.objects.filter(codigo__in=[*ORIENTE, SANTIAGO])}
+    comunas = {c.codigo: c for c in Comuna.objects.filter(codigo__in=[*ORIENTE, *CENTRO_SUR])}
     if comunas:
-        oriente = Zona.objects.create(version=borrador, nombre="Oriente", tipo="COMUNAS")
-        oriente.comunas.set([comunas[c] for c in ORIENTE if c in comunas])
-        PrecioFijo.objects.create(
-            version=borrador, origen_zona=aeropuerto, destino_zona=oriente, precio=22000
-        )
-        if SANTIAGO in comunas:
+        oriente_comunas = [comunas[c] for c in ORIENTE if c in comunas]
+        if oriente_comunas:
+            oriente = Zona.objects.create(version=borrador, nombre="Oriente", tipo="COMUNAS")
+            oriente.comunas.set(oriente_comunas)
             PrecioFijo.objects.create(
-                version=borrador, origen_zona=aeropuerto, destino_comuna=comunas[SANTIAGO], precio=18000
+                version=borrador, origen_zona=aeropuerto, destino_zona=oriente, precio=22000
+            )
+        centro_sur_comunas = [comunas[c] for c in CENTRO_SUR if c in comunas]
+        if centro_sur_comunas:
+            centro_sur = Zona.objects.create(version=borrador, nombre="Centro / Sur", tipo="COMUNAS")
+            centro_sur.comunas.set(centro_sur_comunas)
+            PrecioFijo.objects.create(
+                version=borrador, origen_zona=aeropuerto, destino_zona=centro_sur, precio=18000
             )
 
     Recargo.objects.create(
@@ -173,7 +205,8 @@ def cargar(empresa) -> bool:
     )
     publicacion.publicar(administrador, nota="Tarifa inicial (demo)")
 
-    # Un borrador con un cambio, para ver el estado «sin publicar».
+    # Un borrador con cambios en ambas zonas, para ver el estado «sin publicar».
     nuevo = versiones.obtener_borrador(administrador)
     PrecioFijo.objects.filter(version=nuevo, destino_zona__nombre="Oriente").update(precio=23000)
+    PrecioFijo.objects.filter(version=nuevo, destino_zona__nombre="Centro / Sur").update(precio=19000)
     return True

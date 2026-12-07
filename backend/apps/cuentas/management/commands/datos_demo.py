@@ -45,7 +45,7 @@ EMPRESAS = [
 ]
 
 USUARIOS_POR_EMPRESA = [(Rol.ADMINISTRADOR, "admin"), (Rol.DESPACHADOR, "despacho")] + [
-    (Rol.CONDUCTOR, f"conductor{i}") for i in range(1, 5)
+    (Rol.CONDUCTOR, f"conductor{i}") for i in range(1, 6)
 ]
 
 
@@ -110,15 +110,18 @@ class Command(BaseCommand):
                         conductores.append(usuario)
                 perfiles = demo_flota.cargar(empresa, numero, conductores)
                 demo_tarifas.cargar(empresa)  # CC-28: tarifa vigente y un borrador en Transportes Andes
-                demo_tarifas.asegurar_zona_oriente(empresa)
+                demo_tarifas.asegurar_zonas_demo(empresa)
                 viajes_creados += demo_reservas.cargar(empresa, numero, perfiles, faker, password)
                 viajes_creados += asegurar_vuelos_demo_vigentes(empresa)
                 # También en una base cargada antes de HU-34, que ya tiene viajes y no pasa por cargar().
                 demo_reservas.asegurar_convenio(empresa, numero, password)
+                demo_reservas.asegurar_convenios_estado_demo(empresa)
                 demo_reservas.asegurar_pasajero(empresa, numero, password)
                 viajes_creados += demo_reservas.asegurar_viajes_convenio_demo(empresa, perfiles)
                 viajes_creados += demo_reservas.asegurar_viajes_reportes_y_caja_demo(empresa, perfiles)
+                viajes_creados += demo_reservas.asegurar_cancelaciones_y_contingencia_demo(empresa, perfiles)
                 demo_reservas.asegurar_cotizaciones_demo(empresa)
+                demo_flota.asegurar_consistencia_y_gps_demo(empresa, perfiles)
                 demo_chat.cargar(empresa, conductores)
                 demo_chat.historial_whatsapp(empresa)
                 demo_apariencia.cargar(empresa)  # CC-27: paleta y logo sintético en Transportes Andes

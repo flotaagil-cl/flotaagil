@@ -37,9 +37,17 @@ def revisar_fila() -> int:
 
 @shared_task(autoretry_for=(OperationalError,), retry_backoff=True, retry_backoff_max=60, max_retries=3)
 def monitorear_vuelos() -> int:
-    """HU-27: encola los vuelos a los que les toca consulta. Devuelve cuántos."""
+    """HU-27: encola los vuelos a los que les toca consulta. Devuelve cuántos.
+
+    CU-15 A1 (DC-107): una consulta por vuelo real (empresa, número normalizado y fecha operativa); su
+    resultado se aplica a todas las reservas de ese vuelo ese día."""
     encolados = 0
+    vistos = set()
     for vuelo in monitoreo.vuelos_por_consultar():
+        clave = (vuelo.viaje.empresa_id, *monitoreo.clave_vuelo(vuelo))
+        if clave in vistos:
+            continue
+        vistos.add(clave)
         if reservar_consulta(vuelo.pk):
             consultar_estado_vuelo.delay(vuelo.pk)
             encolados += 1
@@ -48,7 +56,7 @@ def monitorear_vuelos() -> int:
 
 @shared_task(bind=True, max_retries=REINTENTOS_CONSULTA)
 def consultar_estado_vuelo(self, vuelo_id: int) -> None:
-    vuelo = Vuelo.objects.filter(pk=vuelo_id).first()
+    vuelo = Vuelo.objects.select_related("viaje").filter(pk=vuelo_id).first()
     if vuelo is None:
         _liberar_consulta(vuelo_id)
         return
@@ -58,12 +66,16 @@ def consultar_estado_vuelo(self, vuelo_id: int) -> None:
         if self.request.retries < self.max_retries:
             raise self.retry(exc=error, countdown=ESPERA_CONSULTA_S * 2**self.request.retries) from error
         logger.warning("Vuelo %s sin datos tras los reintentos: %s", vuelo.numero, error)
-        alertas.sin_datos(vuelo.viaje, vuelo)
+        for del_grupo in monitoreo.vuelos_del_grupo(vuelo):
+            alertas.sin_datos(del_grupo.viaje, del_grupo)
         _liberar_consulta(vuelo_id)
         return
+    grupo = monitoreo.vuelos_del_grupo(vuelo)
     if datos is None:
         logger.warning("Vuelo %s sin datos: no aparece en la API.", vuelo.numero)
-        alertas.sin_datos(vuelo.viaje, vuelo)
+        for del_grupo in grupo:
+            alertas.sin_datos(del_grupo.viaje, del_grupo)
     else:
-        monitoreo.aplicar(vuelo_id, datos)
+        for del_grupo in grupo:
+            monitoreo.aplicar(del_grupo.pk, datos)
     _liberar_consulta(vuelo_id)

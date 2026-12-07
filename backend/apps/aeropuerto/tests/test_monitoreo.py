@@ -382,3 +382,19 @@ class TestTareas:
             "apps.aeropuerto.tareas.monitorear_vuelos",
             timedelta(seconds=60),
         )
+
+    def test_mismo_vuelo_y_dia_hace_una_sola_consulta_y_no_mezcla_otro_dia(self, monkeypatch, empresa):
+        """CU-15 A1 (DC-107): dos reservas del mismo vuelo y día comparten consulta; otro día no."""
+        v1 = vuelo_de(empresa, en_min=30, numero="LA 845")
+        v2 = vuelo_de(empresa, en_min=30, numero="LA845")
+        otro_dia = vuelo_de(empresa, en_min=30, numero="LA845", fecha=v1.fecha + timedelta(days=1))
+        consultado_hace(otro_dia, 0)  # ya consultado hoy: no entra en el barrido
+        consultor = self.usar(monkeypatch, datos_con(v1, 25, V.DEMORADO))
+        assert tareas.monitorear_vuelos.delay().get() == 1
+        assert consultor.consultas == 1
+        v1.refresh_from_db()
+        v2.refresh_from_db()
+        otro_dia.refresh_from_db()
+        assert v1.estado_vuelo == V.DEMORADO and v1.recogida_propuesta is not None
+        assert v2.estado_vuelo == V.DEMORADO and v2.recogida_propuesta is not None
+        assert otro_dia.estado_vuelo == V.PROGRAMADO and otro_dia.recogida_propuesta is None
