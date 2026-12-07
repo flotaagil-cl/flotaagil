@@ -16,6 +16,7 @@ from apps.comun.validadores import digito_verificador
 from apps.convenios.models import Convenio, EstadoConvenio
 from apps.convenios.servicios import normalizar_clave
 from apps.cuentas.models import Rol, Usuario
+from apps.flota import turnos as servicio_turnos
 from apps.flota.models import CierreCaja, Conductor, MotivoTerminoTurno, Turno
 from apps.integraciones.geocodificador import (
     Coordenadas,
@@ -27,7 +28,7 @@ from apps.integraciones.geocodificador import (
 )
 from apps.tarifas import versiones
 
-from . import cotizacion, estados, servicios
+from . import contingencia, cotizacion, estados, servicios
 from .models import (
     Actor,
     Canal,
@@ -54,18 +55,21 @@ COORDENADAS_DEMO = {
     "Av. La Dehesa 1500, Lo Barnechea": Coordenadas(-33.3500, -70.5150),
     "Av. Kennedy 9001, Vitacura": Coordenadas(-33.3850, -70.5750),
     "Av. Larraín 6500, La Reina": Coordenadas(-33.4480, -70.5450),
+    "Gran Av. José Miguel Carrera 4800, San Miguel": Coordenadas(-33.4970, -70.6520),
+    "Av. Vicuña Mackenna Poniente 7110, La Florida": Coordenadas(-33.5195, -70.5985),
+    "Av. Pajaritos 3195, Maipú": Coordenadas(-33.5103, -70.7572),
 }
 COORDENADAS_DEMO_NORMALIZADO = {_normalizar(k): v for k, v in COORDENADAS_DEMO.items()}
 
 DIRECCIONES = [
     "Av. Providencia 1234, Providencia",
     "Av. Apoquindo 4500, Las Condes",
-    "Av. Vicuña Mackenna 3000, Ñuñoa",
+    "Gran Av. José Miguel Carrera 4800, San Miguel",
     "Plaza de Armas, Santiago",
     "Av. La Dehesa 1500, Lo Barnechea",
-    "Av. Kennedy 9001, Vitacura",
+    "Av. Vicuña Mackenna Poniente 7110, La Florida",
     "Av. Larraín 6500, La Reina",
-    "Av. Apoquindo 3000, Las Condes",
+    "Av. Pajaritos 3195, Maipú",
 ]
 
 
@@ -113,8 +117,8 @@ VIAJES = {
         (E.SOLICITADO, Canal.TELEFONO, Sentido.URBANO, 2, None),
         (E.SOLICITADO, Canal.CONVENIO, Sentido.HACIA_AEROPUERTO, 4, None),
         (E.SOLICITADO, Canal.WHATSAPP, Sentido.URBANO, 26, None),
-        (E.ASIGNADO, Canal.TELEFONO, Sentido.URBANO, 0.5, 0),
-        (E.ACEPTADO, Canal.TELEFONO, Sentido.HACIA_AEROPUERTO, 0.75, 2),
+        (E.SOLICITADO, Canal.TELEFONO, Sentido.DESDE_AEROPUERTO, 3.5, None),
+        (E.SOLICITADO, Canal.TELEFONO, Sentido.HACIA_AEROPUERTO, 5.5, None),
         (E.EN_CAMINO, Canal.CONVENIO, Sentido.URBANO, 0.2, 1),
         (E.FINALIZADO, Canal.TELEFONO, Sentido.URBANO, -2, 0),
         (E.FINALIZADO, Canal.WEB, Sentido.DESDE_AEROPUERTO, -5, 1),
@@ -129,7 +133,7 @@ VIAJES = {
         (E.SOLICITADO, Canal.TELEFONO, Sentido.DESDE_AEROPUERTO, 1.5, None),
         (E.SOLICITADO, Canal.WHATSAPP, Sentido.URBANO, 3, None),
         (E.SOLICITADO, Canal.CONVENIO, Sentido.URBANO, 5, None),
-        (E.SOLICITADO, Canal.TELEFONO, Sentido.HACIA_AEROPUERTO, 28, None),
+        (E.ACEPTADO, Canal.TELEFONO, Sentido.HACIA_AEROPUERTO, 2, 3),
         (E.EN_ZONA, Canal.TELEFONO, Sentido.DESDE_AEROPUERTO, 0, 1),
         (E.PASAJERO_A_BORDO, Canal.CONVENIO, Sentido.URBANO, -0.3, 0),
         (E.ASIGNADO, Canal.WHATSAPP, Sentido.URBANO, 0.6, 2),
@@ -434,7 +438,7 @@ def asegurar_pasajero(empresa, numero_empresa: int, password: str) -> CuentaPasa
             "tarifa": 18500,
             "km_estimados": km_est,
             "minutos_estimados": min_est,
-            "vuelo": {"numero": "LA450", "hora_programada": ahora + timedelta(hours=4, minutes=40)},
+            "vuelo": {"numero": "LA320", "hora_programada": ahora + timedelta(hours=4, minutes=40)},
         },
         canal=Canal.WEB,
         estado_inicial=E.SOLICITADO,
@@ -723,6 +727,44 @@ def asegurar_viajes_reportes_y_caja_demo(empresa, conductores: list[Conductor]) 
                 responsable=administrador,
             )
 
+    # 2b. Turno histórico cerrado con CierreCaja con diferencia y observación (cuadratura en vivo).
+    if (
+        not CierreCaja.objects.filter(turno__conductor__usuario__empresa=empresa)
+        .exclude(diferencia=0)
+        .exists()
+    ):
+        conductor_dif = conductores[2] if len(conductores) > 2 else conductores[0]
+        dia_dif = hoy_local - timedelta(days=3)
+        turno_dif = _asegurar_turno_historico(conductor_dif, dia_dif)
+        if not CierreCaja.objects.filter(turno=turno_dif).exists():
+            reg_dif = timezone.make_aware(datetime.combine(dia_dif, time(13, 30)))
+            viaje_dif = _crear_viaje_finalizado(
+                empresa=empresa,
+                despachador=despachador,
+                conductor=conductor_dif,
+                pasajero_datos={"nombre": "Patricia Navarro", "telefono": "+56900040009"},
+                origen_dir=DIRECCIONES[0],
+                destino_dir=DIRECCIONES[2],
+                sentido=Sentido.URBANO,
+                canal=Canal.TELEFONO,
+                convenio=None,
+                recogida_en=reg_dif - timedelta(minutes=30),
+                registrado_en=reg_dif,
+                monto=18000,
+                metodo=MetodoPago.EFECTIVO,
+                turno=turno_dif,
+                geocodificador=geocodificador,
+            )
+            creados += 1
+            efectivo_dif = viaje_dif.pago.monto
+            servicio_turnos.cerrar_caja(
+                turno_dif.pk,
+                empresa_id=empresa.pk,
+                monto_rendido=max(0, efectivo_dif - 500),
+                observacion="Faltante de $500 por vuelto en peaje Ruta 68.",
+                usuario=administrador,
+            )
+
     # 3. Asegurar los 4 métodos de pago hoy (America/Santiago) en turnos abiertos del día.
     conductores_hoy = [c for c in conductores if c.vehiculo_activo_id is not None] or conductores
     metodos_hoy = set(
@@ -875,15 +917,19 @@ def cargar(empresa, numero_empresa: int, conductores, faker, password: str) -> i
             estados.transicionar(
                 viaje,
                 E.CANCELADO,
-                actor=Actor.SISTEMA,
-                motivo_cancelacion="Sin confirmación por WhatsApp dentro del plazo (RN-06).",
-                origen_cancelacion=OrigenCancelacion.SISTEMA,
+                actor=Actor.PASAJERO,
+                motivo_cancelacion="El pasajero canceló su viaje desde el portal.",
+                origen_cancelacion=OrigenCancelacion.PASAJERO,
             )
             continue
         if desde_portal:
             estados.transicionar(viaje, E.SOLICITADO, actor=Actor.PASAJERO)
         if final == E.CANCELADO:
-            servicios.cancelar_viaje(viaje, motivo="El pasajero desistió por teléfono.", usuario=despachador)
+            servicios.cancelar_viaje(
+                viaje,
+                motivo="Pasajero solicitó anulación telefónica por cambio de itinerario.",
+                usuario=despachador,
+            )
             continue
         if final == E.SOLICITADO:
             continue
@@ -988,3 +1034,161 @@ def asegurar_cotizaciones_demo(empresa) -> int:
                 PagoViaje.objects.filter(pk=pago.pk).update(monto=viaje.tarifa)
         actualizados += 1
     return actualizados
+
+
+def asegurar_convenios_estado_demo(empresa) -> None:
+    """Crea de forma idempotente convenios EN_REVISION y RECHAZADO en `transportes-andes`."""
+    if empresa.slug != "transportes-andes":
+        return
+    administrador = empresa.usuarios.filter(rol=Rol.ADMINISTRADOR).order_by("id").first()
+    if not Convenio.objects.filter(empresa=empresa, estado=EstadoConvenio.EN_REVISION).exists():
+        cuerpo = "77111222"
+        Convenio.objects.create(
+            empresa=empresa,
+            cliente_nombre="Hotel Cordillera SpA",
+            cliente_rut=f"{cuerpo}-{digito_verificador(cuerpo)}",
+            direccion="Av. Apoquindo 5200, Las Condes",
+            encargado_nombre="Carolina Vega",
+            encargado_telefono="+56900020101",
+            contacto_correo="reservas@hotelcordillera.example",
+            viajes_estimados_mes=35,
+            estado=EstadoConvenio.EN_REVISION,
+        )
+    if not Convenio.objects.filter(empresa=empresa, estado=EstadoConvenio.RECHAZADO).exists():
+        cuerpo = "77333444"
+        Convenio.objects.create(
+            empresa=empresa,
+            cliente_nombre="Minera Norte Ltda.",
+            cliente_rut=f"{cuerpo}-{digito_verificador(cuerpo)}",
+            direccion="Av. Providencia 2100, Providencia",
+            encargado_nombre="Rodrigo Silva",
+            encargado_telefono="+56900020102",
+            contacto_correo="contacto@mineranorte.example",
+            viajes_estimados_mes=20,
+            estado=EstadoConvenio.RECHAZADO,
+            motivo_rechazo="RUT no corresponde a persona jurídica vigente",
+            revisado_por=administrador,
+            revisado_en=timezone.now(),
+        )
+
+
+def asegurar_cancelaciones_y_contingencia_demo(empresa, conductores: list[Conductor]) -> int:
+    """Asegura cancelaciones variadas (PASAJERO y DESPACHADOR) y 2 reservas CONTINGENCIA."""
+    if empresa.slug != "transportes-andes" or not conductores:
+        return 0
+    despachador = despachador_demo(empresa)
+    geocodificador = GeocodificadorDemo()
+    ahora = timezone.now().replace(second=0, microsecond=0)
+    creados = 0
+
+    if not Viaje.objects.filter(
+        empresa=empresa, estado=E.CANCELADO, origen_cancelacion=OrigenCancelacion.PASAJERO
+    ).exists():
+        viaje_canc = servicios.crear_viaje(
+            empresa=empresa,
+            datos={
+                "pasajero": {"nombre": "Lucía Paredes", "telefono": "+56900040011"},
+                "convenio": None,
+                "sentido": Sentido.URBANO,
+                "origen_dir": DIRECCIONES[0],
+                "destino_dir": DIRECCIONES[2],
+                "recogida_en": ahora + timedelta(hours=3),
+                "tarifa": 14000,
+                "vuelo": None,
+            },
+            canal=Canal.WEB,
+            estado_inicial=E.SOLICITADO,
+            actor=Actor.PASAJERO,
+            usuario=None,
+            geocodificador=geocodificador,
+            validar_futuro=False,
+        )
+        estados.transicionar(
+            viaje_canc,
+            E.CANCELADO,
+            actor=Actor.PASAJERO,
+            motivo_cancelacion="El pasajero canceló su viaje desde el portal.",
+            origen_cancelacion=OrigenCancelacion.PASAJERO,
+        )
+        creados += 1
+
+    if not Viaje.objects.filter(
+        empresa=empresa, estado=E.CANCELADO, origen_cancelacion=OrigenCancelacion.DESPACHADOR
+    ).exists():
+        viaje_canc_d = servicios.crear_viaje(
+            empresa=empresa,
+            datos={
+                "pasajero": {"nombre": "Andrés Bustos", "telefono": "+56900040012"},
+                "convenio": None,
+                "sentido": Sentido.URBANO,
+                "origen_dir": DIRECCIONES[1],
+                "destino_dir": DIRECCIONES[3],
+                "recogida_en": ahora + timedelta(hours=4),
+                "tarifa": 16000,
+                "vuelo": None,
+            },
+            canal=Canal.TELEFONO,
+            estado_inicial=E.SOLICITADO,
+            actor=Actor.DESPACHADOR,
+            usuario=despachador,
+            geocodificador=geocodificador,
+            validar_futuro=False,
+        )
+        servicios.cancelar_viaje(
+            viaje_canc_d,
+            motivo="Pasajero solicitó anulación telefónica por cambio de itinerario.",
+            usuario=despachador,
+        )
+        creados += 1
+
+    specs_contingencia = (
+        (
+            "MAN-001",
+            "Jorge Valdés",
+            "+56900040021",
+            AEROPUERTO,
+            DIRECCIONES[1],
+            Sentido.DESDE_AEROPUERTO,
+            22000,
+            MetodoPago.EFECTIVO,
+            90,
+        ),
+        (
+            "MAN-002",
+            "Elena Rojas",
+            "+56900040022",
+            DIRECCIONES[2],
+            AEROPUERTO,
+            Sentido.HACIA_AEROPUERTO,
+            18000,
+            MetodoPago.TARJETA,
+            150,
+        ),
+    )
+    conductor_cont = conductores[0]
+    for folio, nombre_p, fono_p, orig, dest, sent, monto, metodo, hace_min in specs_contingencia:
+        if Viaje.objects.filter(empresa=empresa, folio_contingencia=folio).exists():
+            continue
+        recogida = ahora - timedelta(minutes=hace_min)
+        fin = recogida + timedelta(minutes=30)
+        contingencia.crear(
+            empresa,
+            {
+                "folio": folio,
+                "pasajero": {"nombre": nombre_p, "telefono": fono_p},
+                "sentido": sent,
+                "origen_dir": orig,
+                "destino_dir": dest,
+                "recogida_en": recogida,
+                "resultado": E.FINALIZADO,
+                "conductor": conductor_cont.pk,
+                "termino_en": fin,
+                "metodo": metodo,
+                "monto": monto,
+            },
+            usuario=despachador,
+            geocodificador=geocodificador,
+        )
+        creados += 1
+
+    return creados

@@ -169,23 +169,26 @@ class ConsultarVuelosAhoraView(APIView):
             .select_related("vuelo", "empresa__configuracion")[: settings.VUELOS_CONSULTAS_POR_MINUTO]
         )
         consultor = obtener_consultor_vuelos()
-        actualizados = sin_datos = 0
+        # CU-15 A1 (DC-107): una consulta por vuelo real (número normalizado + fecha operativa).
+        grupos: dict[tuple, list] = {}
         for viaje in viajes:
-            vuelo = viaje.vuelo
+            grupos.setdefault(monitoreo.clave_vuelo(viaje.vuelo), []).append(viaje)
+        actualizados = sin_datos = 0
+        for del_vuelo in grupos.values():
+            referencia = del_vuelo[0].vuelo
             try:
-                datos = consultor.consultar(vuelo.numero, vuelo.hora_programada)
+                datos = consultor.consultar(referencia.numero, referencia.hora_programada)
             except VuelosNoDisponibles:
-                alertas.sin_datos(viaje, vuelo)
-                sin_datos += 1
-                continue
-            if datos is None:
-                alertas.sin_datos(viaje, vuelo)
-                sin_datos += 1
-            else:
-                monitoreo.aplicar(vuelo.pk, datos)
-                actualizados += 1
+                datos = None
+            for viaje in del_vuelo:
+                if datos is None:
+                    alertas.sin_datos(viaje, viaje.vuelo)
+                    sin_datos += 1
+                else:
+                    monitoreo.aplicar(viaje.vuelo.pk, datos)
+                    actualizados += 1
         return Response(
             ConsultarVuelosResponseSerializer(
-                {"consultados": len(viajes), "actualizados": actualizados, "sin_datos": sin_datos}
+                {"consultados": len(grupos), "actualizados": actualizados, "sin_datos": sin_datos}
             ).data
         )

@@ -3,6 +3,9 @@
 Quedan registradas (ALERTA_VUELO, DC-23) y marcan la reserva hasta que alguien las atiende. Atender una alerta
 no hace que se repita con el mismo dato: el cambio de ETA vuelve a avisar solo si la ETA se movió de nuevo en
 `cambio_eta_min` o más, y «sin datos» solo si la API volvió a responder entremedio.
+
+CU-15 A1 (DC-107): el cambio de ETA se avisa una sola vez por vuelo real (mismo número y misma fecha
+operativa): si otra reserva de ese vuelo ya tiene la alerta, se actualiza esa en vez de crear otra.
 """
 
 from datetime import timedelta
@@ -36,10 +39,21 @@ def _una_sola_vez(viaje, vuelo, tipo: str, detalle: str) -> None:
         _crear(viaje, vuelo, tipo, detalle)
 
 
+def _viajes_del_vuelo(vuelo) -> list[int]:
+    from .monitoreo import vuelos_del_grupo
+
+    return [v.viaje_id for v in vuelos_del_grupo(vuelo)]
+
+
 def _cambio_eta(viaje, vuelo, eta, umbral: timedelta) -> None:
+    grupo = _viajes_del_vuelo(vuelo)
     detalle = f"El vuelo {vuelo.numero} ahora llega el {_hora(eta)}."
+    if len(grupo) > 1:
+        detalle += f" Afecta a {len(grupo)} reservas de ese día."
     ultima = (
-        AlertaVuelo.objects.filter(viaje=viaje, tipo=TipoAlertaVuelo.ETA_CAMBIADA).order_by("-id").first()
+        AlertaVuelo.objects.filter(viaje_id__in=grupo, tipo=TipoAlertaVuelo.ETA_CAMBIADA)
+        .order_by("-id")
+        .first()
     )
     if ultima is None:
         _crear(viaje, vuelo, TipoAlertaVuelo.ETA_CAMBIADA, detalle, eta)
@@ -87,7 +101,19 @@ def atender(alerta: AlertaVuelo, *, usuario) -> AlertaVuelo:
 
 
 def atender_cambio_eta(viaje, *, usuario) -> None:
-    """Confirmar o descartar la nueva hora ya es atender la alerta del cambio."""
-    pendientes().filter(viaje=viaje, tipo=TipoAlertaVuelo.ETA_CAMBIADA).update(
+    """Confirmar o descartar la nueva hora atiende la alerta cuando ya no quedan propuestas en el grupo."""
+    from .models import Vuelo
+    from .monitoreo import vuelos_del_grupo
+
+    vuelo = Vuelo.objects.select_related("viaje").filter(viaje=viaje).first()
+    if vuelo is None:
+        pendientes().filter(viaje=viaje, tipo=TipoAlertaVuelo.ETA_CAMBIADA).update(
+            atendida_en=timezone.now(), atendida_por=usuario
+        )
+        return
+    grupo = vuelos_del_grupo(vuelo)
+    if any(v.recogida_propuesta is not None for v in grupo):
+        return
+    pendientes().filter(viaje_id__in=[v.viaje_id for v in grupo], tipo=TipoAlertaVuelo.ETA_CAMBIADA).update(
         atendida_en=timezone.now(), atendida_por=usuario
     )

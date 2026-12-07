@@ -16,7 +16,7 @@ class TestDatosDemo:
             roles = list(Usuario.objects.filter(empresa=empresa).values_list("rol", flat=True))
             assert roles.count(Rol.ADMINISTRADOR) == 1
             assert roles.count(Rol.DESPACHADOR) == 1
-            assert roles.count(Rol.CONDUCTOR) == 4
+            assert roles.count(Rol.CONDUCTOR) == 5
         assert all(email.endswith(".example") for email in Usuario.objects.values_list("email", flat=True))
         assert Usuario.objects.get(email="admin@transportes-andes.example").check_password("clave-demo-123")
 
@@ -27,7 +27,7 @@ class TestDatosDemo:
         nombres = list(Usuario.objects.order_by("email").values_list("nombre", flat=True))
         call_command("datos_demo", password="clave-demo-123")
         # HU-34 / HU-35: convenio y pasajero demo solo en la empresa con módulo de cuentas (DC-51).
-        assert Usuario.objects.count() == 14
+        assert Usuario.objects.count() == 16
         assert list(Usuario.objects.order_by("email").values_list("nombre", flat=True)) == nombres
 
     def test_crea_pasajero_demo_solo_con_modulo_y_sin_duplicar(self, settings):
@@ -146,9 +146,10 @@ class TestDatosDemo:
 
         settings.DEBUG = True
         settings.FLIGHTAWARE_API_KEY = ""
+        call_command("cargar_comunas")
         call_command("datos_demo", password="clave-demo-123")
-        assert Vehiculo.objects.count() == 10
-        assert Conductor.objects.count() == 8
+        assert Vehiculo.objects.count() == 12
+        assert Conductor.objects.count() == 10
         total_viajes = Viaje.objects.count()
         # 30 viajes base (15 por empresa) + parrilla dinámica de 3 días (sin duplicar códigos de hoy).
         assert total_viajes >= 30 + 30
@@ -156,7 +157,7 @@ class TestDatosDemo:
         assert not Vuelo.objects.exclude(viaje__sentido=Sentido.DESDE_AEROPUERTO).exists()
         assert all(v.historial.exists() for v in Viaje.objects.all())
         assert HistorialEstado.objects.filter(estado_anterior__isnull=True).count() == total_viajes
-        assert Auditoria.objects.filter(accion="CANCELACION").count() == 2
+        assert Auditoria.objects.filter(accion="CANCELACION").count() >= 2
 
         hoy = timezone.localdate()
         for empresa in Empresa.objects.all():
@@ -183,6 +184,7 @@ class TestDatosDemo:
 
         settings.DEBUG = True
         settings.FLIGHTAWARE_API_KEY = ""
+        call_command("cargar_comunas")
         call_command("datos_demo", password="clave-demo-123")
 
         hoy = timezone.localdate()
@@ -241,6 +243,50 @@ class TestDatosDemo:
             filas_fac, tot_fac = reportes.facturacion(empresa.id, {"desde": hoy, "hasta": hoy})
             assert len(filas_fac) >= 1
             assert tot_fac["convenio"] > 0
+
+        from apps.aeropuerto.models import FilaAeropuerto
+        from apps.flota.models import Conductor, EstadoConductor, PosicionGps
+        from apps.reservas.models import OrigenCancelacion
+        from apps.tarifas.models import EstadoVersion, PrecioFijo, Zona
+
+        andes = Empresa.objects.get(slug="transportes-andes")
+        vigente = andes.versiones_tarifa.get(estado=EstadoVersion.VIGENTE)
+        assert Zona.objects.filter(version=vigente, nombre="Oriente").exists()
+        centro_sur = Zona.objects.get(version=vigente, nombre="Centro / Sur")
+        assert set(centro_sur.comunas.values_list("codigo", flat=True)) == {
+            "13101",
+            "13130",
+            "13110",
+            "13119",
+        }
+        assert PrecioFijo.objects.filter(version=vigente, destino_zona=centro_sur, precio=18000).exists()
+        assert Convenio.objects.filter(empresa=andes, estado=EstadoConvenio.EN_REVISION).exists()
+        assert Convenio.objects.filter(empresa=andes, estado=EstadoConvenio.RECHAZADO).exists()
+        assert Viaje.objects.filter(
+            empresa=andes, canal=Canal.CONTINGENCIA, folio_contingencia="MAN-001"
+        ).exists()
+        assert Viaje.objects.filter(
+            empresa=andes, canal=Canal.CONTINGENCIA, folio_contingencia="MAN-002"
+        ).exists()
+        assert Viaje.objects.filter(
+            empresa=andes, estado=EstadoViaje.CANCELADO, origen_cancelacion=OrigenCancelacion.PASAJERO
+        ).exists()
+        assert Viaje.objects.filter(
+            empresa=andes, estado=EstadoViaje.CANCELADO, origen_cancelacion=OrigenCancelacion.DESPACHADOR
+        ).exists()
+        assert (
+            CierreCaja.objects.filter(turno__conductor__usuario__empresa=andes).exclude(diferencia=0).exists()
+        )
+        assert (
+            Conductor.objects.filter(usuario__empresa=andes, estado=EstadoConductor.DISPONIBLE).count() == 3
+        )
+        assert Conductor.objects.filter(usuario__empresa=andes, estado=EstadoConductor.EN_VIAJE).count() == 1
+        assert (
+            Conductor.objects.filter(usuario__empresa=andes, estado=EstadoConductor.NO_DISPONIBLE).count()
+            == 1
+        )
+        assert FilaAeropuerto.objects.filter(geocerca__empresa=andes, salida_en__isnull=True).count() == 1
+        assert PosicionGps.objects.filter(conductor__usuario__empresa=andes).count() >= 4
 
         conteos = (
             Viaje.objects.count(),

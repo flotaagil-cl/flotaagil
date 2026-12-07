@@ -409,6 +409,8 @@ def test_tarifa_demo_publica_la_v1_y_deja_un_borrador(comunas):
     vigente, borrador = versiones.vigente(andes.pk), versiones.borrador(andes.pk)
     assert (vigente.numero, borrador.numero) == (1, 2)
     zonas = set(Zona.objects.filter(version=vigente).values_list("nombre", flat=True))
-    precios = sorted(PrecioFijo.objects.filter(version=borrador).values_list("precio", flat=True))
-    assert (zonas, precios) == ({"Aeropuerto", "Oriente"}, [18000, 23000])
+    precios_vigentes = sorted(PrecioFijo.objects.filter(version=vigente).values_list("precio", flat=True))
+    precios_borrador = sorted(PrecioFijo.objects.filter(version=borrador).values_list("precio", flat=True))
+    assert zonas == {"Aeropuerto", "Centro / Sur", "Oriente"}
+    assert (precios_vigentes, precios_borrador) == ([18000, 22000], [19000, 23000])
     assert Regla.objects.filter(version=vigente, es_general=False).count() == 2

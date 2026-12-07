@@ -203,3 +203,34 @@ class TestApi:
         api.post(reverse("viaje-confirmar-recogida", args=[vuelo.viaje_id]), cuerpo, format="json")
         alerta = AlertaVuelo.objects.get()
         assert alerta.atendida_por == despachador
+
+    def test_vuelo_compartido_mismo_dia_genera_una_alerta_y_se_atiende_al_resolver_ambas(
+        self, api, empresa, despachador
+    ):
+        """CU-15 A1 (DC-107): 2 reservas del mismo vuelo y fecha comparten 1 sola alerta de ETA."""
+        v1 = vuelo_de(empresa, numero="LA 415")
+        v2 = vuelo_de(empresa, numero="LA415", fecha=v1.fecha, hora_programada=v1.hora_programada)
+        datos = datos_con(v1, 25, V.DEMORADO)
+        v1 = monitoreo.aplicar(v1.pk, datos)
+        v2 = monitoreo.aplicar(v2.pk, datos)
+        alerta = AlertaVuelo.objects.get()
+        assert alerta.atendida_en is None
+        assert "2 reservas" in alerta.detalle
+
+        # Al resolver solo la primera reserva, la alerta sigue abierta por la segunda.
+        api.post(
+            reverse("viaje-confirmar-recogida", args=[v1.viaje_id]),
+            {"recogida_propuesta": v1.recogida_propuesta.isoformat()},
+            format="json",
+        )
+        alerta.refresh_from_db()
+        assert alerta.atendida_en is None
+
+        # Al resolver la segunda reserva, la alerta conjunta queda atendida.
+        api.post(
+            reverse("viaje-descartar-recogida", args=[v2.viaje_id]),
+            {"recogida_propuesta": v2.recogida_propuesta.isoformat()},
+            format="json",
+        )
+        alerta.refresh_from_db()
+        assert alerta.atendida_por == despachador
