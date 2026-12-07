@@ -1,4 +1,6 @@
 .alertas {
+  max-width: 100%;
+  box-sizing: border-box;
   margin-bottom: var(--espacio-3);
   padding: var(--espacio-3) var(--espacio-4);
   border: 1px solid var(--error-borde);
@@ -30,6 +32,12 @@
   gap: var(--espacio-2);
 }
 
+.alertas li > span {
+  flex: 1 1 16rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .alertas li + li {
   padding-top: var(--espacio-2);
   border-top: 1px solid rgb(180 35 24 / 15%);
@@ -39,6 +47,11 @@
   color: inherit;
   font-weight: 700;
   text-underline-offset: 2px;
+  white-space: nowrap;
+}
+
+.enlacesReservas {
+  display: inline;
 }
 
 .alertas button {

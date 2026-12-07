@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { resultado } from '../api/resultado';
 import { useApi } from '../sesion/SesionProvider';
@@ -59,17 +59,41 @@ export function AlertasVuelo() {
     <section className={estilos.alertas} aria-label="Alertas de vuelos" role="alert">
       {falla && <p>No se pudo marcar la alerta. Intenta de nuevo.</p>}
       <ul>
-        {alertas.map((alerta) => (
-          <li key={alerta.id}>
-            <span>
-              <strong>{TITULOS[alerta.tipo]}</strong> · {alerta.detalle}{' '}
-              <Link to={`/reservas/${alerta.viaje}`}>Ver reserva #{alerta.viaje}</Link>
-            </span>
-            <button type="button" disabled={atender.isPending} aria-label={`Marcar como atendida la alerta de la reserva ${alerta.viaje}`} onClick={() => atender.mutate(alerta.id)}>
-              Atendida
-            </button>
-          </li>
-        ))}
+        {alertas.map((alerta) => {
+          const reservas = alerta.viaje_ids?.length ? alerta.viaje_ids : [alerta.viaje];
+          const etiquetaAtender =
+            reservas.length === 1
+              ? `Marcar como atendida la alerta de la reserva ${reservas[0]}`
+              : `Marcar como atendida la alerta de las reservas ${reservas.join(', ')}`;
+          return (
+            <li key={alerta.id}>
+              <span>
+                <strong>{TITULOS[alerta.tipo]}</strong> · {alerta.detalle}{' '}
+                {reservas.length === 1 ? (
+                  <Link to={`/reservas/${reservas[0]}`}>Ver reserva #{reservas[0]}</Link>
+                ) : (
+                  <span className={estilos.enlacesReservas}>
+                    Ver reservas{' '}
+                    {reservas.map((viajeId, indice) => (
+                      <Fragment key={viajeId}>
+                        {indice > 0 && (indice === reservas.length - 1 ? ' y ' : ', ')}
+                        <Link to={`/reservas/${viajeId}`}>#{viajeId}</Link>
+                      </Fragment>
+                    ))}
+                  </span>
+                )}
+              </span>
+              <button
+                type="button"
+                disabled={atender.isPending}
+                aria-label={etiquetaAtender}
+                onClick={() => atender.mutate(alerta.id)}
+              >
+                Atendida
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

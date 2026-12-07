@@ -8,18 +8,22 @@ import { viajeDePrueba, type AlertaDePrueba } from '../pruebas/servidorViajesFal
 import { REVISION_MS } from './AlertasVuelo';
 import { sonarAlerta } from './sonido';
 
-const alerta = (id: number, cambios: Partial<AlertaDePrueba> = {}): AlertaDePrueba => ({
-  id,
-  viaje: 8,
-  numero_vuelo: 'LA845',
-  tipo: 'VUELO_CANCELADO',
-  detalle: 'El vuelo LA845 fue cancelado.',
-  eta: null,
-  creada_en: '2026-07-15T12:00:00Z',
-  atendida_en: null,
-  atendida_por: null,
-  ...cambios,
-});
+const alerta = (id: number, cambios: Partial<AlertaDePrueba> = {}): AlertaDePrueba => {
+  const viaje = cambios.viaje ?? 8;
+  return {
+    id,
+    viaje,
+    viaje_ids: [viaje],
+    numero_vuelo: 'LA845',
+    tipo: 'VUELO_CANCELADO',
+    detalle: 'El vuelo LA845 fue cancelado.',
+    eta: null,
+    creada_en: '2026-07-15T12:00:00Z',
+    atendida_en: null,
+    atendida_por: null,
+    ...cambios,
+  };
+};
 
 let oscilador: { frequency: { value: number }; connect: ReturnType<typeof vi.fn>; start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> };
 
@@ -84,6 +88,37 @@ describe('alertas de vuelos', () => {
       'Vuelo desviado',
     ]);
     expect(within(zona).getByRole('link', { name: 'Ver reserva #8' })).toHaveAttribute('href', '/reservas/8');
+  });
+
+  it('enlaza individualmente todas las reservas afectadas cuando un vuelo es compartido el mismo día', async () => {
+    preparar([
+      alerta(1, {
+        viaje: 33,
+        viaje_ids: [33, 34],
+        numero_vuelo: 'LA 415',
+        tipo: 'ETA_CAMBIADA',
+        detalle: 'El vuelo LA 415 ahora llega el 07-12 17:05. Afecta a 2 reservas de ese día.',
+      }),
+      alerta(2, {
+        viaje: 40,
+        viaje_ids: [40, 41, 45],
+        numero_vuelo: 'LA 800',
+        tipo: 'ETA_CAMBIADA',
+        detalle: 'El vuelo LA 800 ahora llega el 07-12 20:00. Afecta a 3 reservas de ese día.',
+      }),
+    ]);
+    const zona = await screen.findByLabelText('Alertas de vuelos');
+    const items = within(zona).getAllByRole('listitem');
+
+    expect(items[0]).toHaveTextContent('Ver reservas #33 y #34');
+    expect(within(items[0]).getByRole('link', { name: '#33' })).toHaveAttribute('href', '/reservas/33');
+    expect(within(items[0]).getByRole('link', { name: '#34' })).toHaveAttribute('href', '/reservas/34');
+    expect(within(items[0]).getByRole('button', { name: 'Marcar como atendida la alerta de las reservas 33, 34' })).toBeInTheDocument();
+
+    expect(items[1]).toHaveTextContent('Ver reservas #40, #41 y #45');
+    expect(within(items[1]).getByRole('link', { name: '#40' })).toHaveAttribute('href', '/reservas/40');
+    expect(within(items[1]).getByRole('link', { name: '#41' })).toHaveAttribute('href', '/reservas/41');
+    expect(within(items[1]).getByRole('link', { name: '#45' })).toHaveAttribute('href', '/reservas/45');
   });
 
   it('marcar como atendida la quita', async () => {
