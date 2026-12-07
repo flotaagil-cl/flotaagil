@@ -255,3 +255,18 @@ class TestApi:
         assert len(resultados) == 1
         assert resultados[0]["viaje"] == v1.viaje_id
         assert resultados[0]["viaje_ids"] == sorted([v1.viaje_id, v2.viaje_id])
+
+    def test_vuelo_compartido_no_duplica_alertas_cancelado_desviado_ni_sin_datos(self, empresa):
+        v1 = vuelo_de(empresa, numero="LA 415")
+        v2 = vuelo_de(empresa, numero="LA415", fecha=v1.fecha, hora_programada=v1.hora_programada)
+
+        from apps.aeropuerto import alertas
+
+        alertas.sin_datos(v1.viaje, v1)
+        alertas.sin_datos(v2.viaje, v2)
+        assert AlertaVuelo.objects.filter(tipo=T.SIN_DATOS, atendida_en__isnull=True).count() == 1
+
+        monitoreo.aplicar(v1.pk, datos_con(v1, 0, V.CANCELADO))
+        monitoreo.aplicar(v2.pk, datos_con(v2, 0, V.CANCELADO))
+        assert AlertaVuelo.objects.filter(tipo=T.SIN_DATOS, atendida_en__isnull=True).count() == 0
+        assert AlertaVuelo.objects.filter(tipo=T.VUELO_CANCELADO, atendida_en__isnull=True).count() == 1
