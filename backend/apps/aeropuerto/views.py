@@ -34,7 +34,9 @@ from .serializers import AlertaVueloSerializer
 class AlertaVueloViewSet(AisladoPorEmpresaMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
     """HU-28: demora, cancelación, desvío o API sin datos. Las más recientes primero."""
 
-    queryset = AlertaVuelo.objects.select_related("atendida_por").order_by("-creada_en", "-id")
+    queryset = AlertaVuelo.objects.select_related("atendida_por", "viaje__vuelo").order_by(
+        "-creada_en", "-id"
+    )
     serializer_class = AlertaVueloSerializer
     permission_classes = [con_modulo(Modulo.RESERVAS)]  # HU-75: alertas de vuelo de las reservas
 

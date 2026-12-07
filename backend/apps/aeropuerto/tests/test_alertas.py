@@ -234,3 +234,24 @@ class TestApi:
         )
         alerta.refresh_from_db()
         assert alerta.atendida_por == despachador
+
+    def test_endpoint_incluye_viaje_ids_ordenados_del_mismo_dia_y_empresa(self, api, empresa, otra_empresa):
+        v1 = vuelo_de(empresa, numero="LA 415")
+        v2 = vuelo_de(empresa, numero="LA415", fecha=v1.fecha, hora_programada=v1.hora_programada)
+        # Mismo número en otro día y en otra empresa: nunca deben incluirse en viaje_ids.
+        vuelo_de(
+            empresa,
+            numero="LA 415",
+            fecha=v1.fecha + timedelta(days=1),
+            hora_programada=v1.hora_programada + timedelta(days=1),
+        )
+        vuelo_de(otra_empresa, numero="LA 415", fecha=v1.fecha, hora_programada=v1.hora_programada)
+
+        datos = datos_con(v1, 25, V.DEMORADO)
+        monitoreo.aplicar(v1.pk, datos)
+        monitoreo.aplicar(v2.pk, datos)
+
+        resultados = api.get(LISTA, {"pendientes": "true"}).json()["results"]
+        assert len(resultados) == 1
+        assert resultados[0]["viaje"] == v1.viaje_id
+        assert resultados[0]["viaje_ids"] == sorted([v1.viaje_id, v2.viaje_id])

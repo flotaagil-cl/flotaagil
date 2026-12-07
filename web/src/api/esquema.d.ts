@@ -3382,6 +3382,8 @@ export interface components {
         AlertaVuelo: {
             readonly id: number;
             readonly viaje: number;
+            /** @description Reservas de la empresa afectadas por este vuelo el mismo día operativo, ordenadas por ID. */
+            readonly viaje_ids: number[];
             readonly numero_vuelo: string;
             readonly tipo: components["schemas"]["TipoAlertaVueloEnum"];
             readonly detalle: string;

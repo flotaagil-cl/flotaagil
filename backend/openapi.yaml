@@ -6675,6 +6675,13 @@ components:
         viaje:
           type: integer
           readOnly: true
+        viaje_ids:
+          type: array
+          items:
+            type: integer
+          readOnly: true
+          description: Reservas de la empresa afectadas por este vuelo el mismo día
+            operativo, ordenadas por ID.
         numero_vuelo:
           type: string
           readOnly: true
@@ -6713,6 +6720,7 @@ components:
       - numero_vuelo
       - tipo
       - viaje
+      - viaje_ids
     Apariencia:
       type: object
       properties:
