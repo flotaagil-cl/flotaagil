@@ -24,7 +24,7 @@ import { mensajeDeErrorApi } from '../reservas/errores';
 import { ESTADOS_VUELO } from '../reservas/etiquetas';
 import { useApi } from '../sesion/SesionProvider';
 import { EstadoVuelo } from './LineaVuelo';
-import { cuentaRegresiva, enEspera, estadoDeVuelo, llegadaDe, minutosHasta, tipoDeSalida } from './textos';
+import { cuentaRegresiva, enEspera, estadoEnTabla, llegadaDe, minutosHasta, tipoDeSalida } from './textos';
 import { useAhora } from './useAhora';
 import c from './vuelos.module.css';
 
@@ -454,6 +454,7 @@ function Fila({
   if (vuelo) {
     const llegada = llegadaDe(vuelo);
     const falta = minutosHasta(llegada, ahora);
+    const estadoTabla = estadoEnTabla(vuelo, ahora);
     const regresiva =
       vuelo.estado_vuelo === 'ATERRIZADO'
         ? `aterrizó ${cuentaRegresiva(llegada, Math.max(ahora, Date.parse(llegada)))}`
@@ -482,7 +483,15 @@ function Fila({
           {vuelo.hora_estimada ? formatearHora(vuelo.hora_estimada, ahora) : '—'}
         </Celda>
         <Celda titulo="Estado">
-          <EstadoVuelo estado={estadoDeVuelo(vuelo, ahora)} />
+          <div className={c.estadoCelda}>
+            <EstadoVuelo estado={estadoTabla.estado} />
+            {estadoTabla.detalle && (
+              <>
+                {' '}
+                <span className={estilos.secundario}>{estadoTabla.detalle}</span>
+              </>
+            )}
+          </div>
         </Celda>
         <Celda titulo="Cuenta regresiva">{regresiva}</Celda>
         <Celda titulo="Pasajero">

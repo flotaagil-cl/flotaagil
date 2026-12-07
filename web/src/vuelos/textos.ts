@@ -73,6 +73,47 @@ export function estadoDeVuelo(vuelo: Vuelo, ahora: number): EstadoDeVuelo {
   return { texto: 'a tiempo', tono: 'ok' };
 }
 
+export interface EstadoEnTabla {
+  estado: EstadoDeVuelo;
+  detalle?: string;
+}
+
+/** Píldora compacta de una línea + detalle complementario debajo para la columna Estado de Vuelos de hoy. */
+export function estadoEnTabla(vuelo: Vuelo, ahora: number): EstadoEnTabla {
+  switch (vuelo.estado_vuelo) {
+    case 'CANCELADO':
+      return {
+        estado: { texto: 'CANCELADO', tono: 'peligro' },
+        detalle: 'por la aerolínea · revisar con el pasajero',
+      };
+    case 'DESVIADO':
+      return { estado: { texto: 'desviado', tono: 'peligro' } };
+    case 'ATERRIZADO': {
+      const llegada = llegadaDe(vuelo);
+      const hace = Math.max(0, -minutosHasta(llegada, ahora));
+      return {
+        estado: { texto: `Aterrizó · ${formatearHora(llegada, ahora)}`, tono: 'neutro' },
+        detalle: `hace ${duracion(hace)}`,
+      };
+    }
+  }
+  if (!vuelo.ultima_consulta_en) {
+    return {
+      estado: { texto: 'sin verificar', tono: 'neutro' },
+      detalle: 'con la API de vuelos',
+    };
+  }
+  const demora = demoraMin(vuelo);
+  if (vuelo.estado_vuelo === 'DEMORADO' || demora > 0) {
+    const programada = formatearHora(vuelo.hora_programada, ahora);
+    return {
+      estado: { texto: demora > 0 ? `demorado ${duracion(demora)}` : 'demorado', tono: 'revision' },
+      detalle: `programado ${programada}`,
+    };
+  }
+  return { estado: { texto: 'a tiempo', tono: 'ok' } };
+}
+
 /** El vuelo aún no aterriza ni se canceló o desvió: tiene sentido una cuenta regresiva. */
 export function enEspera(vuelo: Vuelo): boolean {
   return vuelo.estado_vuelo === 'PROGRAMADO' || vuelo.estado_vuelo === 'DEMORADO';

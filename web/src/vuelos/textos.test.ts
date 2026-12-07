@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { components } from '../api/esquema';
 import { formatearHora } from '../hora/hora';
-import { cuentaRegresiva, duracion, estadoDeVuelo, lineaDeVuelo } from './textos';
+import { cuentaRegresiva, duracion, estadoDeVuelo, estadoEnTabla, lineaDeVuelo } from './textos';
 
 type Viaje = components['schemas']['Viaje'];
 type Vuelo = components['schemas']['Vuelo'];
@@ -134,5 +134,27 @@ describe('línea de vuelo del listado', () => {
 
   it('otro día muestra la fecha', () => {
     expect(formatearHora(en(24 * 60), AHORA)).toBe('19-11-2026 14:00');
+  });
+});
+
+describe('estado compacto en tabla Vuelos de hoy', () => {
+  it('separa la píldora de una línea del detalle complementario', () => {
+    expect(estadoEnTabla(vuelo(), AHORA)).toEqual({ estado: { texto: 'a tiempo', tono: 'ok' } });
+    expect(estadoEnTabla(vuelo({ estado_vuelo: 'DEMORADO', hora_estimada: en(120) }), AHORA)).toEqual({
+      estado: { texto: 'demorado 40 min', tono: 'revision' },
+      detalle: 'programado 15:20',
+    });
+    expect(estadoEnTabla(vuelo({ estado_vuelo: 'ATERRIZADO', hora_estimada: en(-12) }), AHORA)).toEqual({
+      estado: { texto: 'Aterrizó · 13:48', tono: 'neutro' },
+      detalle: 'hace 12 min',
+    });
+    expect(estadoEnTabla(vuelo({ estado_vuelo: 'CANCELADO' }), AHORA)).toEqual({
+      estado: { texto: 'CANCELADO', tono: 'peligro' },
+      detalle: 'por la aerolínea · revisar con el pasajero',
+    });
+    expect(estadoEnTabla(vuelo({ ultima_consulta_en: null }), AHORA)).toEqual({
+      estado: { texto: 'sin verificar', tono: 'neutro' },
+      detalle: 'con la API de vuelos',
+    });
   });
 });
