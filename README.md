@@ -1,6 +1,6 @@
 # FlotaÁgil
 
-Plataforma SaaS para la gestión de flotas de taxi turismo: despacho de reservas, seguimiento GPS de conductores, verificación y avisos al pasajero por WhatsApp, recogidas en aeropuerto con monitoreo de vuelos y convenios corporativos.
+Plataforma SaaS para la gestión de flotas de taxi turismo (v1.1): despacho de reservas, seguimiento GPS de conductores, chat interno en tiempo real, tarifarios y cotización por empresa, avisos al pasajero por correo (Amazon SES) y Web Push (VAPID), recogidas en aeropuerto con monitoreo de vuelos y convenios corporativos.
 
 Proyecto de Título TIHI84, INACAP La Granja.
 
@@ -22,7 +22,7 @@ Proyecto de Título TIHI84, INACAP La Granja.
 | App del conductor | React + Capacitor 7 + background-geolocation, Android 10+ (API 29–35) |
 | Pruebas | pytest, coverage, Vitest, Playwright, k6, Bandit, Ruff, ESLint, OWASP ZAP |
 | Infraestructura | Docker Compose, Nginx + Certbot, AWS EC2 t4g.small (ARM64), S3, Route 53, CloudWatch, SSM |
-| Externos | FlightAware AeroAPI / AeroDataBox, Google Maps JS API, Web Push (VAPID), correo (SES), Sentry, UptimeRobot (Twilio WhatsApp retirado con CC-19) |
+| Externos | FlightAware AeroAPI / AeroDataBox, OpenStreetMap / Stadia Maps (y Google Maps JS API), correo (Amazon SES), Web Push (VAPID), Sentry, UptimeRobot |
 
 ## Estructura
 
@@ -37,9 +37,21 @@ docs/      informes, decisiones, backlog, evidencias     ambos
 
 ## Backlog y tablero
 
-- Backlog: [`docs/backlog/backlog.json`](docs/backlog/backlog.json), 71 HU + H-3 (399 SP). La línea base fueron 25 HU (178 SP) en 4 sprints de 2 semanas; el resto entró por solicitudes de cambio. El campo `estado` de cada HU dice si está hecha, retirada, desistida o pendiente, con el CC o DC que lo respalda.
+- Backlog: [`docs/backlog/backlog.json`](docs/backlog/backlog.json), 83 HU (506 SP) hasta `v1.1` (`CC-28`). La línea base fueron 25 HU (178 SP) en 4 sprints de 2 semanas; el resto entró por solicitudes de cambio. El campo `estado` de cada HU dice si está hecha, retirada, desistida o pendiente, con el CC o DC que lo respalda.
 - Tablero: [FlotaÁgil — Backlog](https://github.com/orgs/flotaagil-cl/projects/1) (GitHub Projects, público).
-- Repositorio: `Flotaagil-CL/flotaagil` desde el 11-11-2026 ([DC-49](docs/diccionario-cambios.md)).
+- Repositorio: [`Flotaagil-CL/flotaagil`](https://github.com/Flotaagil-CL/flotaagil) desde el 11-11-2026 ([DC-49](docs/diccionario-cambios.md)).
+
+## Arranque rápido (desarrollo)
+
+Consulta las guías detalladas en [`backend/README.md`](backend/README.md) y [`app/README.md`](app/README.md). Para inicializar la base de datos y cargar el entorno demo desde la raíz:
+
+```bash
+copy backend\.env.example backend\.env
+docker compose -f infra/docker-compose.dev.yml up -d db redis
+python backend/manage.py migrate
+python backend/manage.py cargar_comunas
+python backend/manage.py datos_demo
+```
 
 ## Cómo contribuir
 

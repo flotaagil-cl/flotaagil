@@ -8,13 +8,16 @@ App del conductor de FlotaÁgil.
 - Solo Android 10+ (minSdk 29, targetSdk 35). appId `cl.flotaagil.conductor`.
 - La ubicación se registra solo en turno y con consentimiento informado (RN-18). Meta: consumo < 50 MB por turno de 8 h.
 
-## Qué hace (chore/app-base)
+## Qué hace (estado vigente v1.1)
 
 1. **Login** por el canal app (`/api/auth/app/token/`).
-2. **Contraseña temporal (DC-14):** si el administrador generó una, la app pide crear una propia antes de seguir. Cualquier `403 cambio_password_requerido` del backend lleva a esa pantalla.
+2. **Contraseña temporal (DC-14, HU-74):** si el administrador generó una, la app pide crear una propia antes de seguir. Cualquier `403 cambio_password_requerido` del backend lleva a esa pantalla; también puede cambiarse luego desde **Cuenta**.
 3. **Consentimiento de ubicación (RN-18):** una vez, registrado en el backend (`POST /api/app/consentimiento/`).
-4. **Inicio:** estado del conductor, vehículo declarado y estado del GPS. Cambiar a Disponible o No disponible es HU-13.
-5. **GPS en turno:** con estado Disponible (una posición cada 30 s) o En viaje (cada 10 s) y con consentimiento, el servicio en primer plano del plugin entrega posiciones y la app las envía a `POST /api/app/posiciones/`.
+4. **Inicio y turno:** barra inferior con cuatro pestañas (**Inicio**, **Mi turno**, **Chat**, **Cuenta**). En **Inicio**, el conductor declara su vehículo (RN-05), alterna entre `Disponible` y `No disponible`, consulta la guía de batería y su posición en la fila virtual del aeropuerto. En **Mi turno** ve el resumen de viajes finalizados, totales por método de pago y comparación contra lo que correspondía según tarifa.
+5. **GPS en segundo plano:** en turno (`Disponible` cada **30 s**; `En viaje` cada **10 s**) y con consentimiento, el servicio en primer plano de `@capacitor-community/background-geolocation` envía posiciones a `POST /api/app/posiciones/`.
+6. **Viaje asignado y en curso:** aceptar o rechazar en 60 s (RN-04), información de vuelo de llegada/salida, avance de estados hasta finalizar y navegación externa (Google Maps / Waze).
+7. **Cobro y desglose tarifario (`CC-28` / `HU-86`):** al finalizar, **Cobro del viaje** muestra el monto y su desglose según el tarifario vigente, aplica la política de ajuste de la empresa (sin ajuste, con motivo y tope pendiente de aprobación del despacho, o libre), permite sumar recargos del conductor y peajes de costo real con foto del comprobante, y calcular el precio final con los km del GPS (`POST /api/app/viajes/<id>/precio-final/`).
+8. **Chat interno (`CC-19` / `HU-61`–`HU-66`):** conectado por WebSocket (`/ws/chat/`) para conversar con **Central**, directos o grupos del personal (con respuestas rápidas y aviso de seguridad con viaje en curso) y con el pasajero durante el viaje (`ACEPTADO` a `FINALIZADO`, luego solo lectura).
 
 ## Sesión
 
