@@ -193,6 +193,7 @@ export const pantallasDelPanel: RouteObject[] = [
     lazy: async () => ({ Component: (await import('../caja/Caja')).Caja }),
     handle: { titulo: 'Cierre de caja', menu: true, seccion: 'administracion', icono: 'caja', roles: ROLES_PANEL, modulo: 'CAJA' } satisfies Manejo,
   },
+  { path: 'cierre-caja', element: <Navigate to="/caja" replace /> },
   {
     path: 'reportes',
     lazy: async () => ({ Component: (await import('../reportes/paginas/Reportes')).Reportes }),

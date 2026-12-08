@@ -1386,7 +1386,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Reservas del día por estado y vehículos en línea */
+        /** Reservas del día por estado, flota, vuelos de hoy y contadores de gestión */
         get: operations["indicadores_retrieve"];
         put?: never;
         post?: never;
@@ -4288,6 +4288,11 @@ export interface components {
             sin_confirmar: number;
             reservas: components["schemas"]["IndicadoresReservas"];
             vehiculos: components["schemas"]["IndicadoresVehiculos"];
+            vuelos: components["schemas"]["IndicadoresVuelos"];
+            /** @description Convenios corporativos pendientes de aprobar o rechazar */
+            convenios_en_revision: number;
+            /** @description Turnos terminados pendientes de cierre de caja */
+            turnos_por_cerrar: number;
         };
         IndicadoresReservas: {
             total: number;
@@ -4301,6 +4306,12 @@ export interface components {
             /** @description Sin posición hace más de 60 s, o sin ninguna */
             en_linea_sin_senal: number;
             fuera_de_linea: number;
+        };
+        IndicadoresVuelos: {
+            /** @description Viajes de aeropuerto del día (llegadas y salidas, sin canceladas) */
+            total: number;
+            /** @description Vuelos del día demorados, cancelados, con propuesta o alerta pendiente */
+            con_alerta: number;
         };
         InformeExcel: {
             filas: components["schemas"]["FilaExcel"][];
