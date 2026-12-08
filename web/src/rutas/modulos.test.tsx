@@ -61,15 +61,20 @@ describe('módulos del despachador', () => {
     expect(document.title).toBe('Reportes · FlotaÁgil');
   });
 
-  it('sin Reservas, Inicio no ofrece «Nueva reserva» ni los atajos', async () => {
+  it('sin Reservas, Inicio oculta «Nueva reserva» y solo ofrece los accesos rápidos con módulo activo', async () => {
     montarPanel('/', { servidor: conModulos(['MAPA']) });
     await screen.findByRole('navigation', { name: 'Menú principal' });
     expect(document.title).toBe('Inicio · FlotaÁgil');
     expect(
       screen.queryByRole('link', { name: 'Nueva reserva' }),
     ).not.toBeInTheDocument();
+    const atajos = screen.getByRole('list', {
+      name: 'Accesos rápidos de gestión',
+    });
     expect(
-      screen.queryByRole('list', { name: 'Atajos a las reservas' }),
-    ).not.toBeInTheDocument();
+      within(atajos)
+        .getAllByRole('link')
+        .map((a) => a.getAttribute('href')),
+    ).toEqual(['/mapa']);
   });
 });

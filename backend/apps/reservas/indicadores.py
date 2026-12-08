@@ -40,6 +40,15 @@ class IndicadoresVehiculosSerializer(serializers.Serializer):
     fuera_de_linea = serializers.IntegerField()
 
 
+class IndicadoresVuelosSerializer(serializers.Serializer):
+    total = serializers.IntegerField(
+        help_text="Viajes de aeropuerto del día (llegadas y salidas, sin canceladas)"
+    )
+    con_alerta = serializers.IntegerField(
+        help_text="Vuelos del día demorados, cancelados, con propuesta o alerta pendiente"
+    )
+
+
 class IndicadoresSerializer(serializers.Serializer):
     fecha = serializers.DateField(help_text="Hoy, en hora de Chile")
     sin_confirmar = serializers.IntegerField(
@@ -47,6 +56,11 @@ class IndicadoresSerializer(serializers.Serializer):
     )
     reservas = IndicadoresReservasSerializer()
     vehiculos = IndicadoresVehiculosSerializer()
+    vuelos = IndicadoresVuelosSerializer()
+    convenios_en_revision = serializers.IntegerField(
+        help_text="Convenios corporativos pendientes de aprobar o rechazar"
+    )
+    turnos_por_cerrar = serializers.IntegerField(help_text="Turnos terminados pendientes de cierre de caja")
 
 
 def calcular(empresa_id: int) -> dict:
@@ -71,7 +85,47 @@ def calcular(empresa_id: int) -> dict:
     )
     limite = timezone.now() - timedelta(seconds=settings.POSICION_CONFIABLE_SEGUNDOS)
     con_senal = sum(1 for instante in en_linea.values() if instante is not None and instante >= limite)
+    from apps.aeropuerto.informacion import vuelos_del_dia
+    from apps.aeropuerto.models import AlertaVuelo, EstadoVuelo
+    from apps.convenios.models import Convenio, EstadoConvenio
+    from apps.flota.models import Turno
+
     from .expiracion import sin_confirmar
+    from .models import Sentido
+
+    viajes_vuelo = list(vuelos_del_dia(empresa_id, hoy).select_related("vuelo"))
+    alertas_abiertas = (
+        set(
+            AlertaVuelo.objects.filter(
+                empresa_id=empresa_id,
+                atendida_en__isnull=True,
+                viaje_id__in=[v.pk for v in viajes_vuelo],
+            ).values_list("viaje_id", flat=True)
+        )
+        if viajes_vuelo
+        else set()
+    )
+    vuelos_con_alerta = sum(
+        1
+        for v in viajes_vuelo
+        if v.pk in alertas_abiertas
+        or (
+            v.sentido == Sentido.DESDE_AEROPUERTO
+            and v.vuelo is not None
+            and (
+                v.vuelo.estado_vuelo in (EstadoVuelo.DEMORADO, EstadoVuelo.CANCELADO, EstadoVuelo.DESVIADO)
+                or v.vuelo.recogida_propuesta is not None
+            )
+        )
+    )
+    convenios_en_revision = Convenio.objects.filter(
+        empresa_id=empresa_id, estado=EstadoConvenio.EN_REVISION
+    ).count()
+    turnos_por_cerrar = Turno.objects.filter(
+        conductor__usuario__empresa_id=empresa_id,
+        hora_termino__isnull=False,
+        cierre_caja__isnull=True,
+    ).count()
 
     return {
         "fecha": hoy,
@@ -86,6 +140,12 @@ def calcular(empresa_id: int) -> dict:
             "en_linea_sin_senal": len(en_linea) - con_senal,
             "fuera_de_linea": activos - len(en_linea),
         },
+        "vuelos": {
+            "total": len(viajes_vuelo),
+            "con_alerta": vuelos_con_alerta,
+        },
+        "convenios_en_revision": convenios_en_revision,
+        "turnos_por_cerrar": turnos_por_cerrar,
     }
 
 
@@ -94,8 +154,11 @@ class IndicadoresView(APIView):
 
     @extend_schema(
         tags=["indicadores"],
-        summary="Reservas del día por estado y vehículos en línea",
+        summary="Reservas del día por estado, flota, vuelos de hoy y contadores de gestión",
         responses=IndicadoresSerializer,
     )
     def get(self, request):
+        from apps.aeropuerto.demo import asegurar_vuelos_demo_vigentes
+
+        asegurar_vuelos_demo_vigentes(request.user.empresa)
         return Response(IndicadoresSerializer(calcular(request.user.empresa_id)).data)

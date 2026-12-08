@@ -1,22 +1,19 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import type { components } from '../api/esquema';
-import { resultado } from '../api/resultado';
 import { Icono } from '../diseno/Icono';
 import { useEntorno } from '../entornoContexto';
 import type { CrearSocket } from '../mapa/conexion';
 import { ESTADOS } from '../reservas/etiquetas';
 import { tieneModulo } from '../rutas/tabla';
-import { useApi, useSesion } from '../sesion/SesionProvider';
+import { useSesion } from '../sesion/SesionProvider';
 import { ConexionIndicadores, TEXTO_FASE, type FaseIndicadores } from './conexionIndicadores';
 import estilos from './Inicio.module.css';
+import { CLAVE_INDICADORES, useIndicadores } from './useIndicadores';
 
 type EstadoViaje = components['schemas']['EstadoViajeEnum'];
-
-const CLAVE = ['indicadores'];
-// Perder la señal no genera ningún aviso (es que no llegan posiciones), y tampoco el cambio de día.
-const REVISION_MS = 15_000;
+type TonoKpi = 'ok' | 'aviso' | 'neutro' | 'esmeralda';
 
 const TONO_ESTADO: Record<EstadoViaje, 'aviso' | 'esmeralda' | 'ok' | 'peligro'> = {
   PENDIENTE_CONFIRMACION: 'aviso',
@@ -35,26 +32,69 @@ interface Props {
   alCambiarFase?: (fase: FaseIndicadores) => void;
 }
 
-/** HU-01: reservas del día por estado y vehículos en línea, sin recargar. `crearSocket` se reemplaza en las pruebas. */
+function TarjetaKpi({
+  titulo,
+  valor,
+  detalle,
+  tono,
+  destino,
+  alertaDetalle = false,
+}: {
+  titulo: string;
+  valor: number;
+  detalle: string;
+  tono: TonoKpi;
+  destino: string | null;
+  alertaDetalle?: boolean;
+}) {
+  const contenido = (
+    <>
+      <span className={estilos.kpiEtiqueta}>{titulo}</span>
+      <strong className={estilos.kpiValor}>{valor}</strong>
+      <span className={estilos.kpiDetalle} data-alerta={alertaDetalle || undefined}>
+        {detalle}
+      </span>
+      {destino && <Icono nombre="flechaDerecha" tamano={16} className={estilos.kpiFlecha} />}
+    </>
+  );
+
+  if (destino) {
+    return (
+      <Link to={destino} className={`${estilos.kpi} ${estilos.kpiEnlace}`} data-tono={tono}>
+        {contenido}
+      </Link>
+    );
+  }
+
+  return (
+    <div className={estilos.kpi} data-tono={tono}>
+      {contenido}
+    </div>
+  );
+}
+
+/** HU-01: indicadores operativos (flota, vuelos del día y reservas por estado), sin recargar. `crearSocket` se reemplaza en las pruebas. */
 export function Indicadores({ crearSocket, alCambiarFase }: Props) {
-  const api = useApi();
   const entorno = useEntorno();
   const { sesion, estado: estadoSesion } = useSesion();
-  // HU-75 (DC-79): sin el módulo Reservas, las cifras se ven pero no enlazan al listado.
-  const conReservas = estadoSesion.fase === 'autenticada' && tieneModulo(estadoSesion.usuario.modulos, 'RESERVAS');
+  const autenticado = estadoSesion.fase === 'autenticada';
+  const esAdmin = autenticado && estadoSesion.usuario.rol === 'ADMINISTRADOR';
+  const modulos = autenticado ? estadoSesion.usuario.modulos : undefined;
+  // HU-75 (DC-79): sin el módulo correspondiente, las cifras se ven pero no enlazan a la pantalla apagada.
+  const conReservas = autenticado && (esAdmin || tieneModulo(modulos, 'RESERVAS'));
+  const conMapa = autenticado && (esAdmin || tieneModulo(modulos, 'MAPA'));
+  const conConductores = autenticado && (esAdmin || tieneModulo(modulos, 'CONDUCTORES'));
+  const conVuelos = autenticado && (esAdmin || tieneModulo(modulos, 'VUELOS'));
+
   const cliente = useQueryClient();
   const [fase, setFase] = useState<FaseIndicadores>('conectando');
-  const consulta = useQuery({
-    queryKey: CLAVE,
-    queryFn: () => resultado(api.GET('/api/indicadores/')),
-    refetchInterval: REVISION_MS,
-  });
+  const consulta = useIndicadores();
   const conexion = useMemo(
     () =>
       new ConexionIndicadores(
         `${entorno.origen.replace(/^http/, 'ws')}/ws/indicadores/`,
         sesion,
-        () => void cliente.invalidateQueries({ queryKey: CLAVE }),
+        () => void cliente.invalidateQueries({ queryKey: CLAVE_INDICADORES }),
         (nueva) => {
           setFase(nueva);
           alCambiarFase?.(nueva);
@@ -68,6 +108,19 @@ export function Indicadores({ crearSocket, alCambiarFase }: Props) {
     conexion.iniciar();
     return () => conexion.detener();
   }, [conexion]);
+
+  const vuelos = consulta.data?.vuelos ?? { total: 0, con_alerta: 0 };
+  const detalleVuelos =
+    vuelos.con_alerta > 0
+      ? vuelos.con_alerta === 1
+        ? '1 con demora o alerta'
+        : `${vuelos.con_alerta} con demora o alerta`
+      : vuelos.total === 0
+        ? 'Sin vuelos programados hoy'
+        : 'Sin demoras ni alertas';
+
+  const destinoEnLinea = conMapa ? '/mapa' : conConductores ? '/conductores' : null;
+  const destinoFueraLinea = conConductores ? '/conductores' : conMapa ? '/mapa' : null;
 
   return (
     <section className={estilos.indicadores} aria-labelledby="titulo-indicadores">
@@ -106,24 +159,45 @@ export function Indicadores({ crearSocket, alCambiarFase }: Props) {
           )}
 
           {/* Bloque 1: KPIs principales */}
-          <dl className={estilos.cifras} aria-label="Vehículos">
-            <div className={estilos.kpi} data-tono="ok">
-              <dt>En línea con señal</dt>
-              <dd>{consulta.data.vehiculos.en_linea_con_senal}</dd>
-            </div>
-            <div className={estilos.kpi} data-tono="aviso">
-              <dt>En línea sin señal</dt>
-              <dd>{consulta.data.vehiculos.en_linea_sin_senal}</dd>
-            </div>
-            <div className={estilos.kpi} data-tono="neutro">
-              <dt>Vehículos fuera de línea</dt>
-              <dd>{consulta.data.vehiculos.fuera_de_linea}</dd>
-            </div>
-            <div className={estilos.kpi} data-tono="esmeralda">
-              <dt>Reservas del día</dt>
-              <dd>{consulta.data.reservas.total}</dd>
-            </div>
-          </dl>
+          <ul className={estilos.cifras} aria-label="Indicadores operativos">
+            <li>
+              <TarjetaKpi
+                titulo="En línea con señal"
+                valor={consulta.data.vehiculos.en_linea_con_senal}
+                detalle={conMapa ? 'Ver en mapa en vivo' : 'En turno con GPS activo'}
+                tono="ok"
+                destino={destinoEnLinea}
+              />
+            </li>
+            <li>
+              <TarjetaKpi
+                titulo="En línea sin señal"
+                valor={consulta.data.vehiculos.en_linea_sin_senal}
+                detalle={conMapa ? 'Revisar señal en mapa' : 'Sin posición reciente'}
+                tono="aviso"
+                destino={destinoEnLinea}
+              />
+            </li>
+            <li>
+              <TarjetaKpi
+                titulo="Vehículos fuera de línea"
+                valor={consulta.data.vehiculos.fuera_de_linea}
+                detalle={conConductores ? 'Ver estado de conductores' : 'Fuera de turno'}
+                tono="neutro"
+                destino={destinoFueraLinea}
+              />
+            </li>
+            <li>
+              <TarjetaKpi
+                titulo="Vuelos de hoy"
+                valor={vuelos.total}
+                detalle={detalleVuelos}
+                tono="esmeralda"
+                destino={conVuelos ? '/vuelos-de-hoy' : null}
+                alertaDetalle={vuelos.con_alerta > 0}
+              />
+            </li>
+          </ul>
 
           {/* Bloque 2: Flujo de reservas del día */}
           <div className={estilos.flujoTarjeta}>

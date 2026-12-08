@@ -3,7 +3,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { hoy } from '../hora/hora';
 import { esperarListado, montarPanel } from '../pruebas/montar';
 import { ServidorAuthFalso } from '../pruebas/servidorAuthFalso';
 
@@ -72,25 +71,25 @@ describe('menú e Inicio', () => {
     expect(within(menu).getByRole('link', { name: 'Inicio' })).not.toHaveAttribute('aria-current');
   });
 
-  it('Inicio: enlaces al listado filtrado y «Nueva reserva», sin consultar reservas', async () => {
+  it('Inicio: accesos rápidos a módulos operativos y «Nueva reserva», sin consultar reservas', async () => {
     const { servidor } = montarPanel('/');
     await screen.findByRole('heading', { name: 'Inicio' });
-    const atajos = within(screen.getByRole('list', { name: 'Atajos a las reservas' })).getAllByRole('link');
+    const atajos = within(screen.getByRole('list', { name: 'Accesos rápidos de gestión' })).getAllByRole('link');
     expect(atajos.map((a) => a.getAttribute('href'))).toEqual([
-      `/reservas?fecha=${hoy()}`,
-      '/reservas?estado=PENDIENTE_CONFIRMACION',
-      '/reservas?sin_confirmar=true&desde=', // CC-22 (HU-52)
       '/reservas?estado=SOLICITADO',
-      '/reservas',
+      '/mapa',
+      '/vuelos-de-hoy',
+      '/chat',
+      '/reservas/contingencia',
     ]);
     expect(screen.getByRole('link', { name: 'Nueva reserva' })).toHaveAttribute('href', '/reservas/nueva');
     expect(servidor.urls.filter((u) => u.includes('/api/viajes/'))).toEqual([]);
   });
 
-  it('un atajo lleva al listado con su filtro', async () => {
+  it('un atajo de reservas lleva al listado con su filtro', async () => {
     const { servidor } = montarPanel('/');
-    await userEvent.click(await screen.findByRole('link', { name: /Por confirmar/ }));
+    await userEvent.click(await screen.findByRole('link', { name: /Sin asignar/ }));
     await esperarListado();
-    expect(servidor.urls.at(-1)).toMatch(/^GET \/api\/viajes\/\?estado=PENDIENTE_CONFIRMACION&desde=/);
+    expect(servidor.urls.at(-1)).toMatch(/^GET \/api\/viajes\/\?estado=SOLICITADO&desde=/);
   });
 });

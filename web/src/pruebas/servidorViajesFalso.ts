@@ -85,7 +85,15 @@ export class ServidorViajesFalso {
   /** Conductores disponibles que devuelve /candidatos/ (HU-14). */
   candidatos: Candidato[] = [];
   /** Respuesta de /api/indicadores/ (HU-01). */
-  indicadores: unknown = { fecha: '2026-07-15', sin_confirmar: 0, reservas: { total: 0, por_estado: [] }, vehiculos: { en_linea: 0, en_linea_con_senal: 0, en_linea_sin_senal: 0, fuera_de_linea: 0 } };
+  indicadores: unknown = {
+    fecha: '2026-07-15',
+    sin_confirmar: 0,
+    reservas: { total: 0, por_estado: [] },
+    vehiculos: { en_linea: 0, en_linea_con_senal: 0, en_linea_sin_senal: 0, fuera_de_linea: 0 },
+    vuelos: { total: 0, con_alerta: 0 },
+    convenios_en_revision: 0,
+    turnos_por_cerrar: 0,
+  };
   /** CC-28 (HU-85): cotización de cada reserva (sin entrada = sin tarifa) y ajustes que esperan aprobación. */
   cotizaciones = new Map<number, Cotizacion>();
   ajustesPendientes: AjustePendiente[] = [];

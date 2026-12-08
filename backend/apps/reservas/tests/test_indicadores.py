@@ -92,6 +92,169 @@ class TestReservas:
             "en_linea_sin_senal": 0,
             "fuera_de_linea": 0,
         }
+        assert datos["vuelos"] == {"total": 0, "con_alerta": 0}
+        assert datos["convenios_en_revision"] == 0
+        assert datos["turnos_por_cerrar"] == 0
+
+
+@pytest.mark.django_db
+class TestVuelosYGestionAdmin:
+    def test_vuelos_de_hoy_cuenta_llegadas_salidas_y_alertas_sin_duplicar(self, api, empresa, otra_empresa):
+        from apps.aeropuerto.models import AlertaVuelo, EstadoVuelo, TipoAlertaVuelo, Vuelo
+        from apps.reservas.models import OrigenCancelacion, Sentido, TipoVuelo
+
+        hoy = timezone.localdate()
+        h1 = hoy_a_las(9)
+        h2 = hoy_a_las(14)
+        h3 = hoy_a_las(18)
+
+        # 1. Llegada a tiempo sin alerta
+        v_ok = ViajeFactory(empresa=empresa, sentido=Sentido.DESDE_AEROPUERTO, recogida_en=h1)
+        Vuelo.objects.create(viaje=v_ok, numero="LA 100", fecha=hoy, hora_programada=h1)
+
+        # 2. Llegada demorada + con propuesta + con AlertaVuelo abierta -> cuenta 1 vez en con_alerta
+        v_demorado = ViajeFactory(empresa=empresa, sentido=Sentido.DESDE_AEROPUERTO, recogida_en=h2)
+        Vuelo.objects.create(
+            viaje=v_demorado,
+            numero="LA 200",
+            fecha=hoy,
+            hora_programada=h2,
+            hora_estimada=h2 + timedelta(minutes=30),
+            estado_vuelo=EstadoVuelo.DEMORADO,
+            recogida_propuesta=h2 + timedelta(minutes=50),
+        )
+        AlertaVuelo.objects.create(
+            empresa=empresa,
+            viaje=v_demorado,
+            numero_vuelo="LA 200",
+            tipo=TipoAlertaVuelo.ETA_CAMBIADA,
+            detalle="Demora de 30 min",
+        )
+
+        # 3. Llegada programada pero con alerta SIN_DATOS abierta -> cuenta en con_alerta
+        v_sin_datos = ViajeFactory(empresa=empresa, sentido=Sentido.DESDE_AEROPUERTO, recogida_en=h2)
+        Vuelo.objects.create(viaje=v_sin_datos, numero="H2 300", fecha=hoy, hora_programada=h2)
+        AlertaVuelo.objects.create(
+            empresa=empresa,
+            viaje=v_sin_datos,
+            numero_vuelo="H2 300",
+            tipo=TipoAlertaVuelo.SIN_DATOS,
+            detalle="Sin respuesta del proveedor",
+        )
+
+        # 4. Salida hacia el aeropuerto hoy -> suma al total, sin alerta
+        ViajeFactory(
+            empresa=empresa,
+            sentido=Sentido.HACIA_AEROPUERTO,
+            recogida_en=hoy_a_las(15),
+            vuelo_salida_en=h3,
+            vuelo_salida_tipo=TipoVuelo.INTERNACIONAL,
+        )
+
+        # Excluidos: viaje cancelado, otro día y otra empresa
+        v_cancelado = ViajeFactory(
+            empresa=empresa,
+            sentido=Sentido.DESDE_AEROPUERTO,
+            estado=E.CANCELADO,
+            motivo_cancelacion="Cancelado por prueba",
+            origen_cancelacion=OrigenCancelacion.DESPACHADOR,
+            recogida_en=h1,
+        )
+        Vuelo.objects.create(
+            viaje=v_cancelado,
+            numero="LA 999",
+            fecha=hoy,
+            hora_programada=h1,
+            estado_vuelo=EstadoVuelo.DEMORADO,
+        )
+        v_manana = ViajeFactory(
+            empresa=empresa, sentido=Sentido.DESDE_AEROPUERTO, recogida_en=h1 + timedelta(days=1)
+        )
+        Vuelo.objects.create(
+            viaje=v_manana,
+            numero="LA 500",
+            fecha=hoy + timedelta(days=1),
+            hora_programada=h1 + timedelta(days=1),
+            estado_vuelo=EstadoVuelo.DEMORADO,
+        )
+        v_ajeno = ViajeFactory(empresa=otra_empresa, sentido=Sentido.DESDE_AEROPUERTO, recogida_en=h1)
+        Vuelo.objects.create(
+            viaje=v_ajeno, numero="LA 777", fecha=hoy, hora_programada=h1, estado_vuelo=EstadoVuelo.DEMORADO
+        )
+
+        datos = api.get(URL).json()
+        assert datos["vuelos"] == {"total": 4, "con_alerta": 2}
+
+    def test_convenios_en_revision_y_turnos_por_cerrar_aislados_por_empresa(
+        self, cliente, administrador, empresa, otra_empresa
+    ):
+        from apps.convenios.models import Convenio, EstadoConvenio
+        from apps.flota.models import CierreCaja, MotivoTerminoTurno, Turno
+
+        Convenio.objects.create(
+            empresa=empresa,
+            cliente_nombre="Minera Norte SpA",
+            cliente_rut="76111222-3",
+            estado=EstadoConvenio.EN_REVISION,
+        )
+        Convenio.objects.create(
+            empresa=empresa,
+            cliente_nombre="Retail Sur S.A.",
+            cliente_rut="76333444-5",
+            estado=EstadoConvenio.APROBADO,
+        )
+        Convenio.objects.create(
+            empresa=otra_empresa,
+            cliente_nombre="Ajena Ltda.",
+            cliente_rut="76555666-7",
+            estado=EstadoConvenio.EN_REVISION,
+        )
+
+        conductor = en_turno(empresa)
+        ahora = timezone.now()
+        # Turno terminado sin cierre -> cuenta
+        Turno.objects.create(
+            conductor=conductor,
+            vehiculo=conductor.vehiculo_activo,
+            hora_inicio=ahora - timedelta(hours=8),
+            hora_termino=ahora - timedelta(hours=1),
+            motivo_termino=MotivoTerminoTurno.CONDUCTOR,
+        )
+        # Turno terminado ya cerrado -> no cuenta
+        cerrado = Turno.objects.create(
+            conductor=conductor,
+            vehiculo=conductor.vehiculo_activo,
+            hora_inicio=ahora - timedelta(hours=20),
+            hora_termino=ahora - timedelta(hours=12),
+            motivo_termino=MotivoTerminoTurno.CONDUCTOR,
+        )
+        CierreCaja.objects.create(
+            turno=cerrado,
+            monto_registrado=15000,
+            monto_rendido=15000,
+            diferencia=0,
+            responsable=administrador,
+        )
+        # Turno abierto -> no cuenta
+        Turno.objects.create(
+            conductor=conductor,
+            vehiculo=conductor.vehiculo_activo,
+            hora_inicio=ahora - timedelta(minutes=30),
+        )
+        # Turno terminado de otra empresa -> no cuenta
+        conductor_ajeno = en_turno(otra_empresa)
+        Turno.objects.create(
+            conductor=conductor_ajeno,
+            vehiculo=conductor_ajeno.vehiculo_activo,
+            hora_inicio=ahora - timedelta(hours=5),
+            hora_termino=ahora - timedelta(hours=1),
+            motivo_termino=MotivoTerminoTurno.CONDUCTOR,
+        )
+
+        cliente.force_authenticate(administrador)
+        datos = cliente.get(URL).json()
+        assert datos["convenios_en_revision"] == 1
+        assert datos["turnos_por_cerrar"] == 1
 
 
 @pytest.mark.django_db
