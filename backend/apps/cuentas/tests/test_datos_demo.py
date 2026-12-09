@@ -528,6 +528,76 @@ class TestDatosDemo:
         conteos_hoy_2 = snapshot_conteos()
         assert conteos_hoy_2 == conteos_hoy_1
 
+    def test_convenios_demo_resueltos_incluyen_auditoria_inicial_idempotente(self, settings):
+        from apps.auditoria.models import Auditoria, Entidad
+        from apps.convenios import servicios as servicios_convenios
+        from apps.convenios.models import Convenio, EstadoConvenio
+
+        settings.DEBUG = True
+        settings.FLIGHTAWARE_API_KEY = ""
+        call_command("cargar_comunas")
+        call_command("datos_demo", password="clave-demo-123")
+
+        andes = Empresa.objects.get(slug="transportes-andes")
+        admin = Usuario.objects.get(email="admin@transportes-andes.example")
+        aprobado = Convenio.objects.get(empresa=andes, cliente_nombre="Minera Demo 1 S.A.")
+        rechazado = Convenio.objects.get(empresa=andes, cliente_nombre="Minera Norte Ltda.")
+        en_revision = Convenio.objects.get(empresa=andes, cliente_nombre="Hotel Cordillera SpA")
+
+        assert aprobado.estado == EstadoConvenio.APROBADO
+        assert rechazado.estado == EstadoConvenio.RECHAZADO
+        assert en_revision.estado == EstadoConvenio.EN_REVISION
+
+        reg_aprobado = Auditoria.objects.get(entidad=Entidad.CONVENIO, entidad_id=aprobado.pk)
+        assert (
+            reg_aprobado.empresa_id,
+            reg_aprobado.usuario_id,
+            reg_aprobado.accion,
+            reg_aprobado.motivo,
+            reg_aprobado.datos_previos,
+        ) == (andes.pk, admin.pk, "APROBACION", None, {"estado": "EN_REVISION"})
+
+        reg_rechazado = Auditoria.objects.get(entidad=Entidad.CONVENIO, entidad_id=rechazado.pk)
+        assert (
+            reg_rechazado.empresa_id,
+            reg_rechazado.usuario_id,
+            reg_rechazado.accion,
+            reg_rechazado.motivo,
+            reg_rechazado.datos_previos,
+        ) == (
+            andes.pk,
+            admin.pk,
+            "RECHAZO",
+            "RUT no corresponde a persona jurídica vigente",
+            {"estado": "EN_REVISION"},
+        )
+
+        # Hotel Cordillera SpA queda sin auditoría previa para su aprobación en vivo.
+        assert not Auditoria.objects.filter(entidad=Entidad.CONVENIO, entidad_id=en_revision.pk).exists()
+
+        # Segunda ejecución seguida: no duplica filas en AUDITORIA.
+        call_command("datos_demo", password="clave-demo-123")
+        assert list(
+            Auditoria.objects.filter(entidad=Entidad.CONVENIO, entidad_id=aprobado.pk).values_list(
+                "id", flat=True
+            )
+        ) == [reg_aprobado.pk]
+        assert list(
+            Auditoria.objects.filter(entidad=Entidad.CONVENIO, entidad_id=rechazado.pk).values_list(
+                "id", flat=True
+            )
+        ) == [reg_rechazado.pk]
+        assert not Auditoria.objects.filter(entidad=Entidad.CONVENIO, entidad_id=en_revision.pk).exists()
+
+        # Al aprobar Hotel Cordillera SpA en vivo se registra su evento de auditoría en tiempo real.
+        servicios_convenios.aprobar(en_revision, usuario=admin)
+        reg_en_vivo = Auditoria.objects.get(entidad=Entidad.CONVENIO, entidad_id=en_revision.pk)
+        assert (reg_en_vivo.usuario_id, reg_en_vivo.accion, reg_en_vivo.datos_previos) == (
+            admin.pk,
+            "APROBACION",
+            {"estado": "EN_REVISION"},
+        )
+
     def test_no_corre_sin_debug(self, settings):
         settings.DEBUG = False
         with pytest.raises(CommandError, match="DEBUG"):
