@@ -1,9 +1,9 @@
 """Datos sintéticos para desarrollo: empresas ficticias, usuarios por rol, flota, pasajeros, un convenio y
 viajes en todos los estados.
 
-Idempotente: si los datos ya existen, no los duplica. Solo corre con DEBUG activado. Para empezar de cero se
-borra la base de datos (`docker compose -f infra/docker-compose.dev.yml down -v`): AUDITORIA es de solo
-inserción y no permite borrar los usuarios que la referencian.
+Al ejecutarse en cualquier día X, reinicia limpiamente los registros operativos/transaccionales previos de las
+empresas demo (`transportes-andes` y `taxi-pacifico`) sin tocar `AUDITORIA` ni los datos estructurales, y
+vuelve a sembrar el escenario vigente del día X. Solo corre con DEBUG activado.
 Los correos usan el dominio reservado .example (RFC 2606) y los RUT son ficticios con dígito válido.
 
 """
@@ -13,16 +13,30 @@ import os
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.db.models import Q
 
 from apps.aeropuerto.demo import asegurar_vuelos_demo_vigentes
-from apps.aeropuerto.models import Geocerca
+from apps.aeropuerto.models import AlertaVuelo, FilaAeropuerto, Geocerca, Vuelo
 from apps.aeropuerto.zonas import NOMBRE_ZONA_SCL, poligono_scl
 from apps.chat import demo as demo_chat
+from apps.chat.models import Conversacion, Participante
+from apps.chat.models import Mensaje as MensajeChat
 from apps.comun.validadores import digito_verificador
 from apps.cuentas import demo_apariencia
 from apps.cuentas.models import Empresa, Plan, Rol, Usuario
 from apps.flota import demo as demo_flota
+from apps.flota.models import CierreCaja, PosicionGps, Turno
 from apps.reservas import demo as demo_reservas
+from apps.reservas.models import (
+    Asignacion,
+    Calificacion,
+    CotizacionViaje,
+    HistorialEstado,
+    LineaCobro,
+    MensajeWhatsapp,
+    PagoViaje,
+    Viaje,
+)
 from apps.tarifas import demo as demo_tarifas
 
 SEMILLA = 2026
@@ -49,8 +63,45 @@ USUARIOS_POR_EMPRESA = [(Rol.ADMINISTRADOR, "admin"), (Rol.DESPACHADOR, "despach
 ]
 
 
+SLUGS_DEMO = tuple(datos["slug"] for datos in EMPRESAS)
+
+
 def email_demo(slug: str, alias: str) -> str:
     return f"{alias}@{slug}.example"
+
+
+def limpiar_operacion_demo(slugs: tuple[str, ...] = SLUGS_DEMO) -> None:
+    """Elimina los registros transaccionales previos de las empresas demo en orden inverso de FK,
+    conservando datos estructurales/configuración y sin tocar AUDITORIA (trigger de solo inserción)."""
+    # 1. Alertas de vuelo
+    AlertaVuelo.objects.filter(Q(empresa__slug__in=slugs) | Q(viaje__empresa__slug__in=slugs)).delete()
+    # 2. Fila virtual del aeropuerto y posiciones GPS
+    FilaAeropuerto.objects.filter(
+        Q(geocerca__empresa__slug__in=slugs) | Q(conductor__usuario__empresa__slug__in=slugs)
+    ).delete()
+    PosicionGps.objects.filter(conductor__usuario__empresa__slug__in=slugs).delete()
+    # 3. Desglose y cotizaciones de viajes
+    LineaCobro.objects.filter(cotizacion__viaje__empresa__slug__in=slugs).delete()
+    CotizacionViaje.objects.filter(viaje__empresa__slug__in=slugs).delete()
+    # 4. Pagos, calificaciones e historial de mensajes WhatsApp
+    PagoViaje.objects.filter(viaje__empresa__slug__in=slugs).delete()
+    Calificacion.objects.filter(viaje__empresa__slug__in=slugs).delete()
+    MensajeWhatsapp.objects.filter(
+        Q(pasajero__empresa__slug__in=slugs) | Q(viaje__empresa__slug__in=slugs)
+    ).delete()
+    # 5. Mensajes, participantes y conversaciones del chat interno
+    MensajeChat.objects.filter(conversacion__empresa__slug__in=slugs).delete()
+    Participante.objects.filter(conversacion__empresa__slug__in=slugs).delete()
+    Conversacion.objects.filter(empresa__slug__in=slugs).delete()
+    # 6. Asignaciones e historial de estados
+    Asignacion.objects.filter(viaje__empresa__slug__in=slugs).delete()
+    HistorialEstado.objects.filter(viaje__empresa__slug__in=slugs).delete()
+    # 7 y 8. Viajes y vuelos asociados
+    Vuelo.objects.filter(viaje__empresa__slug__in=slugs).delete()
+    Viaje.objects.filter(empresa__slug__in=slugs).delete()
+    # 9. Cierres de caja y turnos
+    CierreCaja.objects.filter(turno__conductor__usuario__empresa__slug__in=slugs).delete()
+    Turno.objects.filter(conductor__usuario__empresa__slug__in=slugs).delete()
 
 
 class Command(BaseCommand):
@@ -75,6 +126,7 @@ class Command(BaseCommand):
         faker.seed_instance(SEMILLA)
         usuarios_creados = viajes_creados = 0
         with transaction.atomic():
+            limpiar_operacion_demo()
             for numero, datos in enumerate(EMPRESAS):
                 empresa, _ = Empresa.objects.get_or_create(
                     slug=datos["slug"],

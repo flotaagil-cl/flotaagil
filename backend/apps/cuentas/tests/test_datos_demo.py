@@ -288,12 +288,16 @@ class TestDatosDemo:
         assert FilaAeropuerto.objects.filter(geocerca__empresa=andes, salida_en__isnull=True).count() == 1
         assert PosicionGps.objects.filter(conductor__usuario__empresa=andes).count() >= 4
 
+        from apps.aeropuerto.models import AlertaVuelo, Vuelo
+
+        auditoria_antes = Auditoria.objects.count()
         conteos = (
             Viaje.objects.count(),
             PagoViaje.objects.count(),
             Turno.objects.count(),
             CierreCaja.objects.count(),
-            Auditoria.objects.count(),
+            Vuelo.objects.count(),
+            AlertaVuelo.objects.count(),
         )
         call_command("datos_demo", password="clave-demo-123")
         assert (
@@ -301,8 +305,228 @@ class TestDatosDemo:
             PagoViaje.objects.count(),
             Turno.objects.count(),
             CierreCaja.objects.count(),
-            Auditoria.objects.count(),
+            Vuelo.objects.count(),
+            AlertaVuelo.objects.count(),
         ) == conteos
+        assert Auditoria.objects.count() >= auditoria_antes
+
+    def test_reinicia_operacion_del_dia_anterior_sin_tocar_estructura_ni_otras_empresas(
+        self, settings, monkeypatch
+    ):
+        from datetime import timedelta
+
+        from django.contrib.gis.geos import Point
+        from django.utils import timezone
+
+        from apps.aeropuerto.models import AlertaVuelo, FilaAeropuerto, Geocerca, Vuelo
+        from apps.auditoria.models import Auditoria
+        from apps.chat.models import Conversacion
+        from apps.chat.models import Mensaje as MensajeChat
+        from apps.convenios.models import Convenio
+        from apps.cuentas.management.commands.datos_demo import SLUGS_DEMO
+        from apps.flota.models import CierreCaja, Conductor, PosicionGps, Turno, Vehiculo
+        from apps.reservas import demo as demo_reservas
+        from apps.reservas.cuentas_pasajero import reservas_de
+        from apps.reservas.models import (
+            Canal,
+            CotizacionViaje,
+            CuentaPasajero,
+            EstadoViaje,
+            LineaCobro,
+            MensajeWhatsapp,
+            PagoViaje,
+            Pasajero,
+            Sentido,
+            Viaje,
+        )
+        from apps.tarifas.models import VersionTarifa
+
+        settings.DEBUG = True
+        settings.FLIGHTAWARE_API_KEY = ""
+        call_command("cargar_comunas")
+
+        ahora_real = timezone.now()
+        ayer = ahora_real - timedelta(days=1)
+        monkeypatch.setattr(timezone, "now", lambda: ayer)
+        call_command("datos_demo", password="clave-demo-123")
+
+        # Empresa externa no demo: sus registros transaccionales no deben tocarse.
+        ajena = Empresa.objects.create(slug="flota-ajena", rut="76000099-K", razon_social="Flota Ajena SpA")
+        pax_ajeno = Pasajero.objects.create(empresa=ajena, nombre="Pasajero Ajeno", telefono="+56988887777")
+        viaje_ajeno = Viaje.objects.create(
+            empresa=ajena,
+            pasajero=pax_ajeno,
+            canal=Canal.TELEFONO,
+            sentido=Sentido.URBANO,
+            origen_dir="Plaza de Armas, Santiago",
+            origen_geo=Point(-70.6506, -33.4372, srid=4326),
+            destino_dir="Av. Providencia 1234, Providencia",
+            destino_geo=Point(-70.6140, -33.4255, srid=4326),
+            recogida_en=ayer,
+            estado=EstadoViaje.SOLICITADO,
+        )
+
+        viajes_ayer = list(Viaje.objects.filter(empresa__slug__in=SLUGS_DEMO).values_list("id", flat=True))
+        alertas_ayer = list(
+            AlertaVuelo.objects.filter(empresa__slug__in=SLUGS_DEMO).values_list("id", flat=True)
+        )
+        turnos_ayer = list(
+            Turno.objects.filter(conductor__usuario__empresa__slug__in=SLUGS_DEMO).values_list(
+                "id", flat=True
+            )
+        )
+        auditoria_ayer = list(Auditoria.objects.values_list("id", flat=True))
+        assert viajes_ayer and alertas_ayer and turnos_ayer
+
+        estructura_antes = (
+            list(Empresa.objects.filter(slug__in=SLUGS_DEMO).order_by("id").values_list("id", flat=True)),
+            list(
+                ConfiguracionEmpresa.objects.filter(empresa__slug__in=SLUGS_DEMO)
+                .order_by("pk")
+                .values_list("pk", flat=True)
+            ),
+            list(
+                Usuario.objects.filter(empresa__slug__in=SLUGS_DEMO)
+                .order_by("id")
+                .values_list("id", flat=True)
+            ),
+            list(
+                Conductor.objects.filter(usuario__empresa__slug__in=SLUGS_DEMO)
+                .order_by("id")
+                .values_list("id", flat=True)
+            ),
+            list(
+                Vehiculo.objects.filter(empresa__slug__in=SLUGS_DEMO)
+                .order_by("id")
+                .values_list("id", flat=True)
+            ),
+            list(
+                Geocerca.objects.filter(empresa__slug__in=SLUGS_DEMO)
+                .order_by("id")
+                .values_list("id", flat=True)
+            ),
+            list(
+                VersionTarifa.objects.filter(empresa__slug__in=SLUGS_DEMO)
+                .order_by("id")
+                .values_list("id", flat=True)
+            ),
+            list(
+                Convenio.objects.filter(empresa__slug__in=SLUGS_DEMO)
+                .order_by("id")
+                .values_list("id", flat=True)
+            ),
+            list(
+                CuentaPasajero.objects.filter(empresa__slug__in=SLUGS_DEMO)
+                .order_by("id")
+                .values_list("id", flat=True)
+            ),
+        )
+
+        # Día actual (hoy): datos_demo limpia lo operativo de ayer y regenera el escenario de hoy.
+        monkeypatch.setattr(timezone, "now", lambda: ahora_real)
+        hoy = timezone.localdate()
+        ayer_fecha = timezone.localtime(ayer).date()
+        call_command("datos_demo", password="clave-demo-123")
+
+        assert not Viaje.objects.filter(pk__in=viajes_ayer).exists()
+        assert not AlertaVuelo.objects.filter(pk__in=alertas_ayer).exists()
+        assert not Turno.objects.filter(pk__in=turnos_ayer).exists()
+        assert not Vuelo.objects.filter(viaje__empresa__slug__in=SLUGS_DEMO, fecha=ayer_fecha).exists()
+        assert not Viaje.objects.filter(
+            empresa__slug__in=SLUGS_DEMO,
+            estado=EstadoViaje.PENDIENTE_CONFIRMACION,
+            recogida_en__lt=ahora_real,
+        ).exists()
+        assert not Turno.objects.filter(
+            conductor__usuario__empresa__slug__in=SLUGS_DEMO,
+            hora_termino__isnull=True,
+            hora_inicio__date__lt=hoy,
+        ).exists()
+        assert set(
+            AlertaVuelo.objects.filter(empresa__slug__in=SLUGS_DEMO).values_list(
+                "viaje__vuelo__fecha", flat=True
+            )
+        ) == {hoy}
+        assert Viaje.objects.filter(pk=viaje_ajeno.pk).exists()
+        assert Auditoria.objects.filter(pk__in=auditoria_ayer).count() == len(auditoria_ayer)
+
+        estructura_despues = (
+            list(Empresa.objects.filter(slug__in=SLUGS_DEMO).order_by("id").values_list("id", flat=True)),
+            list(
+                ConfiguracionEmpresa.objects.filter(empresa__slug__in=SLUGS_DEMO)
+                .order_by("pk")
+                .values_list("pk", flat=True)
+            ),
+            list(
+                Usuario.objects.filter(empresa__slug__in=SLUGS_DEMO)
+                .order_by("id")
+                .values_list("id", flat=True)
+            ),
+            list(
+                Conductor.objects.filter(usuario__empresa__slug__in=SLUGS_DEMO)
+                .order_by("id")
+                .values_list("id", flat=True)
+            ),
+            list(
+                Vehiculo.objects.filter(empresa__slug__in=SLUGS_DEMO)
+                .order_by("id")
+                .values_list("id", flat=True)
+            ),
+            list(
+                Geocerca.objects.filter(empresa__slug__in=SLUGS_DEMO)
+                .order_by("id")
+                .values_list("id", flat=True)
+            ),
+            list(
+                VersionTarifa.objects.filter(empresa__slug__in=SLUGS_DEMO)
+                .order_by("id")
+                .values_list("id", flat=True)
+            ),
+            list(
+                Convenio.objects.filter(empresa__slug__in=SLUGS_DEMO)
+                .order_by("id")
+                .values_list("id", flat=True)
+            ),
+            list(
+                CuentaPasajero.objects.filter(empresa__slug__in=SLUGS_DEMO)
+                .order_by("id")
+                .values_list("id", flat=True)
+            ),
+        )
+        assert estructura_despues == estructura_antes
+
+        # Si iniciar-carlos.bat invoca asegurar_pasajero / pasajero_demo_local tras datos_demo, no duplica.
+        andes = Empresa.objects.get(slug="transportes-andes")
+        cuenta_pax = demo_reservas.asegurar_pasajero(andes, 0, "clave-demo-123")
+        assert cuenta_pax is not None
+        assert reservas_de(cuenta_pax).count() == 2
+
+        # Dos ejecuciones seguidas en el mismo día mantienen exactamente los mismos conteos esperados.
+        def snapshot_conteos():
+            return {
+                "viajes": Viaje.objects.filter(empresa__slug__in=SLUGS_DEMO).count(),
+                "vuelos": Vuelo.objects.filter(viaje__empresa__slug__in=SLUGS_DEMO).count(),
+                "alertas": AlertaVuelo.objects.filter(empresa__slug__in=SLUGS_DEMO).count(),
+                "cotizaciones": CotizacionViaje.objects.filter(viaje__empresa__slug__in=SLUGS_DEMO).count(),
+                "lineas": LineaCobro.objects.filter(cotizacion__viaje__empresa__slug__in=SLUGS_DEMO).count(),
+                "pagos": PagoViaje.objects.filter(viaje__empresa__slug__in=SLUGS_DEMO).count(),
+                "turnos": Turno.objects.filter(conductor__usuario__empresa__slug__in=SLUGS_DEMO).count(),
+                "cierres": CierreCaja.objects.filter(
+                    turno__conductor__usuario__empresa__slug__in=SLUGS_DEMO
+                ).count(),
+                "conversaciones": Conversacion.objects.filter(empresa__slug__in=SLUGS_DEMO).count(),
+                "mensajes_chat": MensajeChat.objects.filter(
+                    conversacion__empresa__slug__in=SLUGS_DEMO
+                ).count(),
+                "mensajes_wa": MensajeWhatsapp.objects.filter(pasajero__empresa__slug__in=SLUGS_DEMO).count(),
+                "fila": FilaAeropuerto.objects.filter(geocerca__empresa__slug__in=SLUGS_DEMO).count(),
+                "gps": PosicionGps.objects.filter(conductor__usuario__empresa__slug__in=SLUGS_DEMO).count(),
+            }
+
+        conteos_hoy_1 = snapshot_conteos()
+        call_command("datos_demo", password="clave-demo-123")
+        conteos_hoy_2 = snapshot_conteos()
+        assert conteos_hoy_2 == conteos_hoy_1
 
     def test_no_corre_sin_debug(self, settings):
         settings.DEBUG = False
@@ -404,7 +628,9 @@ class TestVariosDespachadores:
             assert viaje.tarifa == viaje.cotizacion.total_calculado
             assert viaje.pago.monto == viaje.cotizacion.total_calculado
 
-        # Idempotencia y protección de PagoViaje en CierreCaja
+        # Idempotencia y protección de PagoViaje en CierreCaja al asegurar cotizaciones
+        from apps.reservas.demo import asegurar_cotizaciones_demo
+
         cierre = CierreCaja.objects.filter(turno__conductor__usuario__empresa=andes).first()
         assert cierre is not None
         pago_cerrado = PagoViaje.objects.filter(viaje__turno=cierre.turno).first()
@@ -412,7 +638,7 @@ class TestVariosDespachadores:
         PagoViaje.objects.filter(pk=pago_cerrado.pk).update(monto=12345)
         CotizacionViaje.objects.filter(viaje=pago_cerrado.viaje).delete()
 
-        call_command("datos_demo", password="clave-demo-123")
+        asegurar_cotizaciones_demo(andes)
         pago_cerrado.refresh_from_db()
         assert pago_cerrado.monto == 12345
 
