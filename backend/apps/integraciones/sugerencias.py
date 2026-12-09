@@ -66,7 +66,7 @@ class SugeridorPhoton:
     USER_AGENT = "FlotaAgil-pruebas (+https://github.com/flotaagil-cl/flotaagil)"
     CACHE_S = 24 * 3600
 
-    def __init__(self, timeout: float = 3.0):
+    def __init__(self, timeout: float = 8.0):
         self.timeout = timeout
 
     def _consultar(self, texto: str, centro: tuple[float, float]) -> dict:
