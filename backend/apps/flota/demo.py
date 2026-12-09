@@ -64,6 +64,7 @@ def cargar(empresa, numero_empresa: int, usuarios_conductores) -> list[Conductor
     conductores = []
     for i, usuario in enumerate(usuarios_conductores):
         estado, indice_vehiculo = ESTADOS[i]
+        vehiculo_activo = vehiculos[indice_vehiculo] if indice_vehiculo is not None else None
         cuerpo_rut = str(15000000 + numero_empresa * 100 + i)
         conductor, creado = Conductor.objects.get_or_create(
             usuario=usuario,
@@ -74,7 +75,7 @@ def cargar(empresa, numero_empresa: int, usuarios_conductores) -> list[Conductor
                 "licencia_clase": LicenciaClase.A3 if i % 2 else LicenciaClase.A2,
                 "licencia_vence": hoy + timedelta(days=365 * (i + 1)),
                 "estado": estado,
-                "vehiculo_activo": vehiculos[indice_vehiculo] if indice_vehiculo is not None else None,
+                "vehiculo_activo": vehiculo_activo,
                 "consentimiento_gps_en": timezone.now() if estado != EstadoConductor.NO_DISPONIBLE else None,
             },
         )
@@ -83,6 +84,27 @@ def cargar(empresa, numero_empresa: int, usuarios_conductores) -> list[Conductor
             if i == 0:
                 ConductorVehiculo.objects.create(conductor=conductor, vehiculo=vehiculos[5])
             _turnos(conductor, vehiculos[i])
+        else:
+            cambios = []
+            if conductor.vehiculo_activo_id != (vehiculo_activo.pk if vehiculo_activo else None):
+                conductor.vehiculo_activo = vehiculo_activo
+                cambios.append("vehiculo_activo")
+            if conductor.estado != estado:
+                conductor.estado = estado
+                cambios.append("estado")
+            if estado != EstadoConductor.NO_DISPONIBLE and conductor.consentimiento_gps_en is None:
+                conductor.consentimiento_gps_en = timezone.now()
+                cambios.append("consentimiento_gps_en")
+            if conductor.licencia_vence <= hoy:
+                conductor.licencia_vence = hoy + timedelta(days=365 * (i + 1))
+                cambios.append("licencia_vence")
+            if cambios:
+                conductor.save(update_fields=cambios)
+            ConductorVehiculo.objects.get_or_create(conductor=conductor, vehiculo=vehiculos[i])
+            if i == 0:
+                ConductorVehiculo.objects.get_or_create(conductor=conductor, vehiculo=vehiculos[5])
+            if not conductor.turnos.exists():
+                _turnos(conductor, vehiculos[i])
         conductores.append(conductor)
     return conductores
 
