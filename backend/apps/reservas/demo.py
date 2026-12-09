@@ -12,6 +12,8 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.aeropuerto.demo import asegurar_vuelos_demo_vigentes
+from apps.auditoria import servicios as auditoria
+from apps.auditoria.models import Auditoria, Entidad
 from apps.comun.validadores import digito_verificador
 from apps.convenios.models import Convenio, EstadoConvenio
 from apps.convenios.servicios import normalizar_clave
@@ -1037,10 +1039,14 @@ def asegurar_cotizaciones_demo(empresa) -> int:
 
 
 def asegurar_convenios_estado_demo(empresa) -> None:
-    """Crea de forma idempotente convenios EN_REVISION y RECHAZADO en `transportes-andes`."""
+    """Crea de forma idempotente convenios EN_REVISION y RECHAZADO en `transportes-andes` y asegura los
+    registros iniciales en AUDITORIA (HU-12 / RN-12) para los convenios demo resueltos."""
     if empresa.slug != "transportes-andes":
         return
-    administrador = empresa.usuarios.filter(rol=Rol.ADMINISTRADOR).order_by("id").first()
+    administrador = (
+        empresa.usuarios.filter(rol=Rol.ADMINISTRADOR, email__iexact=f"admin@{empresa.slug}.example").first()
+        or empresa.usuarios.filter(rol=Rol.ADMINISTRADOR).order_by("id").first()
+    )
     if not Convenio.objects.filter(empresa=empresa, estado=EstadoConvenio.EN_REVISION).exists():
         cuerpo = "77111222"
         Convenio.objects.create(
@@ -1069,6 +1075,41 @@ def asegurar_convenios_estado_demo(empresa) -> None:
             motivo_rechazo="RUT no corresponde a persona jurídica vigente",
             revisado_por=administrador,
             revisado_en=timezone.now(),
+        )
+
+    if administrador is None:
+        return
+
+    motivo_rechazo = "RUT no corresponde a persona jurídica vigente"
+    aprobado = Convenio.objects.filter(
+        empresa=empresa, cliente_nombre="Minera Demo 1 S.A.", estado=EstadoConvenio.APROBADO
+    ).first()
+    if (
+        aprobado is not None
+        and not Auditoria.objects.filter(entidad=Entidad.CONVENIO, entidad_id=aprobado.pk).exists()
+    ):
+        auditoria.registrar(
+            usuario=administrador,
+            entidad=Entidad.CONVENIO,
+            entidad_id=aprobado.pk,
+            accion="APROBACION",
+            datos_previos={"estado": EstadoConvenio.EN_REVISION},
+        )
+
+    rechazado = Convenio.objects.filter(
+        empresa=empresa, cliente_nombre="Minera Norte Ltda.", estado=EstadoConvenio.RECHAZADO
+    ).first()
+    if (
+        rechazado is not None
+        and not Auditoria.objects.filter(entidad=Entidad.CONVENIO, entidad_id=rechazado.pk).exists()
+    ):
+        auditoria.registrar(
+            usuario=administrador,
+            entidad=Entidad.CONVENIO,
+            entidad_id=rechazado.pk,
+            accion="RECHAZO",
+            motivo=motivo_rechazo,
+            datos_previos={"estado": EstadoConvenio.EN_REVISION},
         )
 
 
