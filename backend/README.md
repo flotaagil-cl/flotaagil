@@ -5,9 +5,9 @@ API REST, WebSocket y tareas asíncronas de FlotaÁgil.
 **Responsable:** Carlos Ortiz.
 
 - Django 5.2 LTS + DRF 3.16 + GeoDjango (PostgreSQL 16 + PostGIS 3.4).
-- Channels 4 + Daphne para WebSocket (posiciones GPS, panel en tiempo real); Redis 7.2 como capa de canales, caché y broker.
-- Celery 5.5 (worker y beat): expiración de reservas, timeout de 60 s, monitoreo de vuelos, retención de datos.
-- Integraciones: API de vuelos y geocodificador (detrás de adaptadores), correo, Web Push (VAPID) y Sentry. WhatsApp (Twilio) se retiró con CC-19.
+- Channels 4 + Daphne para WebSocket (posiciones GPS, panel en tiempo real y chat interno `/ws/chat/`); Redis 7.2 como capa de canales, caché y broker.
+- Celery 5.5 (worker y beat): expiración de reservas, timeout de 60 s, monitoreo de vuelos, publicación programada de tarifas y retención de datos.
+- Integraciones: API de vuelos, geocodificador y sugerencias de direcciones (OpenStreetMap/Nominatim/Photon o Google), correo (`Amazon SES`), `Web Push (VAPID)` y Sentry. WhatsApp (Twilio) se retiró por completo con `CC-19`.
 - Modelos según el diccionario de datos ([`docs/diccionario-datos.md`](../docs/diccionario-datos.md)); los agregados y desvíos están en [`docs/diccionario-cambios.md`](../docs/diccionario-cambios.md).
 
 Pruebas: pytest + pytest-django + coverage (≥ 70 % en módulos de negocio), Ruff y Bandit.
@@ -20,10 +20,13 @@ apps/comun/        validadores (RUT, kebab-case), permisos por rol, aislamiento 
 apps/cuentas/      EMPRESA, CONFIGURACION_EMPRESA, USUARIO; autenticación JWT; datos_demo
 apps/flota/        CONDUCTOR, VEHICULO, CONDUCTOR_VEHICULO
 apps/convenios/    CONVENIO
-apps/reservas/     PASAJERO, VIAJE, HISTORIAL_ESTADO; máquina de estados; API de reservas (HU-03)
-apps/aeropuerto/   VUELO
+apps/reservas/     PASAJERO, VIAJE, HISTORIAL_ESTADO, COTIZACION_VIAJE, LINEA_COBRO; máquina de estados y API de reservas
+apps/portal/       portal público, reservas de invitados y convenios sin cuenta, encuesta por correo
+apps/chat/         chat interno por WebSocket (Central ↔ conductor, directos, grupos, viaje y soporte; CC-19)
+apps/tarifas/      tarifarios por empresa, catálogo de comunas RM, zonas, reglas, peajes, simulador y cotización (CC-28)
+apps/aeropuerto/   VUELO, ALERTA_VUELO, monitoreo de vuelos y fila virtual
 apps/auditoria/    AUDITORIA (solo inserción, protegida también con un trigger en la base)
-apps/integraciones/  geocodificador (desarrollo determinístico o Google Geocoding)
+apps/integraciones/  geocodificador (Nominatim/Google), sugeridor (Photon), correo (Amazon SES), Web Push (VAPID) y vuelos
 openapi.yaml       esquema OpenAPI generado (contrato de la API)
 ```
 
@@ -35,8 +38,19 @@ Desde la raíz del repositorio:
 
 ```
 copy backend\.env.example backend\.env                     # una sola vez
-docker compose -f infra/docker-compose.dev.yml up -d --build  # levanta db, redis y backend (migra al iniciar)
+docker compose -f infra/docker-compose.dev.yml up -d --build  # levanta db, redis, backend, worker y beat
+docker compose -f infra/docker-compose.dev.yml exec backend python manage.py migrate
+docker compose -f infra/docker-compose.dev.yml exec backend python manage.py cargar_comunas
 docker compose -f infra/docker-compose.dev.yml exec backend python manage.py datos_demo
+```
+
+Si ejecutas el backend directamente en el host (con `db` y `redis` en Docker):
+
+```
+python backend\manage.py migrate
+python backend\manage.py cargar_comunas
+python backend\manage.py datos_demo
+python backend\manage.py runserver 0.0.0.0:8000
 ```
 
 - API: http://localhost:8000/api/ · Swagger (solo con DEBUG): http://localhost:8000/api/docs/
@@ -58,9 +72,21 @@ Comandos frecuentes (prefijo `docker compose -f infra/docker-compose.dev.yml`):
 
 El `.venv` local (`py -3.12 -m venv backend\.venv` + `pip install -r backend\requirements-dev.txt`) es solo para el editor; no hace falta GDAL en Windows.
 
-`datos_demo --pendientes` hace la carga normal y además completa hasta 2 solicitudes vigentes en PENDIENTE_CONFIRMACION por empresa demo (las de la carga inicial vencen a los 15 min). Usa datos ficticios, pasa por el mismo servicio que el portal y no cambia la expiración: el `programador` las cancela al vencer el plazo. Como todo el comando, solo corre con `DJANGO_DEBUG=true`.
-
 `datos_demo` es idempotente. Para volver a cargar todo desde cero hay que borrar la base (`down -v` y `up -d`): AUDITORIA es de solo inserción y no permite borrar los usuarios que la referencian.
+
+## Variables de entorno (`backend/.env.example`)
+
+| Grupo | Variables principales |
+|---|---|
+| Base y seguridad | `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_ADMIN_URL`, `DJANGO_NUM_PROXIES`, `PANEL_ORIGENES` |
+| Datos y caché | `DATABASE_URL`, `REDIS_URL`, `CELERY_BROKER_URL` |
+| Sesión y JWT | `JWT_ACCESS_MIN`, `JWT_REFRESH_HORAS`, `JWT_SESION_MAX_HORAS`, `JWT_COOKIE_SECURE`, `PASSWORD_TEMPORAL_HORAS`, `LOGIN_BLOQUEO_MIN` |
+| Portal y límites | `THROTTLE_LOGIN`, `THROTTLE_PORTAL_MINUTO`, `THROTTLE_PORTAL_HORA`, `PORTAL_MAX_SOLICITUDES_POR_TELEFONO`, `PORTAL_VENTANA_TELEFONO_MIN`, `AVISO_PRIVACIDAD_VERSION`, `WEB_URL_BASE` |
+| Convenios y recuperación | `CONVENIO_MAX_INTENTOS`, `CONVENIO_BLOQUEO_MIN`, `CONVENIO_SESION_MIN`, `RECUPERAR_PASSWORD_MINUTOS`, `RECUPERAR_MAX_ENVIOS`, `RECUPERAR_VENTANA_MIN`, `ACTIVACION_MAX_REENVIOS` |
+| Correo (`Amazon SES`) | `CORREO_PROVEEDOR` (`consola` \| `ses`), `CORREO_REMITENTE`, `SES_SMTP_HOST`, `SES_SMTP_PUERTO`, `SES_SMTP_USUARIO`, `SES_SMTP_CLAVE`, `SOPORTE_CORREO` |
+| `Web Push` (`VAPID`) | `WEBPUSH_VAPID_PUBLICA`, `WEBPUSH_VAPID_PRIVADA`, `WEBPUSH_CONTACTO` |
+| Mapas, vuelos y retención | `GEOCODIFICADOR` (`google` \| `nominatim` \| `desarrollo`), `GOOGLE_GEOCODING_API_KEY`, `SUGERIDOR_DIRECCIONES` (`photon` \| `ninguno`), `FLIGHTAWARE_API_KEY`, `AEROPUERTO_IATA`, `RETENCION_MENSAJES_DIAS` |
+| Almacenamiento y demo | `ARCHIVOS_BACKEND`, `ARCHIVOS_S3_BUCKET`, `ARCHIVOS_S3_REGION`, `DATOS_DEMO_PASSWORD` |
 
 ## Reservas (HU-03)
 
@@ -87,7 +113,7 @@ Sin autenticación. La empresa se identifica por su `slug` (DC-01).
 
 Protección: throttling por IP (`THROTTLE_PORTAL_MINUTO`, `THROTTLE_PORTAL_HORA`; caché en Redis), máximo de solicitudes por teléfono y empresa (`PORTAL_MAX_SOLICITUDES_POR_TELEFONO` en `PORTAL_VENTANA_TELEFONO_MIN`), campo trampa `sitio_web` y anticipación mínima por empresa (DC-10). Desde el aeropuerto, si no viene `recogida_en` se calcula como llegada del vuelo + margen nacional (RN-17, DC-12).
 
-**Límites y 429.** El 429 lleva `code` para que el portal explique el caso: `limite_ip` (throttling por IP) o `limite_telefono` (varias solicitudes con el mismo número). Los límites por IP son holgados a propósito, **20/min y 200/hour** por defecto: con el wifi del aeropuerto (o cualquier NAT) muchos pasajeros comparten la misma IP pública, y un límite estricto bloquearía a pasajeros legítimos. El control principal contra abusos es el **límite por teléfono** (3 solicitudes cada 15 min por empresa), que además coincide con lo que cuesta cada solicitud: un WhatsApp de verificación.
+**Límites y 429.** El 429 lleva `code` para que el portal explique el caso: `limite_ip` (throttling por IP) o `limite_telefono` (varias solicitudes con el mismo número). Los límites por IP son holgados a propósito, **20/min y 200/hour** por defecto: con el wifi del aeropuerto (o cualquier NAT) muchos pasajeros comparten la misma IP pública, y un límite estricto bloquearía a pasajeros legítimos. El control principal contra abusos se complementa con límites configurables por empresa y confirmación por correo (`Amazon SES`).
 
 Desde CC-19 no hay verificación ni avisos por WhatsApp: la cuenta se activa por correo y los avisos van por correo o Web Push. Las solicitudes vencidas quedan «Sin confirmar» (RN-06 con CC-22): Celery beat lo revisa cada 60 s; `python manage.py expirar_pendientes` hace una pasada manual. Los mensajes del chat y el historial de WhatsApp se purgan a los 12 meses (`purgar_mensajes`, HU-68).
 
