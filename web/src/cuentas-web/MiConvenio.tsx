@@ -11,6 +11,7 @@ import { claseBoton } from '../diseno/clases';
 import e from '../diseno/diseno.module.css';
 import { Icono } from '../diseno/Icono';
 import { PrecioDelPasajero, type PrecioPasajero } from '../diseno/PrecioPasajero';
+import { EnlacePrivacidad } from '../diseno/AvisoPrivacidadModal';
 import { MarcoPortal } from '../diseno/MarcoPortal';
 import { Pestanas } from '../diseno/Pestanas';
 import { Insignia, Tarjeta, type TonoInsignia } from '../diseno/Tarjeta';
@@ -82,9 +83,9 @@ function MarcoConvenio({ children }: { children: ReactNode }) {
       onCerrarSesion={salir}
       pie={
         <>
-          <Link to={`/solicitar/${usuario.empresa.slug}/privacidad`} target="_blank" rel="noopener noreferrer">
+          <EnlacePrivacidad slug={usuario.empresa.slug} razonSocial={usuario.empresa.razon_social}>
             Aviso de privacidad
-          </Link>
+          </EnlacePrivacidad>
           <span>Operado con FlotaÁgil</span>
         </>
       }
@@ -293,6 +294,7 @@ function PedirTraslado({ convenio }: { convenio: MiConvenioDatos }) {
           </Tarjeta>
           <PersonasConvenio
             slug={convenio.empresa_slug}
+            razonSocial={empresa.data.razon_social}
             datos={personas}
             errores={erroresPersonas}
             capacidad={capacidad}

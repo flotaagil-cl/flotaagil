@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { EnlacePrivacidad } from '../diseno/AvisoPrivacidadModal';
 import { Casilla } from '../diseno/Campo';
 import { Contador } from '../diseno/Contador';
 import e from '../diseno/diseno.module.css';
@@ -8,6 +8,7 @@ import { DatosPersona } from '../portal/PersonasConvenio';
 
 interface Props {
   slug: string;
+  razonSocial?: string;
   datos: DatosConvenio;
   errores: ErroresConvenio;
   /** DC-43: personas en un vehículo. */
@@ -23,7 +24,7 @@ interface Props {
  * separados (un viaje por persona). Con una sola persona y «Para mí», el pedido es el de siempre. Reutiliza el
  * modelo de CC-23 y CC-25 (`portal/convenio.ts`), sin cargo ni correo.
  */
-export function QuienViaja({ slug, datos, errores, capacidad, tope, onCambiar }: Props) {
+export function QuienViaja({ slug, razonSocial = 'la empresa', datos, errores, capacidad, tope, onCambiar }: Props) {
   const cambiar = <K extends keyof DatosConvenio>(campo: K, valor: DatosConvenio[K]) => onCambiar({ ...datos, [campo]: valor });
   const separados = datos.vehiculos === 'SEPARADOS';
   const total = totalPersonas(datos);
@@ -104,9 +105,9 @@ export function QuienViaja({ slug, datos, errores, capacidad, tope, onCambiar }:
       {(datos.para === 'OTRO' || total > 1) && (
         <Casilla checked={datos.declara_informados} error={errores.declara_informados} onChange={(ev) => cambiar('declara_informados', ev.target.checked)}>
           Declaro que informé a las personas que viajan sobre el{' '}
-          <Link to={`/solicitar/${slug}/privacidad`} target="_blank">
+          <EnlacePrivacidad slug={slug} razonSocial={razonSocial}>
             aviso de privacidad
-          </Link>
+          </EnlacePrivacidad>
           .
         </Casilla>
       )}

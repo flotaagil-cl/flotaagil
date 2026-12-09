@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { EnlacePrivacidad } from '../diseno/AvisoPrivacidadModal';
 import { Boton } from '../diseno/Boton';
 import { Campo, DatoFijo } from '../diseno/Campo';
 import { Contador } from '../diseno/Contador';
@@ -239,12 +239,18 @@ export function FormularioPedido({
       ) : publico ? (
         <p className={e.nota}>
           Te enviaremos un enlace por correo para confirmar tu reserva. Antes de enviarla, en el paso siguiente, aceptas el{' '}
-          <Link to={`/solicitar/${empresa.slug}/privacidad`}>aviso de privacidad</Link>.
+          <EnlacePrivacidad slug={empresa.slug} razonSocial={empresa.razon_social}>
+            aviso de privacidad
+          </EnlacePrivacidad>
+          .
         </p>
       ) : (
         <p className={e.nota}>
           Sigue tu viaje en «Mis viajes»; también te avisamos por notificación o correo si lo activas. Tus datos se tratan según el{' '}
-          <Link to={`/solicitar/${empresa.slug}/privacidad`}>aviso de privacidad</Link> que aceptaste al crear tu cuenta.
+          <EnlacePrivacidad slug={empresa.slug} razonSocial={empresa.razon_social}>
+            aviso de privacidad
+          </EnlacePrivacidad>{' '}
+          que aceptaste al crear tu cuenta.
         </p>
       )}
     </form>

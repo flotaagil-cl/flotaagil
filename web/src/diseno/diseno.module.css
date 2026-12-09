@@ -1761,3 +1761,37 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------- Modal de aviso de privacidad ---------- */
+.franjaPrivacidad {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  background: var(--info-fondo);
+  border: 1px dashed var(--info-borde);
+  border-radius: var(--radio);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.textoPrivacidad {
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.textoPrivacidad h3 {
+  margin: 14px 0 4px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.textoPrivacidad p {
+  margin: 0;
+}
+
+.piePrivacidadModal {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--borde);
+}

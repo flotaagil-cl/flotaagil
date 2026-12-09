@@ -4,6 +4,7 @@ import { Link, Outlet, useMatches, useParams } from 'react-router';
 import { ErrorApi } from '../api/resultado';
 import { MENSAJES } from '../api/errores';
 import { MarcoPortal } from '../diseno/MarcoPortal';
+import { EnlacePrivacidad } from '../diseno/AvisoPrivacidadModal';
 import { useAparienciaPublica } from '../diseno/aparienciaPublica';
 import { useTitulo } from '../diseno/titulo';
 import { useEntorno } from '../entornoContexto';
@@ -91,18 +92,26 @@ function ContenidoPortal({ api }: { api: ClientePortal }) {
 
   // DC-51: con el módulo, registro con cuenta (HU-34); sin él, solicitud pública de convenio (HU-53).
   const registro = sinModulo ? `/solicitar/${slug}/convenio` : `/solicitar/${slug}/registro-empresa`;
+  const enPrivacidad = ubicacionEs(matches, `/solicitar/${slug}/privacidad`);
   // CC-27: primera visita sin el tema todavía: una espera neutra, sin los colores predeterminados.
   if (!marca.lista) return <div role="status" aria-label="Cargando" aria-busy="true" />;
   return (
     <MarcoPortal
       apariencia={marca.apariencia}
       marca={razonSocial ?? 'FlotaÁgil'}
-      inicio={sinModulo ? `/solicitar/${slug}` : `/solicitar/${slug}/ingresar`}
+      inicio={`/solicitar/${slug}`}
       barraMovil={barraMovil}
       accion={empresa.data && !ubicacionEs(matches, registro) ? { a: registro, texto: sinModulo ? '¿Eres empresa? Solicita un convenio' : '¿Eres empresa? Registra tu convenio' } : undefined}
       pie={
         <>
-          {empresa.data && <Link to={`/solicitar/${slug}/privacidad`}>Aviso de privacidad</Link>}
+          {empresa.data &&
+            (enPrivacidad ? (
+              <Link to={`/solicitar/${slug}/privacidad`}>Aviso de privacidad</Link>
+            ) : (
+              <EnlacePrivacidad slug={slug} razonSocial={empresa.data.razon_social}>
+                Aviso de privacidad
+              </EnlacePrivacidad>
+            ))}
           <span>Operado con FlotaÁgil</span>
         </>
       }

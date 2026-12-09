@@ -7,6 +7,7 @@ import { Boton } from "../diseno/Boton";
 import { Campo } from "../diseno/Campo";
 import { claseBoton } from "../diseno/clases";
 import e from "../diseno/diseno.module.css";
+import { EnlacePrivacidad } from "../diseno/AvisoPrivacidadModal";
 import { MarcoPortal } from "../diseno/MarcoPortal";
 import { useAparienciaPublica } from "../diseno/aparienciaPublica";
 import { PantallaAcceso, Separador } from "../diseno/PantallaAcceso";
@@ -58,12 +59,16 @@ export function IngresarPortal() {
     <MarcoPortal
       marca={marca}
       apariencia={tema.apariencia}
-      inicio={`/solicitar/${slug}/ingresar`}
+      inicio={`/solicitar/${slug}`}
       barraMovil="flotante"
       accion={registro}
       pie={
         <>
-          {empresa.data && <Link to={`/solicitar/${slug}/privacidad`}>Aviso de privacidad</Link>}
+          {empresa.data && (
+            <EnlacePrivacidad slug={slug} razonSocial={empresa.data.razon_social}>
+              Aviso de privacidad
+            </EnlacePrivacidad>
+          )}
           <span>Operado con FlotaÁgil</span>
         </>
       }

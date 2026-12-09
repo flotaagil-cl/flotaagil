@@ -246,6 +246,7 @@ export function Pedir() {
         quienViaja={
           <QuienViaja
             slug={slug}
+            razonSocial={empresa.data.razon_social}
             datos={personas}
             errores={erroresPersonas}
             capacidad={empresa.data.capacidad_maxima}

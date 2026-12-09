@@ -1,9 +1,9 @@
+import { EnlacePrivacidad } from '../diseno/AvisoPrivacidadModal';
 import { Campo, Casilla } from '../diseno/Campo';
 import { Contador } from '../diseno/Contador';
 import e from '../diseno/diseno.module.css';
 import { Segmentado } from '../diseno/Segmentado';
 import { Tarjeta } from '../diseno/Tarjeta';
-import { Link } from 'react-router';
 import {
   maximoAcompanantes,
   PERSONA_VACIA,
@@ -16,6 +16,7 @@ import {
 
 interface Props {
   slug: string;
+  razonSocial?: string;
   datos: DatosConvenio;
   errores: ErroresConvenio;
   capacidad: number;
@@ -67,7 +68,7 @@ const AYUDA_CORREO = 'Le enviamos los datos del viaje, sin enlace de confirmaci�
 const AYUDA_SEPARADOS = 'Un vehículo por persona, con el mismo origen, destino y hora. Un solo correo confirma todos los viajes.';
 
 /** CC-23 (HU-73) y CC-25 (HU-47): quién viaja en una reserva de convenio (D4, D6, D7). */
-export function PersonasConvenio({ slug, datos, errores, capacidad, tope, ayudaSeparados = AYUDA_SEPARADOS, onCambiar }: Props) {
+export function PersonasConvenio({ slug, razonSocial = 'la empresa', datos, errores, capacidad, tope, ayudaSeparados = AYUDA_SEPARADOS, onCambiar }: Props) {
   const cambiar = <K extends keyof DatosConvenio>(campo: K, valor: DatosConvenio[K]) => onCambiar({ ...datos, [campo]: valor });
   const maximo = maximoAcompanantes(datos, capacidad, tope);
   const cantidad = (n: number) => {
@@ -157,9 +158,9 @@ export function PersonasConvenio({ slug, datos, errores, capacidad, tope, ayudaS
       {(datos.para === 'OTRO' || datos.acompanado) && (
         <Casilla checked={datos.declara_informados} error={errores.declara_informados} onChange={(ev) => cambiar('declara_informados', ev.target.checked)}>
           Declaro que informé a las personas que viajan sobre el{' '}
-          <Link to={`/solicitar/${slug}/privacidad`} target="_blank">
+          <EnlacePrivacidad slug={slug} razonSocial={razonSocial}>
             aviso de privacidad
-          </Link>
+          </EnlacePrivacidad>
           .
         </Casilla>
       )}
