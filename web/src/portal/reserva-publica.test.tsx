@@ -1,6 +1,6 @@
 /** HU-51 (CC-22): reserva pública sin cuenta y su confirmación por correo. CP-47 y CP-48. */
 
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { jsonPortal, montarPortal } from '../pruebas/montarPortal';
@@ -67,12 +67,30 @@ describe('HU-51 · reserva pública', () => {
     });
   });
 
-  it('sin cuenta, la nota no habla de «Mis viajes» ni de un aviso ya aceptado', async () => {
+  it('sin cuenta, la nota no habla de «Mis viajes» ni de un aviso ya aceptado, y abre el modal sin perder el viaje', async () => {
     montarPortal('/solicitar/transportes-andes');
-    await screen.findByLabelText('Origen');
+    const origen = await screen.findByLabelText('Origen');
+    await userEvent.type(origen, 'Av. Providencia 1208');
+    await userEvent.type(screen.getByLabelText('Destino'), 'Plaza de Armas');
     expect(screen.getByText(/Te enviaremos un enlace por correo para confirmar tu reserva/)).toBeInTheDocument();
     expect(screen.queryByText(/Mis viajes/)).not.toBeInTheDocument();
     expect(screen.queryByText(/al crear tu cuenta/)).not.toBeInTheDocument();
+
+    // Paso 1: abrir y cerrar el modal conserva origen y destino.
+    await userEvent.click(screen.getByRole('link', { name: 'aviso de privacidad' }));
+    const modalPaso1 = await screen.findByRole('dialog', { name: 'Aviso de privacidad' });
+    await userEvent.click(within(modalPaso1).getByRole('button', { name: 'Volver' }));
+    expect(origen).toHaveValue('Av. Providencia 1208');
+    expect(screen.getByLabelText('Destino')).toHaveValue('Plaza de Armas');
+
+    // Paso 2 («Tus datos»): abrir y cerrar el modal conserva los datos de contacto.
+    await userEvent.click(screen.getByRole('button', { name: 'Pedir mi traslado' }));
+    const nombre = await screen.findByLabelText('Nombre y apellido');
+    await userEvent.type(nombre, 'Paula Pasajera');
+    await userEvent.click(screen.getByRole('link', { name: 'aviso de privacidad' }));
+    const modalPaso2 = await screen.findByRole('dialog', { name: 'Aviso de privacidad' });
+    await userEvent.click(within(modalPaso2).getByRole('button', { name: 'Cerrar' }));
+    expect(nombre).toHaveValue('Paula Pasajera');
   });
 
   it('no envía sin correo ni privacidad, y muestra los errores del servidor', async () => {

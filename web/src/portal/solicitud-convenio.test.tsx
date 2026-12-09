@@ -1,6 +1,6 @@
 /** HU-53 (CC-22): solicitud pública de convenio, sin cuenta. */
 
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { jsonPortal, montarPortal } from '../pruebas/montarPortal';
@@ -55,5 +55,17 @@ describe('HU-53 · solicitud pública de convenio', () => {
   it('con el módulo de cuentas no está disponible (se usa el registro con cuenta)', async () => {
     montarPortal(RUTA, { modulo: true });
     expect(await screen.findByRole('heading', { name: /no está disponible/i })).toBeInTheDocument();
+  });
+
+  it('abre el modal de aviso de privacidad desde el formulario sin perder los datos ingresados', async () => {
+    montarPortal(RUTA);
+    const razon = await screen.findByLabelText('Razón social');
+    await userEvent.type(razon, 'Constructora Demo SpA');
+    await userEvent.click(screen.getByRole('link', { name: 'aviso de privacidad' }));
+    const modal = await screen.findByRole('dialog', { name: 'Aviso de privacidad' });
+    expect(within(modal).getByText('Texto provisional, pendiente de aprobación.')).toBeInTheDocument();
+    await userEvent.click(within(modal).getByRole('button', { name: 'Volver' }));
+    expect(screen.queryByRole('dialog', { name: 'Aviso de privacidad' })).not.toBeInTheDocument();
+    expect(razon).toHaveValue('Constructora Demo SpA');
   });
 });

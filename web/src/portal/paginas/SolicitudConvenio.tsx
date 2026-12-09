@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ErrorApi, resultado } from '../../api/resultado';
 import { Aviso } from '../../componentes/Aviso';
 import { Boton } from '../../diseno/Boton';
+import { EnlacePrivacidad } from '../../diseno/AvisoPrivacidadModal';
 import { Campo } from '../../diseno/Campo';
 import e from '../../diseno/diseno.module.css';
 import { useContextoPortal } from '../contexto';
@@ -162,6 +163,13 @@ export function SolicitudConvenio() {
         <Boton type="submit" ancho cargando={enviar.isPending}>
           {enviar.isPending ? 'Enviando…' : 'Enviar solicitud'}
         </Boton>
+        <p className={e.nota}>
+          Los datos de contacto se tratan según el{' '}
+          <EnlacePrivacidad slug={slug} razonSocial={empresa.razon_social} className={e.enlace}>
+            aviso de privacidad
+          </EnlacePrivacidad>
+          .
+        </p>
       </form>
     </section>
   );

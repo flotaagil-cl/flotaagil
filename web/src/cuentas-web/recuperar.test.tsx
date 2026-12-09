@@ -46,7 +46,7 @@ describe('HU-41 · recuperar la contraseña', () => {
   it('con la marca de la empresa: pide el enlace, «Revisa tu correo» y reenviar', async () => {
     const { recibidas } = montar('/recuperar?empresa=transportes-andes');
     expect(await screen.findByRole('heading', { name: 'Recupera tu contraseña' })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Transportes Andes Demo SpA' })).toHaveAttribute('href', '/solicitar/transportes-andes/ingresar');
+    expect(await screen.findByRole('link', { name: 'Transportes Andes Demo SpA' })).toHaveAttribute('href', '/solicitar/transportes-andes');
     await userEvent.click(screen.getByRole('button', { name: 'Enviar enlace' }));
     expect(screen.getByLabelText('Correo')).toHaveAccessibleDescription('Ingresa un correo válido.');
     await userEvent.type(screen.getByLabelText('Correo'), 'paula@correo.example');

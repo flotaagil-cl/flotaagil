@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import { resultado } from '../api/resultado';
 import { Aviso } from '../componentes/Aviso';
+import { EnlacePrivacidad } from '../diseno/AvisoPrivacidadModal';
 import { Boton } from '../diseno/Boton';
 import { Casilla } from '../diseno/Campo';
 import e from '../diseno/diseno.module.css';
@@ -62,9 +63,9 @@ export function AceptarPrivacidad() {
           {falla && <Aviso tipo="error">{falla}</Aviso>}
           <Casilla checked={acepta} onChange={(evento) => setAcepta(evento.target.checked)} error={error ?? undefined}>
             Acepto el{' '}
-            <Link to={`/solicitar/${slug}/privacidad`} target="_blank" rel="noopener noreferrer">
+            <EnlacePrivacidad slug={slug} razonSocial={usuario.empresa.razon_social}>
               aviso de privacidad
-            </Link>{' '}
+            </EnlacePrivacidad>{' '}
             de {usuario.empresa.razon_social}.
           </Casilla>
           <Boton type="submit" ancho cargando={enviando}>

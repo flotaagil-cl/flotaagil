@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ErrorApi } from '../../api/resultado';
 import { Boton } from '../../diseno/Boton';
+import { EnlacePrivacidad } from '../../diseno/AvisoPrivacidadModal';
 import { Campo, Casilla } from '../../diseno/Campo';
 import e from '../../diseno/diseno.module.css';
 import { enfocarPrimerError } from '../../diseno/enfocarError';
@@ -152,9 +153,9 @@ export function CrearCuenta() {
         />
         <Casilla checked={privacidad} onChange={(evento) => setPrivacidad(evento.target.checked)} error={errores.privacidad}>
           Acepto el{' '}
-          <Link to={`/solicitar/${slug}/privacidad`} target="_blank" rel="noopener noreferrer">
+          <EnlacePrivacidad slug={slug} razonSocial={empresa.razon_social}>
             aviso de privacidad
-          </Link>{' '}
+          </EnlacePrivacidad>{' '}
           de {empresa.razon_social}.
         </Casilla>
         <Casilla checked={avisosCorreo} onChange={(evento) => setAvisosCorreo(evento.target.checked)}>

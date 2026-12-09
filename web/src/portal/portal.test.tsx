@@ -65,18 +65,53 @@ describe('carga del portal', () => {
     expect(await screen.findByRole('link', { name: 'Ingresar' })).toBeInTheDocument();
   });
 
-  it('página de privacidad con la franja de texto provisional, sin WhatsApp y volver según el módulo', async () => {
-    montarPortal(`${PORTAL}/privacidad`);
+  it('página de privacidad con la franja de texto provisional, sin WhatsApp y navegación inteligente de retorno', async () => {
+    // Sin historial previo en la app (window.history.length === 1): vuelve a la portada del portal (/solicitar/:slug).
+    const { router } = montarPortal(`${PORTAL}/privacidad`);
     expect(await screen.findByRole('heading', { name: 'Aviso de privacidad' })).toBeInTheDocument();
     expect(screen.getByText('Texto provisional, pendiente de aprobación.')).toBeInTheDocument();
     expect(screen.queryByText(/WhatsApp/)).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Volver al ingreso' })).toHaveAttribute('href', '/solicitar/transportes-andes/ingresar');
+    await userEvent.click(screen.getByRole('button', { name: 'Volver' }));
+    expect(router.state.location.pathname).toBe(PORTAL);
 
     cleanup();
-    const servidor = new ServidorPortalFalso();
-    servidor.empresas[EMPRESA_PORTAL.slug] = { ...EMPRESA_PORTAL, modulo_cuentas: false };
-    montarPortal(`${PORTAL}/privacidad`, servidor);
-    expect(await screen.findByRole('link', { name: 'Volver al portal' })).toHaveAttribute('href', '/solicitar/transportes-andes');
+    // Con historial previo dentro de la app (window.history.length > 1): ejecuta navigate(-1).
+    window.history.pushState({}, '', `${PORTAL}/cuenta`);
+    try {
+      const { entorno } = crearEntorno({ servidor: new ServidorPortalFalso(), locks: crearLocks(), almacen: crearAlmacen() });
+      const rutas = crearRutas();
+      const routerConHistorial = createMemoryRouter(rutas, {
+        initialEntries: [`${PORTAL}/cuenta`, `${PORTAL}/privacidad`],
+        initialIndex: 1,
+      });
+      render(<App entorno={entorno} rutas={rutas} router={routerConHistorial} />);
+      expect(await screen.findByRole('heading', { name: 'Aviso de privacidad' })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Volver' }));
+      await screen.findByLabelText('Nombre');
+      expect(routerConHistorial.state.location.pathname).toBe(`${PORTAL}/cuenta`);
+    } finally {
+      window.history.back();
+    }
+  });
+
+  it('enlace del logo y marca en MarcoPortal apunta siempre a la portada /solicitar/:slug con o sin módulo', async () => {
+    const { router } = montarPortal(`${PORTAL}/cuenta`);
+    await screen.findByLabelText('Nombre');
+    const marcaConModulo = within(screen.getByRole('banner', { hidden: true })).getByRole('link', {
+      name: /Transportes Andes Demo SpA/,
+      hidden: true,
+    });
+    expect(marcaConModulo).toHaveAttribute('href', PORTAL);
+    await userEvent.click(marcaConModulo);
+    expect(router.state.location.pathname).toBe(PORTAL);
+
+    cleanup();
+    const servidorSinModulo = new ServidorPortalFalso();
+    servidorSinModulo.empresas[EMPRESA_PORTAL.slug] = { ...EMPRESA_PORTAL, modulo_cuentas: false };
+    montarPortal(`${PORTAL}/convenio`, servidorSinModulo);
+    await screen.findByLabelText('Razón social');
+    const marcaSinModulo = within(screen.getByRole('banner')).getByRole('link', { name: /Transportes Andes Demo SpA/ });
+    expect(marcaSinModulo).toHaveAttribute('href', PORTAL);
   });
 });
 

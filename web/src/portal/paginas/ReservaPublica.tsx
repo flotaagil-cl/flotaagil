@@ -5,6 +5,7 @@ import type { components } from '../../api/esquema';
 import { detalleDe, ErrorApi, resultado } from '../../api/resultado';
 import { Aviso } from '../../componentes/Aviso';
 import { Boton } from '../../diseno/Boton';
+import { EnlacePrivacidad } from '../../diseno/AvisoPrivacidadModal';
 import { Campo, Casilla, DatoFijo } from '../../diseno/Campo';
 import e from '../../diseno/diseno.module.css';
 import { Pestanas } from '../../diseno/Pestanas';
@@ -267,6 +268,7 @@ export function ReservaPublica() {
           {empresaConPase && (
             <PersonasConvenio
               slug={slug}
+              razonSocial={empresa.razon_social}
               datos={convenio}
               errores={erroresConvenio}
               capacidad={empresa.capacidad_maxima}
@@ -296,9 +298,9 @@ export function ReservaPublica() {
           </div>
           <Casilla checked={contacto.acepta_privacidad} error={errores.acepta_privacidad} onChange={(ev) => cambiar('acepta_privacidad', ev.target.checked)}>
             Acepto el{' '}
-            <Link to={`/solicitar/${slug}/privacidad`} target="_blank">
+            <EnlacePrivacidad slug={slug} razonSocial={empresa.razon_social}>
               aviso de privacidad
-            </Link>{' '}
+            </EnlacePrivacidad>{' '}
             (Ley 21.719).
           </Casilla>
           <Boton type="submit" ancho cargando={enviar.isPending}>

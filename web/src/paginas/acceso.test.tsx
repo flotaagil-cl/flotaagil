@@ -58,7 +58,7 @@ describe('ingreso del panel (/login)', () => {
 describe('HU-38 · ingreso del portal (/solicitar/:slug/ingresar)', () => {
   it('marca de la empresa, crear cuenta, recuperar y registrar convenio', async () => {
     montarLogin('/solicitar/transportes-andes/ingresar');
-    expect(await screen.findByRole('link', { name: 'Transportes Andes Demo SpA' })).toHaveAttribute('href', '/solicitar/transportes-andes/ingresar');
+    expect(await screen.findByRole('link', { name: 'Transportes Andes Demo SpA' })).toHaveAttribute('href', '/solicitar/transportes-andes');
     expect(screen.getByRole('heading', { level: 1, name: 'Ingresar' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute('href', '/solicitar/transportes-andes/cuenta');
     expect(screen.getByRole('banner')).toContainElement(screen.getAllByRole('link', { name: '¿Eres empresa? Registra tu convenio' })[0]);
@@ -169,13 +169,39 @@ describe('HU-38 · crear cuenta', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo crear la cuenta');
   });
 
-  it('la barra se oculta en el celular, el volver va a ingresar y el pie lleva el aviso de privacidad', async () => {
+  it('la barra se oculta en el celular, el volver va a ingresar y el aviso de privacidad abre modal sin perder datos', async () => {
     montarCrear();
-    await screen.findByLabelText('Nombre');
+    const campoNombre = await screen.findByLabelText('Nombre');
+    await userEvent.type(campoNombre, 'Paula');
+    await userEvent.type(screen.getByLabelText('Correo'), 'paula@correo.example');
     expect(screen.getByRole('banner', { hidden: true })).toHaveAttribute('data-movil', 'oculta');
     expect(document.querySelector('a[aria-label="Volver a ingresar"]')).toHaveAttribute('href', '/solicitar/transportes-andes/ingresar');
-    expect(screen.getByRole('link', { name: 'aviso de privacidad' })).toHaveAttribute('target', '_blank');
-    expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Aviso de privacidad' })).toBeInTheDocument();
+
+    const enlaceCasilla = screen.getByRole('link', { name: 'aviso de privacidad' });
+    expect(enlaceCasilla).toHaveAttribute('href', '/solicitar/transportes-andes/privacidad');
+    await userEvent.click(enlaceCasilla);
+    const modal = await screen.findByRole('dialog', { name: 'Aviso de privacidad' });
+    expect(within(modal).getByText('Texto provisional, pendiente de aprobación.')).toBeInTheDocument();
+    // Cierre con botón X («Cerrar») conserva los datos y no marca la casilla por accidente.
+    await userEvent.click(within(modal).getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('dialog', { name: 'Aviso de privacidad' })).not.toBeInTheDocument();
+    expect(campoNombre).toHaveValue('Paula');
+    expect(screen.getByLabelText('Correo')).toHaveValue('paula@correo.example');
+    expect(screen.getByRole('checkbox', { name: /Acepto el aviso de privacidad/ })).not.toBeChecked();
+
+    // Reapertura desde el pie y cierre con tecla Escape.
+    const enlacePie = within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Aviso de privacidad' });
+    await userEvent.click(enlacePie);
+    expect(await screen.findByRole('dialog', { name: 'Aviso de privacidad' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Aviso de privacidad' })).not.toBeInTheDocument();
+
+    // Reapertura y cierre con botón inferior «Volver».
+    await userEvent.click(enlaceCasilla);
+    const modalVolver = await screen.findByRole('dialog', { name: 'Aviso de privacidad' });
+    await userEvent.click(within(modalVolver).getByRole('button', { name: 'Volver' }));
+    expect(screen.queryByRole('dialog', { name: 'Aviso de privacidad' })).not.toBeInTheDocument();
+    expect(campoNombre).toHaveValue('Paula');
   });
 
   it('normalizarWhatsapp: sin + es de Chile; con + queda igual', () => {
