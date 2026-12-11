@@ -270,6 +270,8 @@ def activar(convenio: Convenio, *, usuario) -> Convenio:
 def restablecer_password(convenio: Convenio, *, usuario) -> tuple[str, object]:
     """DC-14: temporal de un solo uso que obliga a cambiarla y cierra las sesiones. Se muestra una vez."""
     convenio = _bloquear(convenio)
+    if convenio.estado == EstadoConvenio.RECHAZADO:
+        raise EstadoNoPermitido("No se puede restablecer la contraseña de un convenio rechazado.")
     if convenio.usuario_id is None:
         raise EstadoNoPermitido("Este convenio no tiene cuenta.", code="sin_cuenta")
     password, vence = credenciales.asignar_password_temporal(convenio.usuario, por=usuario)
