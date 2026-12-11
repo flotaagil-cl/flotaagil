@@ -85,6 +85,12 @@ export class ServidorConveniosFalso {
     const registrar = (accion: string) =>
       this.auditoria.unshift({ id: this.auditoria.length + 1, accion, usuario: 'Ana Admin', creado_en: '2026-07-15T12:00:00Z' });
     if (detalle[2] === 'restablecer-password/') {
+      if (convenio.estado === 'RECHAZADO') {
+        return {
+          estado: 409,
+          cuerpo: { detail: 'No se puede restablecer la contraseña de un convenio rechazado.', code: 'estado_convenio' },
+        };
+      }
       this.password = `${this.password}N`;
       registrar('CAMBIO_CLAVE');
       return { estado: 201, cuerpo: { password_temporal: this.password, vence_en: '2026-07-18T12:00:00Z' } };
