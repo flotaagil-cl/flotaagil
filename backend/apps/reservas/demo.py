@@ -1038,49 +1038,168 @@ def asegurar_cotizaciones_demo(empresa) -> int:
     return actualizados
 
 
-def asegurar_convenios_estado_demo(empresa) -> None:
-    """Crea de forma idempotente convenios EN_REVISION y RECHAZADO en `transportes-andes` y asegura los
-    registros iniciales en AUDITORIA (HU-12 / RN-12) para los convenios demo resueltos."""
+def _asegurar_cuenta_convenio_demo(
+    empresa, *, email: str, nombre: str, password: str | None
+) -> tuple[Usuario, bool]:
+    """HU-34 / CC-16: crea o actualiza de forma idempotente el Usuario (rol CONVENIO) de un convenio demo."""
+    usuario = Usuario.objects.filter(email__iexact=email).first()
+    if usuario is None:
+        usuario = Usuario(
+            empresa=empresa,
+            email=email,
+            nombre=nombre,
+            rol=Rol.CONVENIO,
+            activo=True,
+        )
+        if password:
+            usuario.set_password(password)
+        else:
+            usuario.set_unusable_password()
+        usuario.save()
+        return usuario, True
+
+    campos = []
+    if usuario.empresa_id != empresa.pk:
+        usuario.empresa = empresa
+        campos.append("empresa")
+    if usuario.rol != Rol.CONVENIO:
+        usuario.rol = Rol.CONVENIO
+        campos.append("rol")
+    if usuario.nombre != nombre:
+        usuario.nombre = nombre
+        campos.append("nombre")
+    if not usuario.activo:
+        usuario.activo = True
+        campos.append("activo")
+    if usuario.debe_cambiar_password or usuario.password_temporal_vence is not None:
+        usuario.debe_cambiar_password = False
+        usuario.password_temporal_vence = None
+        campos.extend(["debe_cambiar_password", "password_temporal_vence"])
+    if password and not usuario.check_password(password):
+        usuario.set_password(password)
+        campos.append("password")
+    if campos:
+        usuario.save(update_fields=campos)
+    return usuario, False
+
+
+def asegurar_convenios_estado_demo(empresa, password: str | None = None) -> int:
+    """Crea o actualiza de forma idempotente los convenios EN_REVISION y RECHAZADO de `transportes-andes`
+    bajo el flujo de autorregistro con cuenta propia (`rol=CONVENIO`, HU-34 / CC-16) y asegura los registros
+    iniciales en AUDITORIA (HU-12 / RN-12) para los convenios demo resueltos."""
     if empresa.slug != "transportes-andes":
-        return
+        return 0
     administrador = (
         empresa.usuarios.filter(rol=Rol.ADMINISTRADOR, email__iexact=f"admin@{empresa.slug}.example").first()
         or empresa.usuarios.filter(rol=Rol.ADMINISTRADOR).order_by("id").first()
     )
-    if not Convenio.objects.filter(empresa=empresa, estado=EstadoConvenio.EN_REVISION).exists():
-        cuerpo = "77111222"
+
+    usuarios_creados = 0
+    correo_hotel = "reservas@hotelcordillera.example"
+    usuario_hotel, creado_hotel = _asegurar_cuenta_convenio_demo(
+        empresa, email=correo_hotel, nombre="Carolina Vega", password=password
+    )
+    if creado_hotel:
+        usuarios_creados += 1
+
+    cuerpo_hotel = "77111222"
+    rut_hotel = f"{cuerpo_hotel}-{digito_verificador(cuerpo_hotel)}"
+    en_revision = (
+        Convenio.objects.filter(empresa=empresa, cliente_nombre="Hotel Cordillera SpA").first()
+        or Convenio.objects.filter(empresa=empresa, cliente_rut=rut_hotel).first()
+        or Convenio.objects.filter(empresa=empresa, usuario=usuario_hotel).first()
+    )
+    if en_revision is None:
         Convenio.objects.create(
             empresa=empresa,
             cliente_nombre="Hotel Cordillera SpA",
-            cliente_rut=f"{cuerpo}-{digito_verificador(cuerpo)}",
+            cliente_rut=rut_hotel,
             direccion="Av. Apoquindo 5200, Las Condes",
             encargado_nombre="Carolina Vega",
             encargado_telefono="+56900020101",
-            contacto_correo="reservas@hotelcordillera.example",
+            contacto_correo=correo_hotel,
+            correos_autorizados=[correo_hotel],
             viajes_estimados_mes=35,
             estado=EstadoConvenio.EN_REVISION,
+            usuario=usuario_hotel,
         )
-    if not Convenio.objects.filter(empresa=empresa, estado=EstadoConvenio.RECHAZADO).exists():
-        cuerpo = "77333444"
-        Convenio.objects.create(
+    else:
+        campos_hotel = []
+        if en_revision.usuario_id != usuario_hotel.pk:
+            en_revision.usuario = usuario_hotel
+            campos_hotel.append("usuario")
+        if en_revision.contacto_correo != correo_hotel:
+            en_revision.contacto_correo = correo_hotel
+            campos_hotel.append("contacto_correo")
+        correos_hotel = list(en_revision.correos_autorizados or [])
+        if correo_hotel not in [c.lower() for c in correos_hotel]:
+            en_revision.correos_autorizados = [correo_hotel, *correos_hotel]
+            campos_hotel.append("correos_autorizados")
+        if en_revision.estado != EstadoConvenio.EN_REVISION:
+            en_revision.estado = EstadoConvenio.EN_REVISION
+            en_revision.motivo_rechazo = None
+            en_revision.revisado_por = None
+            en_revision.revisado_en = None
+            campos_hotel.extend(["estado", "motivo_rechazo", "revisado_por", "revisado_en"])
+        if campos_hotel:
+            en_revision.save(update_fields=campos_hotel)
+
+    motivo_rechazo = "RUT no corresponde a persona jurídica vigente"
+    correo_minera = "contacto@mineranorte.example"
+    usuario_minera, creado_minera = _asegurar_cuenta_convenio_demo(
+        empresa, email=correo_minera, nombre="Rodrigo Silva", password=password
+    )
+    if creado_minera:
+        usuarios_creados += 1
+
+    cuerpo_minera = "77333444"
+    rut_minera = f"{cuerpo_minera}-{digito_verificador(cuerpo_minera)}"
+    rechazado = (
+        Convenio.objects.filter(empresa=empresa, cliente_nombre="Minera Norte Ltda.").first()
+        or Convenio.objects.filter(empresa=empresa, cliente_rut=rut_minera).first()
+        or Convenio.objects.filter(empresa=empresa, usuario=usuario_minera).first()
+    )
+    if rechazado is None:
+        rechazado = Convenio.objects.create(
             empresa=empresa,
             cliente_nombre="Minera Norte Ltda.",
-            cliente_rut=f"{cuerpo}-{digito_verificador(cuerpo)}",
+            cliente_rut=rut_minera,
             direccion="Av. Providencia 2100, Providencia",
             encargado_nombre="Rodrigo Silva",
             encargado_telefono="+56900020102",
-            contacto_correo="contacto@mineranorte.example",
+            contacto_correo=correo_minera,
+            correos_autorizados=[correo_minera],
             viajes_estimados_mes=20,
             estado=EstadoConvenio.RECHAZADO,
-            motivo_rechazo="RUT no corresponde a persona jurídica vigente",
+            motivo_rechazo=motivo_rechazo,
             revisado_por=administrador,
             revisado_en=timezone.now(),
+            usuario=usuario_minera,
         )
+    else:
+        campos_rech = []
+        if rechazado.usuario_id != usuario_minera.pk:
+            rechazado.usuario = usuario_minera
+            campos_rech.append("usuario")
+        if rechazado.contacto_correo != correo_minera:
+            rechazado.contacto_correo = correo_minera
+            campos_rech.append("contacto_correo")
+        correos_rech = list(rechazado.correos_autorizados or [])
+        if correo_minera not in [c.lower() for c in correos_rech]:
+            rechazado.correos_autorizados = [correo_minera, *correos_rech]
+            campos_rech.append("correos_autorizados")
+        if rechazado.estado != EstadoConvenio.RECHAZADO or rechazado.motivo_rechazo != motivo_rechazo:
+            rechazado.estado = EstadoConvenio.RECHAZADO
+            rechazado.motivo_rechazo = motivo_rechazo
+            rechazado.revisado_por = administrador
+            rechazado.revisado_en = rechazado.revisado_en or timezone.now()
+            campos_rech.extend(["estado", "motivo_rechazo", "revisado_por", "revisado_en"])
+        if campos_rech:
+            rechazado.save(update_fields=campos_rech)
 
     if administrador is None:
-        return
+        return usuarios_creados
 
-    motivo_rechazo = "RUT no corresponde a persona jurídica vigente"
     aprobado = Convenio.objects.filter(
         empresa=empresa, cliente_nombre="Minera Demo 1 S.A.", estado=EstadoConvenio.APROBADO
     ).first()
@@ -1096,9 +1215,6 @@ def asegurar_convenios_estado_demo(empresa) -> None:
             datos_previos={"estado": EstadoConvenio.EN_REVISION},
         )
 
-    rechazado = Convenio.objects.filter(
-        empresa=empresa, cliente_nombre="Minera Norte Ltda.", estado=EstadoConvenio.RECHAZADO
-    ).first()
     if (
         rechazado is not None
         and not Auditoria.objects.filter(entidad=Entidad.CONVENIO, entidad_id=rechazado.pk).exists()
@@ -1111,6 +1227,7 @@ def asegurar_convenios_estado_demo(empresa) -> None:
             motivo=motivo_rechazo,
             datos_previos={"estado": EstadoConvenio.EN_REVISION},
         )
+    return usuarios_creados
 
 
 def asegurar_cancelaciones_y_contingencia_demo(empresa, conductores: list[Conductor]) -> int:
