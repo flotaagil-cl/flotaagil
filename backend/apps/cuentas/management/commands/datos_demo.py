@@ -167,7 +167,7 @@ class Command(BaseCommand):
                 viajes_creados += asegurar_vuelos_demo_vigentes(empresa)
                 # También en una base cargada antes de HU-34, que ya tiene viajes y no pasa por cargar().
                 demo_reservas.asegurar_convenio(empresa, numero, password)
-                demo_reservas.asegurar_convenios_estado_demo(empresa)
+                usuarios_creados += demo_reservas.asegurar_convenios_estado_demo(empresa, password)
                 demo_reservas.asegurar_pasajero(empresa, numero, password)
                 viajes_creados += demo_reservas.asegurar_viajes_convenio_demo(empresa, perfiles)
                 viajes_creados += demo_reservas.asegurar_viajes_reportes_y_caja_demo(empresa, perfiles)
@@ -189,5 +189,10 @@ class Command(BaseCommand):
                 self.stdout.write(f"    {rol:<14} {email_demo(datos['slug'], alias)}")
             acceso = "cuenta" if datos["modulo_cuentas"] else "clave del convenio = DATOS_DEMO_PASSWORD"
             self.stdout.write(f"    {'CONVENIO':<14} convenio@{datos['slug']}.example ({acceso})")
+            if datos["slug"] == "transportes-andes":
+                self.stdout.write(
+                    f"    {'CONVENIO':<14} reservas@hotelcordillera.example (cuenta EN_REVISION)"
+                )
+                self.stdout.write(f"    {'CONVENIO':<14} contacto@mineranorte.example (cuenta RECHAZADO)")
             if datos["modulo_cuentas"]:
                 self.stdout.write(f"    {Rol.PASAJERO:<14} pasajero@{datos['slug']}.example")

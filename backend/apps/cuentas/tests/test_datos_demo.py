@@ -26,8 +26,9 @@ class TestDatosDemo:
         call_command("datos_demo", password="clave-demo-123")
         nombres = list(Usuario.objects.order_by("email").values_list("nombre", flat=True))
         call_command("datos_demo", password="clave-demo-123")
-        # HU-34 / HU-35: convenio y pasajero demo solo en la empresa con módulo de cuentas (DC-51).
-        assert Usuario.objects.count() == 16
+        # HU-34 / HU-35: 3 convenios con cuenta (aprobado, en revisión y rechazado) + 1 pasajero en
+        # Transportes Andes (con módulo de cuentas, DC-51), más 7 usuarios internos por cada empresa (14).
+        assert Usuario.objects.count() == 18
         assert list(Usuario.objects.order_by("email").values_list("nombre", flat=True)) == nombres
 
     def test_crea_pasajero_demo_solo_con_modulo_y_sin_duplicar(self, settings):
@@ -597,6 +598,71 @@ class TestDatosDemo:
             "APROBACION",
             {"estado": "EN_REVISION"},
         )
+
+    def test_convenios_demo_en_revision_y_rechazado_tienen_cuenta_propia_idempotente(self, settings, client):
+        """HU-34 / CC-16 (CU-06 y CU-06 A1): Hotel Cordillera SpA y Minera Norte Ltda. tienen su propio
+        Usuario con rol CONVENIO y contraseña demo para demostrar el ingreso y estado en Mi convenio."""
+        from rest_framework.test import APIClient
+
+        from apps.convenios.models import Convenio, EstadoConvenio
+
+        settings.DEBUG = True
+        settings.FLIGHTAWARE_API_KEY = ""
+        call_command("cargar_comunas")
+        call_command("datos_demo", password="clave-demo-123")
+
+        andes = Empresa.objects.get(slug="transportes-andes")
+        en_revision = Convenio.objects.select_related("usuario").get(
+            empresa=andes, cliente_nombre="Hotel Cordillera SpA"
+        )
+        rechazado = Convenio.objects.select_related("usuario").get(
+            empresa=andes, cliente_nombre="Minera Norte Ltda."
+        )
+
+        assert en_revision.estado == EstadoConvenio.EN_REVISION
+        assert en_revision.usuario is not None
+        assert (
+            en_revision.usuario.email,
+            en_revision.usuario.rol,
+            en_revision.usuario.empresa_id,
+            en_revision.usuario.activo,
+        ) == ("reservas@hotelcordillera.example", Rol.CONVENIO, andes.pk, True)
+        assert en_revision.usuario.check_password("clave-demo-123")
+        assert "reservas@hotelcordillera.example" in en_revision.correos_autorizados
+
+        assert rechazado.estado == EstadoConvenio.RECHAZADO
+        assert rechazado.usuario is not None
+        assert (
+            rechazado.usuario.email,
+            rechazado.usuario.rol,
+            rechazado.usuario.empresa_id,
+            rechazado.usuario.activo,
+        ) == ("contacto@mineranorte.example", Rol.CONVENIO, andes.pk, True)
+        assert rechazado.usuario.check_password("clave-demo-123")
+
+        # CU-06 A1: la cuenta rechazada puede autenticarse y consultar qué estado y motivo ve en Mi convenio.
+        api = APIClient()
+        api.force_authenticate(user=rechazado.usuario)
+        resp = api.get("/api/mi-convenio/")
+        assert resp.status_code == 200
+        assert resp.data["estado"] == EstadoConvenio.RECHAZADO
+        assert resp.data["motivo_rechazo"] == "RUT no corresponde a persona jurídica vigente"
+
+        # Simula una base previa donde ambos convenios no tenían usuario y Hotel Cordillera estaba aprobado:
+        # datos_demo los repara y restaura de forma idempotente sin duplicar convenios ni usuarios.
+        uid_hotel, uid_minera = en_revision.usuario_id, rechazado.usuario_id
+        Convenio.objects.filter(pk=en_revision.pk).update(usuario=None, estado=EstadoConvenio.APROBADO)
+        Convenio.objects.filter(pk=rechazado.pk).update(usuario=None)
+        Usuario.objects.filter(pk__in=[uid_hotel, uid_minera]).update(activo=False)
+
+        call_command("datos_demo", password="clave-demo-123")
+        assert Convenio.objects.filter(empresa=andes).count() == 3
+        en_revision.refresh_from_db()
+        rechazado.refresh_from_db()
+        assert (en_revision.usuario_id, en_revision.estado) == (uid_hotel, EstadoConvenio.EN_REVISION)
+        assert en_revision.usuario.activo is True
+        assert (rechazado.usuario_id, rechazado.estado) == (uid_minera, EstadoConvenio.RECHAZADO)
+        assert rechazado.usuario.activo is True
 
     def test_no_corre_sin_debug(self, settings):
         settings.DEBUG = False
