@@ -1,8 +1,9 @@
 .alertas {
   max-width: 100%;
   box-sizing: border-box;
-  margin-bottom: var(--espacio-3);
-  padding: var(--espacio-3) var(--espacio-4);
+  /* CC-20: banner compacto para no empujar el contenido operativo. */
+  margin-bottom: var(--espacio-2);
+  padding: var(--espacio-2) var(--espacio-4);
   border: 1px solid var(--error-borde);
   border-left: 4px solid var(--peligro, var(--error-texto));
   border-radius: var(--radio-tarjeta, 12px);
