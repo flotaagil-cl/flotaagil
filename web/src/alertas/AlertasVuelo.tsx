@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { resultado } from '../api/resultado';
 import { useApi } from '../sesion/SesionProvider';
 import { sonarAlerta } from './sonido';
 import estilos from './alertas.module.css';
+import { esVistaOperativa } from './vistasOperativas';
 
 /** Cada cuánto se revisan. El vuelo se consulta como mucho cada 10 min: no hace falta un canal en vivo. */
 export const REVISION_MS = 15_000;
@@ -17,9 +18,13 @@ const TITULOS = {
   SIN_DATOS: 'Vuelo sin datos',
 } as const;
 
-/** HU-28: alerta visual y sonora en todo el panel. Cada alerta enlaza a su reserva y se marca como atendida. */
+/**
+ * HU-28: alerta visual y sonora. Cada alerta enlaza a su reserva y se marca como atendida.
+ * CC-20: el banner solo se dibuja en las vistas operativas; la revisión y el sonido siguen activos en todo el panel.
+ */
 export function AlertasVuelo() {
   const api = useApi();
+  const { pathname } = useLocation();
   const cliente = useQueryClient();
   const [falla, setFalla] = useState(false);
   const consulta = useQuery({
@@ -54,7 +59,7 @@ export function AlertasVuelo() {
     conocidas.current = actuales;
   }, [consulta.isSuccess, ids, cliente]);
 
-  if (alertas.length === 0) return null;
+  if (alertas.length === 0 || !esVistaOperativa(pathname)) return null;
   return (
     <section className={estilos.alertas} aria-label="Alertas de vuelos" role="alert">
       {falla && <p>No se pudo marcar la alerta. Intenta de nuevo.</p>}

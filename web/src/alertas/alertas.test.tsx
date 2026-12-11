@@ -1,4 +1,4 @@
-/** HU-28: alertas visuales y sonoras en todo el panel. */
+/** HU-28: alertas visuales y sonoras. CC-20: el banner solo se ve en las vistas operativas. */
 
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { montarPanel, esperarListado } from '../pruebas/montar';
 import { viajeDePrueba, type AlertaDePrueba } from '../pruebas/servidorViajesFalso';
 import { REVISION_MS } from './AlertasVuelo';
+import { esVistaOperativa } from './vistasOperativas';
 import { sonarAlerta } from './sonido';
 
 const alerta = (id: number, cambios: Partial<AlertaDePrueba> = {}): AlertaDePrueba => {
@@ -72,7 +73,7 @@ describe('alertas de vuelos', () => {
     expect(screen.queryByLabelText('Alertas de vuelos')).not.toBeInTheDocument();
   });
 
-  it('muestra cada alerta en cualquier pantalla, con el enlace a su reserva', async () => {
+  it('muestra cada alerta con el enlace a su reserva', async () => {
     const contexto = preparar([
       alerta(1),
       alerta(2, { viaje: 9, tipo: 'ETA_CAMBIADA', detalle: 'El vuelo LA900 ahora llega el 15-07 10:30.' }),
@@ -119,6 +120,50 @@ describe('alertas de vuelos', () => {
     expect(within(items[1]).getByRole('link', { name: '#40' })).toHaveAttribute('href', '/reservas/40');
     expect(within(items[1]).getByRole('link', { name: '#41' })).toHaveAttribute('href', '/reservas/41');
     expect(within(items[1]).getByRole('link', { name: '#45' })).toHaveAttribute('href', '/reservas/45');
+  });
+
+  // CC-20: el banner solo aparece donde el usuario puede actuar de inmediato.
+  it.each(['/', '/mapa', '/reservas', '/vuelos-de-hoy'])('muestra el banner en la vista operativa %s', async (ruta) => {
+    preparar([alerta(1)], ruta);
+    expect(await screen.findByLabelText('Alertas de vuelos')).toBeInTheDocument();
+  });
+
+  it('clasifica las rutas en operativas y administrativas', () => {
+    for (const ruta of ['/', '/inicio', '/mapa', '/reservas', '/reservas/8', '/reservas/nueva', '/vuelos-de-hoy']) {
+      expect(esVistaOperativa(ruta), ruta).toBe(true);
+    }
+    for (const ruta of ['/vehiculos', '/conductores', '/convenios', '/cierre-caja', '/caja', '/reportes', '/usuarios', '/apariencia', '/tarifas', '/configuracion', '/reservasx']) {
+      expect(esVistaOperativa(ruta), ruta).toBe(false);
+    }
+  });
+
+  it('muestra el banner en las subrutas de reservas', async () => {
+    const contexto = preparar([alerta(1)], '/reservas/8');
+    contexto.viajes.agregar(viajeDePrueba({ id: 8 }));
+    expect(await screen.findByLabelText('Alertas de vuelos')).toBeInTheDocument();
+  });
+
+  it.each(['/apariencia', '/tarifas', '/configuracion'])('no muestra el banner en la vista administrativa %s', async (ruta) => {
+    const contexto = montarPanel(ruta, { email: 'admin@andes.example' });
+    contexto.viajes.alertas = [alerta(1)];
+    // Espera a que se consulten las alertas: así la ausencia no se debe a que aún no llegaron.
+    await waitFor(() => expect(contexto.servidor.urls.some((url) => url.startsWith('GET /api/alertas/'))).toBe(true));
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 50));
+    });
+    expect(screen.queryByLabelText('Alertas de vuelos')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Marcar como atendida/ })).not.toBeInTheDocument();
+  });
+
+  it('al pasar de una vista administrativa a una operativa aparece el banner', async () => {
+    const contexto = montarPanel('/apariencia', { email: 'admin@andes.example' });
+    contexto.viajes.alertas = [alerta(1)];
+    await waitFor(() => expect(contexto.servidor.urls.some((url) => url.startsWith('GET /api/alertas/'))).toBe(true));
+    expect(screen.queryByLabelText('Alertas de vuelos')).not.toBeInTheDocument();
+    await act(async () => {
+      await contexto.router.navigate('/mapa');
+    });
+    expect(await screen.findByLabelText('Alertas de vuelos')).toBeInTheDocument();
   });
 
   it('marcar como atendida la quita', async () => {
