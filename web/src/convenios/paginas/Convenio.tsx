@@ -188,10 +188,15 @@ function Ficha({ convenio }: { convenio: ConvenioDetalle }) {
   const [editando, setEditando] = useState(false);
   const ocupado = accion.isPending || aprobar.isPending || rechazar.isPending || restablecer.isPending || editar.isPending;
 
+  const puedeAprobar = convenio.estado === 'EN_REVISION';
+  const puedeActivar = esAdmin && convenio.estado === 'INACTIVO' && (convenio.tiene_cuenta || convenio.admite_clave);
+  const puedeGestionarClave = esAdmin && convenio.estado === 'APROBADO' && convenio.admite_clave;
+  const puedeRestablecer = esAdmin && convenio.tiene_cuenta && convenio.estado !== 'RECHAZADO';
   const puedeRechazar = convenio.estado === 'EN_REVISION';
   const puedeRevocar = esAdmin && convenio.admite_clave && convenio.clave_vigente;
   const puedeDesactivar = esAdmin && convenio.estado === 'APROBADO';
   const tienePeligro = puedeRechazar || puedeRevocar || puedeDesactivar;
+  const tieneAcciones = puedeAprobar || puedeActivar || puedeGestionarClave || puedeRestablecer || tienePeligro;
 
   async function ejecutar(fn: () => Promise<unknown>, exito: string) {
     setFalla(null);
@@ -424,19 +429,19 @@ function Ficha({ convenio }: { convenio: ConvenioDetalle }) {
                   </button>
                 </div>
               </div>
-            ) : (
+            ) : tieneAcciones ? (
               <div className={s.accionesApiladas}>
-                {convenio.estado === 'EN_REVISION' && (
+                {puedeAprobar && (
                   <button type="button" className={estilos.boton} onClick={() => setConfirmando('aprobar')}>
                     Aprobar
                   </button>
                 )}
-                {esAdmin && convenio.estado === 'INACTIVO' && (convenio.tiene_cuenta || convenio.admite_clave) && (
+                {puedeActivar && (
                   <button type="button" className={estilos.boton} onClick={() => setConfirmando('activar')}>
                     Activar convenio
                   </button>
                 )}
-                {esAdmin && convenio.estado === 'APROBADO' && convenio.admite_clave && (
+                {puedeGestionarClave && (
                   <button
                     type="button"
                     className={`${convenio.clave_vigente ? estilos.botonSecundario : estilos.boton} ${s.botonConIcono}`}
@@ -446,7 +451,7 @@ function Ficha({ convenio }: { convenio: ConvenioDetalle }) {
                     {convenio.clave_vigente ? 'Regenerar clave' : 'Generar clave'}
                   </button>
                 )}
-                {esAdmin && convenio.tiene_cuenta && (
+                {puedeRestablecer && (
                   <button
                     type="button"
                     className={`${estilos.botonSecundario} ${s.botonConIcono}`}
@@ -476,7 +481,7 @@ function Ficha({ convenio }: { convenio: ConvenioDetalle }) {
                   </div>
                 )}
               </div>
-            )}
+            ) : null}
           </div>
         </aside>
       </div>

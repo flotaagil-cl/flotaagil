@@ -246,6 +246,18 @@ class TestRestablecer:
     def test_sin_cuenta_409(self, api, empresa):
         assert api.post(accion("restablecer-password", ConvenioFactory(empresa=empresa))).status_code == 409
 
+    def test_rechazado_no_restablece_ni_audita(self, api, empresa):
+        convenio = con_cuenta(empresa, EstadoConvenio.RECHAZADO)
+        respuesta = api.post(accion("restablecer-password", convenio))
+        assert (respuesta.status_code, respuesta.data["code"]) == (409, "estado_convenio")
+        assert respuesta.data["detail"] == "No se puede restablecer la contraseña de un convenio rechazado."
+        usuario = Usuario.objects.get(pk=convenio.usuario_id)
+        assert usuario.check_password(CLAVE_PRUEBA)
+        assert usuario.debe_cambiar_password is False
+        assert usuario.password_temporal_vence is None
+        assert not Auditoria.objects.filter(entidad=Entidad.CONVENIO, entidad_id=convenio.pk).exists()
+        assert not Auditoria.objects.filter(entidad=Entidad.USUARIO, entidad_id=usuario.pk).exists()
+
 
 @pytest.mark.django_db
 class TestAdministracion:

@@ -461,6 +461,10 @@
   margin-bottom: var(--espacio-3);
 }
 
+.cabeceraTarjeta:last-child {
+  margin-bottom: 0;
+}
+
 .tarjeta h2 {
   margin: 0;
   font-size: 1.05rem;

@@ -179,6 +179,14 @@ describe('ficha', () => {
     expect(within(dialogo).getByText(convenios.password)).toBeInTheDocument();
   });
 
+  it('rechazado con cuenta web no muestra el botón Restablecer contraseña', async () => {
+    await abrir({ estado: 'RECHAZADO', activo: false, tiene_cuenta: true, motivo_rechazo: 'RUT no corresponde' });
+    const tarjetaEstado = screen.getByRole('heading', { name: 'Estado y acceso' }).closest('div')!.parentElement!;
+    expect(within(tarjetaEstado).getByText('Rechazado')).toBeInTheDocument();
+    expect(within(tarjetaEstado).queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Restablecer contraseña' })).not.toBeInTheDocument();
+  });
+
   it('sin cuenta es historial: no ofrece restablecer ni reactivar', async () => {
     await abrir({ tiene_cuenta: false, encargado_email: null, estado: 'INACTIVO', activo: false });
     expect(screen.getByText(/queda como historial/)).toBeInTheDocument();
