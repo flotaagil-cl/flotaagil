@@ -4,12 +4,15 @@ Desde HU-40 (CC-18) no hay pedido sin cuenta: las usan el pasajero con cuenta
 (`/api/mi-cuenta/solicitudes/`) y la empresa en convenio (`/api/mi-convenio/solicitudes/`)."""
 
 from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.db.models import Max
 from django.utils import timezone
 from rest_framework.exceptions import Throttled, ValidationError
 
+from apps.aeropuerto.demo import PARRILLA_VUELOS_DEMO, VUELO_COMPARTIDO_HOY
+from apps.integraciones.vuelos import designador
 from apps.reservas import servicios as reservas
 from apps.reservas.models import Canal, TipoVuelo, Viaje
 
@@ -86,11 +89,50 @@ def _hora_de_recogida(datos: dict, config):
     return datos["vuelo"]["hora_llegada"] + timedelta(minutes=config.margen_nacional_min)
 
 
-def _llegada_por_fecha(vuelo: dict) -> dict:
+ZONA_SANTIAGO = ZoneInfo("America/Santiago")
+
+
+def _hora_vuelo_demo(numero: str) -> time:
+    ident = designador(numero)
+    for spec in (*PARRILLA_VUELOS_DEMO, VUELO_COMPARTIDO_HOY):
+        if designador(spec["numero"]) == ident:
+            return spec["hora"]
+    return time(12, 0)
+
+
+def _redondear_arriba_5_min(momento: datetime) -> datetime:
+    base = momento.replace(second=0, microsecond=0)
+    if momento.second or momento.microsecond:
+        base += timedelta(minutes=1)
+    resto = base.minute % 5
+    if resto:
+        base += timedelta(minutes=5 - resto)
+    return base
+
+
+def _llegada_por_fecha(vuelo: dict, config) -> dict:
     """HU-39: con solo el número y la fecha, la hora de llegada la da la API de vuelos. Si no se pudo
-    consultar, se pide la hora para no inventarla."""
-    mediodia = timezone.make_aware(datetime.combine(vuelo["fecha"], time(12)))
-    verificado = reservas.verificar_vuelo({"numero": vuelo["numero"], "hora_programada": mediodia})
+    consultar, se pide la hora para no inventarla.
+
+    En desarrollo sin `FLIGHTAWARE_API_KEY`, toma el horario de la parrilla demo (o 12:00) y lo mueve a
+    ahora + 90 min redondeado hacia arriba al múltiplo de 5 minutos si la recogida resultante quedaría por
+    debajo de la anticipación mínima + 15 min.
+    """
+    if settings.DEBUG and not getattr(settings, "FLIGHTAWARE_API_KEY", ""):
+        hora_base = timezone.make_aware(
+            datetime.combine(vuelo["fecha"], _hora_vuelo_demo(vuelo["numero"])), ZONA_SANTIAGO
+        )
+        ahora = timezone.now()
+        recogida_base = hora_base + timedelta(minutes=config.margen_nacional_min)
+        if recogida_base < ahora + timedelta(minutes=config.anticipacion_minima_min + 15):
+            hora_consulta = timezone.localtime(
+                _redondear_arriba_5_min(ahora + timedelta(minutes=90)), ZONA_SANTIAGO
+            )
+        else:
+            hora_consulta = hora_base
+    else:
+        hora_consulta = timezone.make_aware(datetime.combine(vuelo["fecha"], time(12)))
+    verificado = reservas.verificar_vuelo({"numero": vuelo["numero"], "hora_programada": hora_consulta})
     if not verificado["verificado"]:
         raise ValidationError(
             {
@@ -120,7 +162,7 @@ def vuelo_y_recogida(empresa, datos: dict) -> tuple[dict | None, object]:
                 {"numero": vuelo["numero"], "hora_programada": vuelo["hora_llegada"]}
             )
         else:
-            vuelo_verificado = _llegada_por_fecha(vuelo)
+            vuelo_verificado = _llegada_por_fecha(vuelo, config)
         datos = {**datos, "vuelo": {**vuelo, "hora_llegada": vuelo_verificado["hora_programada"]}}
     if datos.get("lo_antes_posible"):
         # Al minuto siguiente: la recogida nunca queda bajo el mínimo.
