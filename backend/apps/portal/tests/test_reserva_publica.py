@@ -218,15 +218,18 @@ class TestVueloDesarrolloReservaPublica:
         settings.DEBUG = True
         settings.FLIGHTAWARE_API_KEY = ""
         hoy = timezone.localdate().isoformat()
-        margen = timedelta(minutes=base.configuracion.margen_nacional_min)
         minimo = timezone.now() + timedelta(minutes=base.configuracion.anticipacion_minima_min)
+        esperados = (
+            ("LA 800", base.configuracion.margen_internacional_min),
+            ("LA 912", base.configuracion.margen_nacional_min),
+        )
 
-        for idx, numero in enumerate(("LA 800", "LA 912")):
+        for idx, (numero, margen_min) in enumerate(esperados):
             respuesta = self._reservar_vuelo(cliente, base, django_capture_on_commit_callbacks, numero, hoy)
             assert respuesta.status_code == 201, respuesta.data
             viaje = Viaje.objects.order_by("pk")[idx]
             assert viaje.sentido == "DESDE_AEROPUERTO"
-            assert viaje.recogida_en == viaje.vuelo.hora_programada + margen
+            assert viaje.recogida_en == viaje.vuelo.hora_programada + timedelta(minutes=margen_min)
             assert viaje.recogida_en >= minimo
 
     def test_la800_en_parrilla_futura_toma_hora_demo_y_origen(
@@ -246,7 +249,7 @@ class TestVueloDesarrolloReservaPublica:
         assert viaje.vuelo.hora_programada == llegada_esperada
         assert viaje.vuelo.origen_icao == "KMIA"
         assert viaje.recogida_en == llegada_esperada + timedelta(
-            minutes=base.configuracion.margen_nacional_min
+            minutes=base.configuracion.margen_internacional_min
         )
 
     def test_la415_en_vuelo_compartido_conserva_hora_demo_y_demora(
@@ -264,6 +267,7 @@ class TestVueloDesarrolloReservaPublica:
         vuelo = Vuelo.objects.get()
         llegada_esperada = datetime(2026, 12, 14, 16, 40, tzinfo=SANTIAGO)
         assert vuelo.hora_programada == llegada_esperada
+        assert vuelo.origen_icao == "SCFA"
         assert vuelo.estado_vuelo == EstadoVuelo.DEMORADO
         assert vuelo.hora_estimada == llegada_esperada + timedelta(minutes=25)
         assert vuelo.viaje.recogida_en == llegada_esperada + timedelta(
@@ -271,11 +275,26 @@ class TestVueloDesarrolloReservaPublica:
         )
 
     @pytest.mark.parametrize(
-        ("numero", "ahora_local", "llegada_esperada"),
+        ("numero", "ahora_local", "llegada_esperada", "campo_margen"),
         [
-            ("LA 912", datetime(2026, 12, 14, 14, 12, 25), datetime(2026, 12, 14, 15, 45, 0)),
-            ("LA 800", datetime(2026, 12, 14, 19, 30, 0), datetime(2026, 12, 14, 21, 0, 0)),
-            ("LA 305", datetime(2026, 12, 14, 10, 0, 0), datetime(2026, 12, 14, 11, 30, 0)),
+            (
+                "LA 912",
+                datetime(2026, 12, 14, 14, 12, 25),
+                datetime(2026, 12, 14, 15, 45, 0),
+                "margen_nacional_min",
+            ),
+            (
+                "LA 800",
+                datetime(2026, 12, 14, 19, 30, 0),
+                datetime(2026, 12, 14, 21, 0, 0),
+                "margen_internacional_min",
+            ),
+            (
+                "LA 305",
+                datetime(2026, 12, 14, 10, 0, 0),
+                datetime(2026, 12, 14, 11, 30, 0),
+                "margen_nacional_min",
+            ),
         ],
     )
     def test_ajuste_a_ahora_mas_90_redondeado_hacia_arriba(
@@ -288,6 +307,7 @@ class TestVueloDesarrolloReservaPublica:
         numero,
         ahora_local,
         llegada_esperada,
+        campo_margen,
     ):
         settings.DEBUG = True
         settings.FLIGHTAWARE_API_KEY = ""
@@ -302,7 +322,58 @@ class TestVueloDesarrolloReservaPublica:
         viaje = Viaje.objects.get()
         assert viaje.vuelo.hora_programada == esperada
         assert (viaje.vuelo.hora_programada.second, viaje.vuelo.hora_programada.microsecond) == (0, 0)
-        assert viaje.recogida_en == esperada + timedelta(minutes=base.configuracion.margen_nacional_min)
+        margen = getattr(base.configuracion, campo_margen)
+        assert viaje.recogida_en == esperada + timedelta(minutes=margen)
+
+    def test_margen_internacional_configurable_y_hora_llegada_explicita(
+        self, cliente, base, settings, django_capture_on_commit_callbacks
+    ):
+        settings.DEBUG = True
+        settings.FLIGHTAWARE_API_KEY = ""
+        base.configuracion.margen_internacional_min = 50
+        base.configuracion.margen_nacional_min = 15
+        base.configuracion.save()
+        llegada = (timezone.now() + timedelta(hours=3)).replace(microsecond=0)
+
+        r_intl = reservar(
+            cliente,
+            base,
+            django_capture_on_commit_callbacks,
+            recogida_en=None,
+            sentido="DESDE_AEROPUERTO",
+            origen_dir="Aeropuerto Arturo Merino Benítez, Pudahuel",
+            vuelo={"numero": "LA 800", "hora_llegada": llegada.isoformat()},
+        )
+        assert r_intl.status_code == 201, r_intl.data
+
+        r_nac = reservar(
+            cliente,
+            base,
+            django_capture_on_commit_callbacks,
+            correo="paula2@correo.example",
+            recogida_en=None,
+            sentido="DESDE_AEROPUERTO",
+            origen_dir="Aeropuerto Arturo Merino Benítez, Pudahuel",
+            vuelo={"numero": "LA 310", "hora_llegada": llegada.isoformat()},
+        )
+        assert r_nac.status_code == 201, r_nac.data
+
+        r_sin_origen = reservar(
+            cliente,
+            base,
+            django_capture_on_commit_callbacks,
+            correo="paula3@correo.example",
+            recogida_en=None,
+            sentido="DESDE_AEROPUERTO",
+            origen_dir="Aeropuerto Arturo Merino Benítez, Pudahuel",
+            vuelo={"numero": "LA 912", "hora_llegada": llegada.isoformat()},
+        )
+        assert r_sin_origen.status_code == 201, r_sin_origen.data
+
+        viajes = list(Viaje.objects.order_by("pk"))
+        assert viajes[0].recogida_en == llegada + timedelta(minutes=50)
+        assert viajes[1].recogida_en == llegada + timedelta(minutes=15)
+        assert viajes[2].recogida_en == llegada + timedelta(minutes=15)
 
     def test_prefijo_la4_fuera_de_parrilla_conserva_demora_y_respeta_margen_configurado(
         self, cliente, base, settings, monkeypatch, django_capture_on_commit_callbacks

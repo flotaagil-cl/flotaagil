@@ -11,7 +11,9 @@ from django.db.models import Max
 from django.utils import timezone
 from rest_framework.exceptions import Throttled, ValidationError
 
+from apps.aeropuerto import monitoreo
 from apps.aeropuerto.demo import PARRILLA_VUELOS_DEMO, VUELO_COMPARTIDO_HOY
+from apps.aeropuerto.models import Vuelo
 from apps.integraciones.vuelos import designador
 from apps.reservas import servicios as reservas
 from apps.reservas.models import Canal, TipoVuelo, Viaje
@@ -70,11 +72,12 @@ def validar_capacidad(empresa, pasajeros: int) -> None:
         )
 
 
-def _hora_de_recogida(datos: dict, config):
+def _hora_de_recogida(datos: dict, config, vuelo_verificado: dict | None = None):
     """RN-17: desde el aeropuerto, si no viene la hora de recogida es la llegada + margen.
 
-    VUELO no distingue nacional de internacional (DC-12): se usa el margen nacional. Al aeropuerto (HU-39), la
-    hora del vuelo de salida menos la antelación de su tipo (DC-42).
+    Usa `monitoreo.margen_de` según `origen_icao` del vuelo verificado (DC-22: internacional si no empieza
+    con `SC`; sin origen conocido, nacional por DC-12). Al aeropuerto (HU-39), la hora del vuelo de salida
+    menos la antelación de su tipo (DC-42).
     """
     if "recogida_en" in datos:
         return datos["recogida_en"]
@@ -86,7 +89,9 @@ def _hora_de_recogida(datos: dict, config):
             else config.antelacion_vuelo_nacional_min
         )
         return salida["hora"] - timedelta(minutes=antelacion)
-    return datos["vuelo"]["hora_llegada"] + timedelta(minutes=config.margen_nacional_min)
+    origen_icao = vuelo_verificado.get("origen_icao") if vuelo_verificado else None
+    margen = monitoreo.margen_de(Vuelo(origen_icao=origen_icao), config)
+    return datos["vuelo"]["hora_llegada"] + margen
 
 
 ZONA_SANTIAGO = ZoneInfo("America/Santiago")
@@ -167,7 +172,7 @@ def vuelo_y_recogida(empresa, datos: dict) -> tuple[dict | None, object]:
     if datos.get("lo_antes_posible"):
         # Al minuto siguiente: la recogida nunca queda bajo el mínimo.
         return vuelo_verificado, minimo.replace(second=0, microsecond=0) + timedelta(minutes=1)
-    recogida = _hora_de_recogida(datos, config)
+    recogida = _hora_de_recogida(datos, config, vuelo_verificado)
     if recogida < minimo:
         minutos = config.anticipacion_minima_min
         raise ValidationError(
