@@ -177,9 +177,11 @@ class TestDesdeElAeropuerto:
         )
         assert respuesta.status_code == 201, respuesta.data
         viaje = Viaje.objects.get()
-        # El consultor de desarrollo devuelve la hora consultada (mediodía de ese día).
+        # El consultor de desarrollo devuelve la hora consultada (mediodía) y KMIA para LA8* (internacional).
         llegada = timezone.make_aware(datetime.combine(self.manana(), time(12)))
-        assert viaje.recogida_en == llegada + timedelta(minutes=empresa.configuracion.margen_nacional_min)
+        assert viaje.recogida_en == llegada + timedelta(
+            minutes=empresa.configuracion.margen_internacional_min
+        )
         assert viaje.sentido == "DESDE_AEROPUERTO"
 
     def test_sin_respuesta_de_la_api_pide_la_hora(self, con_cuenta, monkeypatch):
