@@ -326,6 +326,8 @@ LOGGING = {
 # HU-33 (DC-34): correo. `consola` en desarrollo; `ses` usa la interfaz SMTP de Amazon SES (sin dependencias).
 CORREO_PROVEEDOR = env("CORREO_PROVEEDOR", default="consola")
 DEFAULT_FROM_EMAIL = env("CORREO_REMITENTE", default="FlotaÁgil <no-responder@flotaagil.example>")
+CORREO_ARCHIVO_LOCAL = env("CORREO_ARCHIVO_LOCAL", default="").strip()
+CORREO_ATAJO_LOCAL = env("CORREO_ATAJO_LOCAL", default="").strip()
 if CORREO_PROVEEDOR == "ses":
     EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
     EMAIL_HOST = env("SES_SMTP_HOST", default="email-smtp.us-east-1.amazonaws.com")
@@ -334,6 +336,8 @@ if CORREO_PROVEEDOR == "ses":
     EMAIL_HOST_USER = env("SES_SMTP_USUARIO")
     EMAIL_HOST_PASSWORD = env("SES_SMTP_CLAVE")
     EMAIL_TIMEOUT = 10
+elif DEBUG and CORREO_ARCHIVO_LOCAL:
+    EMAIL_BACKEND = "apps.integraciones.correo_archivo.BackendConsolaYArchivo"
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
