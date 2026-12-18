@@ -9,6 +9,9 @@ from .settings import *  # noqa: F403
 
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_BROKER_URL = "memory://"
+EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+CORREO_ARCHIVO_LOCAL = ""
+CORREO_ATAJO_LOCAL = ""
 
 # Origen del panel en las pruebas (el mismo ORIGEN_PANEL de conftest.py). Las rutas WebSocket lo leen al
 # importarse (apps/flota/routing.py), antes de que un fixture pueda cambiarlo: no puede depender del .env.
